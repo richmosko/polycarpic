@@ -561,23 +561,6 @@
   "must_match": "(FAIL|ERROR): test_a_plant_that_changes_nothing_is_refused"
  },
  {
-  "name": "plant: the test run has no time limit",
-  "file": ".claude/skills/testing/scripts/plant_fault.py",
-  "find": " timeout=timeout,\n",
-  "replace": "\n",
-  "test": [
-   "python3",
-   "-m",
-   "unittest",
-   "discover",
-   "-s",
-   "tests/workflow",
-   "-p",
-   "test_poly278_plant_fault.py"
-  ],
-  "must_match": "(FAIL|ERROR): test_a_test_run_past_the_timeout"
- },
- {
   "name": "plant: the planted file keeps the original's date",
   "file": ".claude/skills/testing/scripts/plant_fault.py",
   "find": "        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + offset * 1_000_000_000))\n",
@@ -780,5 +763,56 @@
    "test_poly277_risk.py"
   ],
   "must_match": "(FAIL|ERROR): test_each_path_on_no_list_is_reviewed_never_low"
+ },
+ {
+  "name": "plant: the test run has no time limit",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "                code = proc.wait(timeout=timeout)",
+  "replace": "                code = proc.wait()",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_test_run_past_the_timeout"
+ },
+ {
+  "name": "plant: a worker left behind outlives the timeout",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "            finally:\n                kill_group(proc)\n",
+  "replace": "            finally:\n",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_timeout_stops_a_worker"
+ },
+ {
+  "name": "plant: a pattern that matches anything is accepted",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "        if wanted.search(\"\") or wanted.search(\"x\") or len(must_match) < 4:",
+  "replace": "        if False:",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_pattern_that_matches_any_output_is_refused"
  }
 ]

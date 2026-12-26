@@ -58,6 +58,13 @@ Notes:
 | Lower-casing widened the low list (`Docs/x.ts`) | Fixed: the low list is matched as written |
 | Two same-size plants could share bytecode and report a false CAUGHT | Fixed: a plant's date comes from its text; `test_bytecode_of_one_fault_is_not_run_for_the_next` |
 
-The second reviewer's last two notes arrived cut off and are recorded below when received.
+Its last two notes, both fixed:
+
+| Note | Outcome |
+|---|---|
+| `--timeout` killed the direct child only; a worker holding the output could keep the fault planted | Fixed: the test command runs in its own process group and the group is killed; `test_the_timeout_stops_a_worker_the_test_command_left_behind` |
+| `--must-match ''` or `.` matches any output; a NUL in the test command ended in a traceback with exit 1 | Fixed: a pattern that matches anything is refused; a command that cannot start exits 2 |
+
+A third read was not run: the changes after the second read are the fixes in these tables, each with a test and a plant.
 
 Still low after both reads, by count at the head: `process/cairn/**`, `docs/**` other than SECURITY, ten `.css` files, `README.md`, `process/STATE.md`.

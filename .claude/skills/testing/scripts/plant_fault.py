@@ -25,6 +25,7 @@ import os
 import re
 import signal
 import subprocess
+import tempfile
 import zlib
 import sys
 from pathlib import Path
@@ -60,19 +61,39 @@ def checked_target(root: Path, name: str) -> Path:
     return target
 
 
+RUNNING: list[subprocess.Popen] = []
+
+
+def kill_group(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def run_tests(argv: list[str], timeout: float) -> tuple[int, str]:
     try:
         # No bytecode is written: a .pyc made while the fault is planted could outlive the restore when the plant keeps
         # the file's size and lands in the same second.
-        r = subprocess.run(
-            argv, capture_output=True, text=True, errors="replace", timeout=timeout,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-        )
-    except OSError as exc:
+        # Output goes to a file and the command gets its own process group: at the timeout the whole group is killed,
+        # and a worker that outlives its parent cannot hold this script waiting on a pipe.
+        with tempfile.TemporaryFile() as out:
+            proc = subprocess.Popen(
+                argv, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
+                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            )
+            RUNNING.append(proc)
+            try:
+                code = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                raise Unproven(f"the test command ran past {timeout:.0f} seconds") from None
+            finally:
+                kill_group(proc)
+                RUNNING.remove(proc)
+            out.seek(0)
+            return code, out.read().decode("utf-8", "replace")
+    except (OSError, ValueError) as exc:
         raise Unproven(f"the test command cannot start: {exc}") from None
-    except subprocess.TimeoutExpired:
-        raise Unproven(f"the test command ran past {timeout:.0f} seconds") from None
-    return r.returncode, r.stdout + r.stderr
 
 
 def plant_one(
@@ -89,6 +110,8 @@ def plant_one(
             wanted = re.compile(must_match)
         except re.error as exc:
             raise Unproven(f"--must-match is not a regular expression: {exc}") from None
+        if wanted.search("") or wanted.search("x") or len(must_match) < 4:
+            raise Unproven("--must-match would match any output; name the failing test or its message")
     target = checked_target(root, file)
     try:
         original = target.read_bytes()
@@ -111,7 +134,13 @@ def plant_one(
         target.write_bytes(original)
         os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns))
 
-    old = {s: signal.signal(s, lambda *_: (restore(), sys.exit(2))) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    def stopped(*_: object) -> None:
+        for proc in list(RUNNING):
+            kill_group(proc)
+        restore()
+        sys.exit(2)
+
+    old = {s: signal.signal(s, stopped) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     try:
         target.write_bytes(planted.encode("utf-8"))
         # The planted file is dated after the original, by an offset taken from the planted text. Bytecode records its

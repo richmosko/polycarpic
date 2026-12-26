@@ -242,6 +242,37 @@ class PlantFaultCase(unittest.TestCase):
         self.assertEqual(subprocess.run(test, cwd=self.repo).returncode, 0, "the fault's bytecode outlived the restore")
         self.assert_restored()
 
+    def test_a_pattern_that_matches_any_output_is_refused(self) -> None:
+        for pattern in ("", ".", "x*", "a|", "abc"):
+            with self.subTest(pattern):
+                r = self.plant("check_guard.py", "--must-match", pattern)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("would match any output", r.stderr)
+        self.assert_restored()
+
+    def test_the_timeout_stops_a_worker_the_test_command_left_behind(self) -> None:
+        """The command exits at once on the fault but leaves a worker holding its output open, as pnpm and vitest can."""
+        import time
+        (self.repo / "check_worker.py").write_text(
+            "import guard, subprocess, sys, time\n"
+            "if guard.allowed('a', 'b'):\n"
+            "    subprocess.Popen([sys.executable, '-c', 'import time, pathlib; pathlib.Path(\"worker.pid\").write_text(str(__import__(\"os\").getpid())); time.sleep(60)'])\n"
+            "    time.sleep(60)\n"
+            "sys.exit(0)\n"
+        )
+        (self.repo / ".gitignore").write_text("worker.pid\n")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "worker")
+        started = time.time()
+        r = self.plant("check_worker.py", "--timeout", "3")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertLess(time.time() - started, 30)
+        self.assert_restored()
+        pid = int((self.repo / "worker.pid").read_text())
+        time.sleep(0.5)
+        alive = subprocess.run(["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True).stdout.strip()
+        self.assertFalse(alive and not alive.startswith("Z"), f"worker {pid} outlived the timeout")
+
     def test_bytecode_of_one_fault_is_not_run_for_the_next(self) -> None:
         """Two plants of one size, no baseline run between them, a test command that writes bytecode."""
         (self.repo / ".gitignore").write_text("__pycache__/\n")
