@@ -51,6 +51,21 @@ test.describe('POLY-262: the account picker as a tree', () => {
   test.use({ storageState: 'tests/e2e/.auth/tpl-owner.json' });
 
   for (const w of WIDTHS) {
+    test(`${w.name}: POLY-263 the search field carries a search icon, and the typed text starts after it  [red if: no icon, or the text runs under it]`, async ({ page }) => {
+      await openEntry(page, w.vp);
+      const icon = page.getByTestId('pk-search-icon');
+      await expect(icon).toBeVisible();
+      const [i, f] = [(await icon.boundingBox())!, (await search(page).boundingBox())!];
+      expect(i.x).toBeGreaterThanOrEqual(f.x);
+      expect(i.y).toBeGreaterThanOrEqual(f.y);
+      expect(i.y + i.height).toBeLessThanOrEqual(f.y + f.height);
+      const pad = await search(page).evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft));
+      expect(f.x + pad, 'the text starts right of the icon').toBeGreaterThan(i.x + i.width);
+      await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+  }
+
+  for (const w of WIDTHS) {
     test(`${w.name}: the five top levels drawn alike, closed, names only; focus in the search field  [red if: a Show line, a caption or a number in the list]`, async ({ page }) => {
       await openEntry(page, w.vp);
       await expect(field(page)).toHaveAttribute('aria-haspopup', 'tree');
