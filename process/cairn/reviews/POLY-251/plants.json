@@ -1,0 +1,158 @@
+[
+ {
+  "name": "the string path has no hidden-command check",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "    if (hidesControl(sql)) throw new UnsupportedTransactionControl(sql);\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/auth-routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "is refused as UnsupportedTransactionControl, and the outer transaction"
+ },
+ {
+  "name": "the object path keeps the first-word check",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "|| CONTROL.test(bare) || hidesControl(text)) throw",
+  "replace": "|| CONTROL.test(bare)) throw",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a query-config object with the text"
+ },
+ {
+  "name": "comments are not read before the first word",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  if (kindOf(withoutComments(sql).trim()) !== kindOf(raw)) return true;\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "split by a comment"
+ },
+ {
+  "name": "a nested block comment ends at its first close",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "        if (sql.startsWith('/*', i)) { depth++; i += 2; }\n        else if",
+  "replace": "        if",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "behind a leading comment"
+ },
+ {
+  "name": "a line comment is not read",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "    if (sql.startsWith('--', i)) {",
+  "replace": "    if (sql.startsWith('--never', i)) {",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "PREPARE -- x"
+ },
+ {
+  "name": "only the first statement is read",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  return raw.replace(/;\\s*$/, '').includes(';') && LATER.test(raw);",
+  "replace": "  return false;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "following another statement"
+ },
+ {
+  "name": "after a statement, only a bare `;` is looked behind",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const LATER = /(?:;|\\*\\/|--[^\\n\\r]*[\\n\\r])\\s*",
+  "replace": "const LATER = /(?:;)\\s*",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "following another statement"
+ },
+ {
+  "name": "SET and PREPARE are not named for a later statement",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "SAVEPOINT|RELEASE|PREPARE|SET)\\b/i;",
+  "replace": "SAVEPOINT|RELEASE)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "following another statement"
+ },
+ {
+  "name": "savepoint commands are let through after a statement",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE|SET)\\b/i;",
+  "replace": "ROLLBACK\\s*$|ABORT|PREPARE|SET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "following another statement"
+ },
+ {
+  "name": "the check refuses every text with a comment",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  if (kindOf(withoutComments(sql).trim()) !== kindOf(raw)) return true;",
+  "replace": "  if (withoutComments(sql) !== sql) return true;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "an ordinary statement goes through unchanged"
+ },
+ {
+  "name": "the session form is dropped from the grammar",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "|SET\\s+TRANSACTION|SET\\s+SESSION\\s+CHARACTERISTICS)\\b/i;",
+  "replace": "|SET\\s+TRANSACTION)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the session form is refused"
+ },
+ {
+  "name": "a line comment ended by a carriage return is not looked behind",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "--[^\\n\\r]*[\\n\\r])\\s*",
+  "replace": "--[^\\n]*\\n)\\s*",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "following another statement"
+ },
+ {
+  "name": "a later-statement word is refused with no `;` in the text",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  return raw.replace(/;\\s*$/, '').includes(';') && LATER.test(raw);",
+  "replace": "  return LATER.test(raw);",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "an ordinary statement goes through unchanged"
+ }
+]

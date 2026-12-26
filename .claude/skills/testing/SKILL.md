@@ -61,3 +61,4 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - Check that every `find` in a plants file occurs once before the run; one bad row ends the whole run with exit 2.
 - Edit a value in a formatted JSON file in place. Loading and dumping it rewrites every line.
 - A read added to a page function (`PAGE_READS` in `tests/layers/poly-238-page-filter.test.ts`) must filter every table it names by the page's entity, joins and subqueries included (SECURITY C-97). Run that file after any change to a listed function.
+- A change that refuses or rewrites a text: grep every test for texts of that shape (`grep -rn '; *COMMIT' tests`) and run each file found, not only the changed module's own tests. (POLY-251: one database test in another file sent such a text and went red in CI.)

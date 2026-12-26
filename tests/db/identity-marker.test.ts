@@ -475,10 +475,12 @@ describe('(i) every poly_app and poly_worker query is extended: a two-statement 
           await l.query('BEGIN');
           const x = await fails(l.query(s));
           await l.query('ROLLBACK');
-          return { code: codeOf(x), user: (await l.query('SELECT app.current_user_id()::text AS u')).rows[0].u };
+          return { code: codeOf(x) ?? (x as Error)?.name, user: (await l.query('SELECT app.current_user_id()::text AS u')).rows[0].u };
         } finally { l.release(); }
       });
-      expect(got).toEqual({ code: '42601', user: U });
+      // POLY-251: a text with a transaction command after another statement is refused by the pool itself, before the driver sees it.
+      // The plain two-statement text still reaches the driver, and is the proof of extended mode on this path.
+      expect(got).toEqual({ code: /;\s*(COMMIT|BEGIN)\b/i.test(s) ? 'UnsupportedTransactionControl' : '42601', user: U });
     });
     it(`(c) the plain BetterAuth pool, outside any transaction: ${JSON.stringify(s)} is refused through query() and through connect()  [red if: the plain pool sends simple queries]`, async () => {
       const a = await fails(pool.query(s));

@@ -249,6 +249,28 @@ describe('closed statement grammar (S4)', () => {
     });
 });
 
+// POLY-251: on a real database. Before the check, `/* x */ COMMIT` reached Postgres as a real COMMIT and ended the request's transaction
+// early: the row written before it was committed although the request then failed.
+describe('a hidden transaction command does not end the request\'s transaction (POLY-251)', () => {
+  for (const hidden of ['/* x */ COMMIT', '-- x\nCOMMIT', '/* x */ ROLLBACK', '/* x */ BEGIN', 'SET /* x */ TRANSACTION READ ONLY', 'select 1; COMMIT', 'select 1; /* x */ ROLLBACK'])
+    it(`${JSON.stringify(hidden)} is refused as UnsupportedTransactionControl, and the outer transaction is still the one open  [red if: the text reaches Postgres as a transaction command]`, async () => {
+      const before = scratch();
+      const seen = await tenant(U1, async (tx) => {
+        const c = e.dba.clientOf(tx);
+        const xid = (await c.query('select pg_current_xact_id()::text x')).rows[0].x;
+        await c.query(`INSERT INTO public.qa_scratch (v) VALUES ('poly-251')`);
+        const l = await lease();
+        const err = await l.query(hidden).then(() => null, (x: Error) => x.name);
+        l.release();
+        // same transaction, still open and healthy, and still able to write
+        const after = (await c.query('select pg_current_xact_id()::text x, current_setting(\'transaction_read_only\') ro')).rows[0];
+        return { err, same: after.x === xid, ro: after.ro };
+      }).finally(() => must(`DELETE FROM public.qa_scratch WHERE v = 'poly-251'`, e.db));
+      expect(seen).toEqual({ err: 'UnsupportedTransactionControl', same: true, ro: 'off' });
+      expect(scratch()).toBe(before);
+    });
+});
+
 describe('a silent rollback is an error (S2, P2)', () => {
   it('a statement fails inside withSession, the error is caught, fn returns normally: withSession still rejects  [red if: inTransaction does not check the COMMIT result]', async () => {
     const before = scratch();
