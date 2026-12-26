@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Box memory caps measured
-- **Issue:** `POLY-255` (cairn), run with `/work-issue` as the first POLY-280 pilot issue
-- **Milestone:** `POLY-M2b`
-- **Branch:** `feature/poly-255-box-memory-caps`
-- **Started:** 2026-12-26
-- **Goal:** the memory budget of the one box rests on measurements, and INFRA says what happens when it is exceeded.
-- **Status:** In Progress
+_None. POLY-255 (Box memory caps measured) merged 2026-12-26 via PR [#287](https://github.com/richmosko/polycarpic/pull/287) — INFRA 1.3.74; follow-ups on POLY-288._
+
+- **Next:** the box steps of INFRA §8.15 for this release, then the second POLY-280 pilot issue (the POLY-257, POLY-259, POLY-263 group).
 
 ## Releases
 

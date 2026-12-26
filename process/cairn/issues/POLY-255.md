@@ -1,14 +1,14 @@
 ---
 id: POLY-255
 title: Box memory caps measured
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/287
 created: 2026-12-18
 updated: 2026-12-26
 ---
@@ -50,3 +50,7 @@ Decisions taken: the production cuts rest on no measurement (the Principal's cho
 ### @team-lead — 2026-12-26
 
 Criterion 1 is partly met and deferred to POLY-288: staging and caddy are measured at start-up and idle on the box (box-read.md), auth, parser and web's connection limit by earlier tests. Production and the one-shot containers cannot be measured until production carries load. Caps differ from the plan after review: staging web keeps 384 MB (the export, ARCH 3.4c) and staging postgres takes 384 MB with shared_buffers 96 MB. Review: process/cairn/reviews/POLY-255/review.md.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/287. Closes when it merges.
