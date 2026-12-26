@@ -148,6 +148,48 @@ describe('the flags are the server\'s hints and equal what the write does', () =
   });
 });
 
+describe('the treatments a chart offers fit the entity (POLY-259)', () => {
+  // A treatment fits when the entity's template, or the base every chart has, holds a row carrying it. `chart_template` NULL means the type's own.
+  let n = 0;
+  const made = (type: string, classification: string, template: string | null) => f.tenant(O, async (tx) => {
+    const name = `qa-259-${type}-${++n}`;
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3, $4)`, [type, name, classification, template]);
+    return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
+  });
+  const codes = async (e: string) => ((await tree(e)).tags as { code: string }[]).map((t) => t.code);
+  const every = () => must(`SELECT code FROM public.tax_tag`, f.db).rows.map((r) => r[0]!);
+
+  // Mutants: every treatment returned whatever the template; the base rows' treatments left out; the type's template not followed when the column is NULL.
+  it.each([
+    ['trust', 'trust_grantor', null, ['fiduciary_fee', 'state_local_tax', 'lt_gain'], ['advertising', 'amortization', 'medical', 'mortgage_interest']],
+    ['business', 'business_c_corp', null, ['advertising', 'amortization', 'lt_gain'], ['fiduciary_fee', 'medical', 'qualified_dividend']],
+    ['person', 'individual', null, ['medical', 'mortgage_interest', 'st_gain'], ['advertising', 'fiduciary_fee', 'officer_compensation']],
+    ['person', 'individual', 'trust', ['fiduciary_fee'], ['medical', 'advertising']],
+  ] as const)('a %s (%s, template %s) is offered %j and not %j', async (type, classification, template, offered, withheld) => {
+    const got = await codes(await made(type, classification, template));
+    for (const c of offered) expect(got, c).toContain(c);
+    for (const c of withheld) expect(got, c).not.toContain(c);
+  });
+  // Mutant: a template with no treatment rows offering only the base's two, so no category could be added.
+  it('a chart on the bare template is offered every treatment', async () => {
+    expect(sorted(await codes(await made('business', 'business_c_corp', 'bare')))).toEqual(sorted(every()));
+  });
+  // Mutant: the list built from the templates alone. The write still takes any treatment of the group, so a list without this one would hide a value in use.
+  it('a treatment one of the entity\'s own accounts carries stays offered', async () => {
+    const e = await made('trust', 'trust_grantor', null);
+    expect(await codes(e)).not.toContain('advertising');
+    await f.tenant(O, (tx) => createAccount(tx, e, { parentId: acct(f.db, e, 'investment_expense').id, name: 'Notices', taxTag: 'advertising' }));
+    expect(await codes(e)).toContain('advertising');
+  });
+  // Mutant: the filtered list re-sorted. The order is the full list's (`ORDER BY chart_group, code`), which the screens draw as given.
+  it('the list keeps the full list\'s order', async () => {
+    const got = await codes(await made('trust', 'trust_grantor', null));
+    const full = must(`SELECT code FROM public.tax_tag ORDER BY chart_group, code`, f.db).rows.map((r) => r[0]!);
+    expect(got).toEqual(full.filter((c) => got.includes(c)));
+    expect(got.length).toBeLessThan(full.length);
+  });
+});
+
 describe('the read stays cheap (ruling §8, unmeasured until now)', () => {
   // Measured on a Person (the template entity): the whole tree with its flags in one read. Limit 200 ms, median of five.
   it('chartTree on a person entity takes under 200 ms (median of five)', async () => {
