@@ -148,6 +148,99 @@ describe('the flags are the server\'s hints and equal what the write does', () =
   });
 });
 
+describe('the treatments a chart offers fit the entity (POLY-259)', () => {
+  // A treatment fits when the entity's template holds a row carrying it, or one of the entity's accounts carries it. `chart_template` NULL means the type's own.
+  let n = 0;
+  const made = (type: string, classification: string, template: string | null) => f.tenant(O, async (tx) => {
+    const name = `qa-259-${type}-${++n}`;
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3, $4)`, [type, name, classification, template]);
+    return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
+  });
+  const codes = async (e: string) => ((await tree(e)).tags as { code: string }[]).map((t) => t.code);
+  const every = () => must(`SELECT code FROM public.tax_tag`, f.db).rows.map((r) => r[0]!);
+
+  // Mutants: every treatment returned whatever the template; the type's template not followed when the column is NULL.
+  it.each([
+    ['trust', 'trust_grantor', null, ['fiduciary_fee', 'state_local_tax', 'lt_gain'], ['advertising', 'amortization', 'medical', 'mortgage_interest']],
+    ['business', 'business_c_corp', null, ['advertising', 'amortization', 'lt_gain'], ['fiduciary_fee', 'medical', 'qualified_dividend']],
+    ['person', 'individual', null, ['medical', 'mortgage_interest', 'st_gain'], ['advertising', 'fiduciary_fee', 'officer_compensation']],
+    ['person', 'individual', 'trust', ['fiduciary_fee'], ['medical', 'advertising']],
+  ] as const)('a %s (%s, template %s) is offered %j and not %j', async (type, classification, template, offered, withheld) => {
+    const got = await codes(await made(type, classification, template));
+    for (const c of offered) expect(got, c).toContain(c);
+    for (const c of withheld) expect(got, c).not.toContain(c);
+  });
+  // Mutant: a template with no treatment rows offering only the base's two, so no category could be added.
+  it('a chart on the bare template is offered every treatment', async () => {
+    expect(sorted(await codes(await made('business', 'business_c_corp', 'bare')))).toEqual(sorted(every()));
+  });
+  // Mutant: the list built from the templates alone. The write still takes any treatment of the group, so a list without this one would hide a value in use.
+  it('a treatment one of the entity\'s own accounts carries stays offered', async () => {
+    const e = await made('trust', 'trust_grantor', null);
+    expect(await codes(e)).not.toContain('advertising');
+    await f.tenant(O, (tx) => createAccount(tx, e, { parentId: acct(f.db, e, 'investment_expense').id, name: 'Notices', taxTag: 'advertising' }));
+    expect(await codes(e)).toContain('advertising');
+  });
+  // Mutant: the list built from the entity's accounts alone. A fresh chart carries every treatment of its template, so only a chart that has
+  // lost an account shows the difference: without the template, the last account's treatment could never be added back.
+  it('a treatment of the template stays offered after the last account carrying it is removed', async () => {
+    const e = await made('trust', 'trust_grantor', null);
+    // a treatment one leaf account alone carries, and not a system account (those cannot be removed)
+    const [id, tag] = must(`SELECT a.id, a.tax_tag FROM public.ledger_account a WHERE a.entity_id = '${e}' AND a.system_key IS NULL AND a.custodial_account_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM public.ledger_account c WHERE c.entity_id = a.entity_id AND c.parent_id = a.id)
+      AND (SELECT count(*) FROM public.ledger_account o WHERE o.entity_id = a.entity_id AND o.tax_tag = a.tax_tag) = 1 ORDER BY a.number LIMIT 1`, f.db).rows[0]! as [string, string];
+    expect(await codes(e)).toContain(tag);
+    await f.tenant(O, (tx) => L.removeAccount(tx, e, id));
+    expect(must(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND tax_tag = '${tag}'`, f.db).rows[0]![0]).toBe('0');
+    expect(await codes(e)).toContain(tag);
+  });
+  // Mutant: the filtered list re-sorted. The order is the full list's (`ORDER BY chart_group, code`), which the screens draw as given.
+  it('the list keeps the full list\'s order', async () => {
+    const got = await codes(await made('trust', 'trust_grantor', null));
+    const full = must(`SELECT code FROM public.tax_tag ORDER BY chart_group, code`, f.db).rows.map((r) => r[0]!);
+    expect(got).toEqual(full.filter((c) => got.includes(c)));
+    expect(got.length).toBeLessThan(full.length);
+  });
+});
+
+describe('a template\'s treatments are read by one function, by key (POLY-259, SECURITY C-97)', () => {
+  const FN = 'app.template_treatments(uuid,text)';
+  const call = (uid: string, type: string | null, template: string | null) =>
+    f.tenant(uid, (tx) => f.q(tx, `SELECT app.template_treatments($1::uuid, $2::text) AS codes`, [type, template])).then((r) => sorted(r[0].codes as string[]));
+  const typeId = (key: string) => must(`SELECT id FROM public.entity_type WHERE system_key = '${key}'`, f.db).rows[0]![0]!;
+  const want = (template: string) => sorted(must(`SELECT DISTINCT tax_tag FROM public.chart_template_account WHERE template_key = '${template}' AND tax_tag IS NOT NULL`, f.db).rows.map((r) => r[0]!));
+
+  // Mutants: an invoker function (the type is read under the caller's policy again); a search_path left open; EXECUTE left with PUBLIC or given to a second role.
+  it('it is poly_journal\'s definer, STABLE, search_path empty, and poly_app alone executes it', () => {
+    expect(must(`SELECT pg_get_userbyid(p.proowner), p.prosecdef::text, p.provolatile::text, array_to_string(p.proconfig, '|'), p.prorettype::regtype::text
+      FROM pg_proc p WHERE p.oid = to_regprocedure('${FN}')`, f.db).rows).toEqual([['poly_journal', 'true', 's', 'search_path=""', 'text[]']]);
+    expect(must(`SELECT r.rolname FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a LEFT JOIN pg_roles r ON r.oid = a.grantee
+      WHERE p.oid = to_regprocedure('${FN}') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner ORDER BY 1`, f.db).rows).toEqual([['poly_app']]);
+  });
+  // Mutants: the named template ignored when a type is given; the type's template not followed when none is named.
+  it('the named template wins; with none named, the type\'s template is used', async () => {
+    expect(await call(O, typeId('trust'), null)).toEqual(want('trust'));
+    expect(await call(O, typeId('person'), 'trust')).toEqual(want('trust'));
+    expect(want('trust')).toContain('fiduciary_fee');
+  });
+  // Mutant: the function answering NULL where there is nothing, which the page's "offer every one" test would read as "offer none".
+  it('a bare template, an unknown template, an unknown type and no type at all give an empty array, never NULL', async () => {
+    for (const [t, k] of [[typeId('business'), 'bare'], [typeId('trust'), 'no-such-template'], ['00000000-0000-4000-8000-00000000dead', null], [null, null]] as const)
+      expect(await call(O, t, k), `${t} ${k}`).toEqual([]);
+  });
+  // The reason the function needs no member check: its answer is the same for every caller and says nothing of a user's own type.
+  // Mutant: a lookup that follows a user's type to a template (by name, say), so a stranger holding the type's id learns something of it.
+  it('a user\'s own type answers as an unknown id does, to its owner and to a stranger alike', async () => {
+    const own = await f.tenant(O, async (tx) => {
+      await f.q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('qa-259-own-type', 'base', $1)`, [O]);
+      return (await f.q(tx, `SELECT id FROM public.entity_type WHERE name = 'qa-259-own-type' AND system_key IS NULL`))[0].id as string;
+    });
+    expect(await call(O, own, null)).toEqual([]);
+    expect(await call(ID.outsider, own, null)).toEqual([]);
+    expect(await call(ID.outsider, typeId('trust'), null)).toEqual(want('trust'));
+  });
+});
+
 describe('the read stays cheap (ruling §8, unmeasured until now)', () => {
   // Measured on a Person (the template entity): the whole tree with its flags in one read. Limit 200 ms, median of five.
   it('chartTree on a person entity takes under 200 ms (median of five)', async () => {

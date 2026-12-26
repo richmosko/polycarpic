@@ -46,7 +46,7 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - An entity-scope test needs a caller who can see more than the filter allows; otherwise row-level security hides a dropped filter.
 - A cross-entity test needs a caller who is a member of both entities, and one who is a member of only the other. A foreign key can hide the leak.
 - A new `tests/db` file needs an entry in `DB_AREAS` (`infra/ci/changes.mjs`) and in `tests/ci/db-areas.test.ts`, or CI never selects it.
-- A new migration: run every `tests/db` file once. Catalog pins and journal fixtures go red far from the change.
+- A new migration: run every `tests/db` file once before the pull request (`pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**'`). Catalog pins and journal fixtures go red far from the change. A new function is pinned by name in several files: grep `tests/db` for the last function added and update each list. CI catches a miss, at the cost of a run.
 - A new trigger or table moves the typed counts in `tests/db/pgtap/04_tenancy.sql`, `02_rls_catalog.sql` and `drill-trigger-list.test.ts`.
 - Parallel database files must not name `pg_stat_activity`, `pg_locks` or `pg_terminate_backend`. Put such probes in a helper.
 - A browser test that creates data gets its own seeded entity and user. Shared ones collide across the two workers.
@@ -58,3 +58,6 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - Timing bounds: small data and a tenfold margin. Shared runners have run eight times slower.
 - A plant in a `tests/infra/provision` file cannot be shown red by a plain run: put a control in the file that disarms the guard and expects the attack to succeed.
 - Python: the plant script writes no bytecode. If you plant by hand, run with `-B` and clear `__pycache__`.
+- Check that every `find` in a plants file occurs once before the run; one bad row ends the whole run with exit 2.
+- Edit a value in a formatted JSON file in place. Loading and dumping it rewrites every line.
+- A read added to a page function (`PAGE_READS` in `tests/layers/poly-238-page-filter.test.ts`) must filter every table it names by the page's entity, joins and subqueries included (SECURITY C-97). Run that file after any change to a listed function.
