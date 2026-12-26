@@ -121,8 +121,8 @@
  {
   "name": "risk: upper case slips past the rules",
   "file": ".claude/skills/work-issue/scripts/risk.py",
-  "find": "    path = path.lower()\n",
-  "replace": "",
+  "find": "    written, path = path, path.lower()\n",
+  "replace": "    written = path\n",
   "test": [
    "python3",
    "-m",
@@ -716,7 +716,7 @@
  {
   "name": "risk: script under static is low",
   "file": ".claude/skills/work-issue/scripts/risk.py",
-  "find": ") and path.endswith(LOW_WEB_SUFFIXES):",
+  "find": ") and written.endswith(LOW_WEB_SUFFIXES):",
   "replace": ") and True:",
   "test": [
    "python3",
