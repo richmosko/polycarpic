@@ -121,3 +121,5 @@ A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings 
 - In the main checkout, a vitest path filter also sweeps `.claude/worktrees/`: add `--exclude '.claude/**'`.
 - `gh pr checks --watch` started within half a minute of a push can exit at once with "no checks reported". Read that it printed rows before trusting its exit.
 - `cairn new` leaves an empty criteria line in the new file. Remove it when writing the body.
+- Run `pnpm pre-pr` before the review, not after it: a guard under `tests/layers` can refuse a design the reviewer has already passed.
+- Issues grouped on one branch share its worst risk and its slowest decision. Group only issues that touch the same files.
