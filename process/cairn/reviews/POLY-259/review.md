@@ -25,6 +25,16 @@ None.
 
 Any run. The statement's plan. Whether an older image's migrator meets 0068 (migrations question 7).
 
+## Second read, the fixes: `aa68e1248..2c5249d81`
+
+No blocking finding. Found sound: the in-use codes are read once under their own entity filter; the new test can pass only through the template clause; no test was weakened.
+
+| Note | Outcome |
+|---|---|
+| The call check covers only the functions listed in `PAGE_READS`; a definer called from an unlisted function in the same files passes. An entry is prose, so a function whose body is later replaced keeps its entry | Kept: the call check has the scope of the table check it sits beside, and a replaced function body is a migration, which the risk script sends to review |
+| C-97 did not name the new call check; STATE still read "Held"; no seceng read exists | SECURITY names the check; STATE changes in the closing commit; the last is for the Principal |
+| Not checked: whether an older image's migrator meets 0068 | 0068 adds one function and changes no table, grant or policy; the image before it never calls the function |
+
 ## First read: `a81f4fb2e..4282b5cb8` (the lists, before the function)
 
 No blocking finding. Its notes on the Quick category test went with POLY-263 (`reviews/POLY-263/review.md`). Two notes stay with this issue:
