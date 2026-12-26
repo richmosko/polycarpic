@@ -1,0 +1,173 @@
+"""POLY-278: `.claude/skills/testing/scripts/plant_fault.py`.
+
+One session now writes the tests and the code, so "the test goes red on the
+fault" has to be shown by a script. The script plants a named fault in one
+file, runs the named tests, puts the file back, and says CAUGHT or SURVIVED.
+
+Each test builds a throwaway git repository holding a guard and a test of it,
+so nothing here touches this repository's files.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+from workflow_helpers import REPO_ROOT
+
+SCRIPT = REPO_ROOT / ".claude" / "skills" / "testing" / "scripts" / "plant_fault.py"
+
+GUARD = textwrap.dedent(
+    """\
+    def allowed(user, owner):
+        if user != owner:
+            return False
+        return True
+    """
+)
+# A test that sees the guard, and one that does not look at it.
+CHECK_GUARD = "import guard, sys\nsys.exit(0 if guard.allowed('a', 'b') is False else 'refusal test: a stranger was let in')\n"
+CHECK_NOTHING = "import guard, sys\nsys.exit(0 if guard.allowed('a', 'a') else 1)\n"
+CHECK_BROKEN = "import sys\nsys.exit('setup failed before the guard was reached')\n"
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+class PlantFaultCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.repo = Path(self._tmp.name)
+        (self.repo / "guard.py").write_text(GUARD)
+        (self.repo / "check_guard.py").write_text(CHECK_GUARD)
+        (self.repo / "check_nothing.py").write_text(CHECK_NOTHING)
+        (self.repo / "check_broken.py").write_text(CHECK_BROKEN)
+        git(self.repo, "init", "-q")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "seed")
+
+    def run_script(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True
+        )
+
+    def plant(self, test_file: str, *extra: str, find: str = "return False", replace: str = "return True"):
+        return self.run_script(
+            "--file", "guard.py", "--find", find, "--replace", replace, *extra, "--", sys.executable, test_file
+        )
+
+    def assert_restored(self) -> None:
+        self.assertEqual((self.repo / "guard.py").read_text(), GUARD, "the planted file was not put back")
+        status = subprocess.run(
+            ["git", "-C", str(self.repo), "status", "--porcelain"], capture_output=True, text=True
+        ).stdout
+        self.assertEqual(status, "", "the run left the tree changed")
+
+    def test_a_fault_the_test_sees_is_caught(self) -> None:
+        r = self.plant("check_guard.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("CAUGHT", r.stdout)
+        self.assert_restored()
+
+    def test_a_fault_no_test_sees_survives(self) -> None:
+        r = self.plant("check_nothing.py")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("SURVIVED", r.stdout)
+        self.assert_restored()
+
+    def test_the_tests_must_pass_before_the_plant(self) -> None:
+        r = self.plant("check_broken.py")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("before the plant", r.stderr)
+        self.assert_restored()
+
+    def test_a_red_run_that_misses_the_named_message_is_not_a_catch(self) -> None:
+        r = self.plant("check_guard.py", "--must-match", "no such message")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("SURVIVED", r.stdout)
+        self.assert_restored()
+
+    def test_a_red_run_with_the_named_message_is_a_catch(self) -> None:
+        r = self.plant("check_guard.py", "--must-match", "a stranger was let in")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_restored()
+
+    def test_a_plant_that_matches_nothing_is_refused(self) -> None:
+        r = self.plant("check_guard.py", find="return Falsey")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("found 0 times", r.stderr)
+        self.assert_restored()
+
+    def test_a_plant_that_matches_twice_is_refused(self) -> None:
+        r = self.plant("check_guard.py", find="return")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("found 2 times", r.stderr)
+        self.assert_restored()
+
+    def test_a_plant_that_changes_nothing_is_refused(self) -> None:
+        r = self.plant("check_guard.py", replace="return False")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assert_restored()
+
+    def test_a_file_with_uncommitted_changes_is_refused(self) -> None:
+        (self.repo / "guard.py").write_text(GUARD + "# edited\n")
+        r = self.plant("check_guard.py")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("uncommitted", r.stderr)
+        self.assertEqual((self.repo / "guard.py").read_text(), GUARD + "# edited\n", "the edit was lost")
+
+    def test_a_file_outside_the_repository_is_refused(self) -> None:
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
+            fh.write(GUARD)
+        self.addCleanup(Path(fh.name).unlink)
+        r = self.run_script(
+            "--file", fh.name, "--find", "return False", "--replace", "return True", "--", sys.executable, "check_guard.py"
+        )
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(Path(fh.name).read_text(), GUARD)
+
+    def test_the_file_is_put_back_when_the_test_command_cannot_start(self) -> None:
+        r = self.run_script(
+            "--file", "guard.py", "--find", "return False", "--replace", "return True", "--no-baseline",
+            "--", "no-such-command-poly278",
+        )
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assert_restored()
+
+    def test_a_plants_file_runs_each_plant_and_reports_survivors(self) -> None:
+        plants = [
+            {"name": "refusal dropped", "file": "guard.py", "find": "return False", "replace": "return True",
+             "test": [sys.executable, "check_guard.py"]},
+            {"name": "refusal dropped, weak test", "file": "guard.py", "find": "return False", "replace": "return True",
+             "test": [sys.executable, "check_nothing.py"]},
+        ]
+        (self.repo / "plants.json").write_text(json.dumps(plants))
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "plants.json")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plants")
+        r = self.run_script("--plants", "plants.json")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("CAUGHT    refusal dropped", r.stdout)
+        self.assertIn("SURVIVED  refusal dropped, weak test", r.stdout)
+        self.assertIn("1 of 2 caught", r.stdout)
+        self.assert_restored()
+
+    def test_a_plants_file_with_every_fault_caught_exits_zero(self) -> None:
+        plants = [{"name": "refusal dropped", "file": "guard.py", "find": "return False", "replace": "return True",
+                   "test": [sys.executable, "check_guard.py"]}]
+        (self.repo / "plants.json").write_text(json.dumps(plants))
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "plants.json")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plants")
+        r = self.run_script("--plants", "plants.json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("1 of 1 caught", r.stdout)
+        self.assert_restored()
+
+
+if __name__ == "__main__":
+    unittest.main()
