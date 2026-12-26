@@ -500,9 +500,9 @@ To override every spawned subagent's model in one shot (without editing each fil
 export CLAUDE_CODE_SUBAGENT_MODEL=opus[1m]
 ```
 
-Leave it unset in a session that runs a Full loop or reviews a `high` change: the two rules that name Fable at the spawn must not be overridden by a session-wide setting.
-
 Useful for one-off "burn the budget" sessions — e.g. an end-of-milestone architectural audit pass. Unset when done.
+
+Leave it unset in a session that runs a Full loop or reviews a `high` change: the two rules that name Fable at the spawn must not be overridden by a session-wide setting.
 
 ### Current assignments
 

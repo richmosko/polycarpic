@@ -18,6 +18,10 @@ Reviewer: a fresh `Plan` agent started with `model: "fable"`, briefed from `.cla
 | The pin check matched one spelling of `model: fable` | Fixed: any `model:` line naming fable, the full id included. Planted: caught |
 | `CLAUDE_CODE_SUBAGENT_MODEL`, which WORKFLOW advertises, may override a model named at the spawn; the value table did not list `fable` | WORKFLOW now says to leave it unset for a Full loop or a `high` review, and lists `fable`. The Agent tool's own description says a model named at the spawn takes precedence over the agent file and the configured default; that was not measured |
 
+## Second read: `75711468c..cc22f4dbc`
+
+No blocking finding; the first read's blocking finding is closed. Two notes, both fixed after this sha: the rise test now also holds "each reads the range from the loop's base", and the sentence on the session-wide override sits after the paragraph it had split.
+
 ## Not checked by the reviewer
 
 Any run or plant. Whether a spawn-time model really beats `model: opus` in an agent file for a teammate spawn: the pilot's `Plan` reviewer accepted `model: "fable"` in this loop, and no roster loop has run with it.

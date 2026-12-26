@@ -44,6 +44,8 @@ class ReviewerModel(unittest.TestCase):
         rise = next((ln for ln in tiers.splitlines() if ln.startswith("- **A loop that rises to Full")), "")
         self.assertIn("already running on another model does not review the Full path", rise)
         self.assertIn("the lead starts a fresh `architect` and `seceng` with `model: \"fable\"`", rise)
+        # a fresh reviewer that read only the commits since the rise would miss what the first one passed
+        self.assertIn("each reads the range from the loop's base", rise)
 
     def test_the_session_wide_override_is_left_unset_for_these_reviews(self) -> None:
         wf = (REPO_ROOT / "process" / "WORKFLOW.md").read_text()
