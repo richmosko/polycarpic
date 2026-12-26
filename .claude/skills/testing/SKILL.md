@@ -1,0 +1,59 @@
+---
+name: testing
+description: Use when writing or changing tests, at the red step of an issue, when a suite fails, or when a test must be shown to fail on a planted fault. Holds the test-first loop for one session, which suite runs for which paths, the standing fixtures, and the planted-fault script.
+---
+
+# testing
+
+One session writes the tests and the code. Nobody else checks that a test can fail, so the session proves it with a script.
+
+## The loop
+
+1. **Red.** Write the tests from the acceptance criteria before the code. Run only the touched area (see `references/suites.md`). Commit the red tests alone, with the failing count in the message.
+2. **Green.** Write the code until the touched area passes. Run the area, not the world: CI is the gate for everything else.
+3. **Prove the tests.** For every guard, refusal or security rule the change adds or moves, plant its fault and show a named test fails. See below. On a low-risk change with no guard in it, skip this step and say so in the PR.
+4. **Before the PR:** `pnpm pre-pr` on the committed head. It covers the lint, cairn and guard jobs.
+
+A test changed to make it pass is a finding, not a fix: say in the PR why the old expectation was wrong.
+
+## Planted faults
+
+`scripts/plant_fault.py` plants one fault by exact text replacement, runs the tests you name, restores the file, and prints `CAUGHT` or `SURVIVED`. Run it, do not read it.
+
+```
+python3 -I .claude/skills/testing/scripts/plant_fault.py --file <path> --find '<guard text>' --replace '<fault>' --must-match '<the failure message>' -- <test command>
+python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/reviews/<ID>/plants.json
+```
+
+- Exit 0 means every fault was caught. Exit 1 means one survived: the tests are not done. Exit 2 means nothing was proven (the plant did not apply, or the tests were red before it).
+- Write the plants as a JSON list in `process/cairn/reviews/<ID>/plants.json` and commit it: it is the evidence, and anyone can rerun it. Paste the script's output into the PR.
+- One guard per plant. Plant each branch of an OR and each arm of a regex alone.
+- Use `--must-match` with the guard's own message. A test that goes red in setup has not seen the fault.
+- A survivor is one of three things: the plant did nothing, a second guard covers the same case (name both), or the test is missing. Find out which before writing anything down.
+- When one failure can come from several calls, fail each call alone (POLY-269: a test failed every git call at once and two faults survived).
+
+## Which suite
+
+Read `references/suites.md` for the command per path and for what cannot run on this Mac. Read `references/fixtures.md` before writing a database or browser test.
+
+## Gotchas
+
+- A refusal test asserts the error code and the message, and has a passing case beside it. "It fails" also passes on a broken guard.
+- A refusal fixture must pass every other guard, or removing its own guard changes nothing.
+- A check that something is absent is green on an empty page. It needs a planted fault.
+- Never build, with guards off, a state the product refuses. It proves nothing about the product.
+- An entity-scope test needs a caller who can see more than the filter allows; otherwise row-level security hides a dropped filter.
+- A cross-entity test needs a caller who is a member of both entities, and one who is a member of only the other. A foreign key can hide the leak.
+- A new `tests/db` file needs an entry in `DB_AREAS` (`infra/ci/changes.mjs`) and in `tests/ci/db-areas.test.ts`, or CI never selects it.
+- A new migration: run every `tests/db` file once. Catalog pins and journal fixtures go red far from the change.
+- A new trigger or table moves the typed counts in `tests/db/pgtap/04_tenancy.sql`, `02_rls_catalog.sql` and `drill-trigger-list.test.ts`.
+- Parallel database files must not name `pg_stat_activity`, `pg_locks` or `pg_terminate_backend`. Put such probes in a helper.
+- A browser test that creates data gets its own seeded entity and user. Shared ones collide across the two workers.
+- In browser tests, names hold no run of seven digits, and `getByText` takes `exact: true`.
+- A vitest suite reads "skipped" when its setup throws. Count skips per file.
+- A unit sweep never names `tests/infra` or `tests/db`: they start containers.
+- When a constant or list changes, grep the whole repository. Several lists are pinned in tests elsewhere.
+- Take a test-count floor from a JSON-reporter run. `vitest list` undercounts `each`.
+- Timing bounds: small data and a tenfold margin. Shared runners have run eight times slower.
+- A plant in a `tests/infra/provision` file cannot be shown red by a plain run: put a control in the file that disarms the guard and expects the attack to succeed.
+- Python: the plant script writes no bytecode. If you plant by hand, run with `-B` and clear `__pycache__`.

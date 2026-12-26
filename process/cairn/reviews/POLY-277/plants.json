@@ -1,0 +1,258 @@
+[
+ {
+  "name": "risk: the infra rule dropped",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    (\"box\", \"infra/\"),\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: the ledger rule dropped",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    (\"ledger\", \"packages/ledger/\"),\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: the gate no longer guards itself",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    (\"gate\", \".claude/skills/work-issue/\"),\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: package.json is low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    if parts[-1] == \"package.json\":\n        return \"box\"\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: a path that climbs out is low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "        return \"unreadable\"\n",
+  "replace": "        pass\n",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: git unreadable answers low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "        print(\"high\")\n        print(f\"unreadable",
+  "replace": "        print(\"low\")\n        print(f\"unreadable",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: only the end state of the branch is read",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    paths.update(git_lines(\"log\", \"--no-renames\", \"--name-only\", \"--format=\", \"-z\", f\"{fork}..HEAD\"))\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: uncommitted and untracked files are not read",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    paths.update(git_lines(\"ls-files\", \"--others\", \"--exclude-standard\", \"-z\"))\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: an unknown base is not checked",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    git_lines(\"rev-parse\", \"--verify\", \"--quiet\", f\"{base}^{{commit}}\")\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "plant: a passing test run counts as a catch",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "    if code == 0:\n        return False\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "plant: --must-match is ignored",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "    return must_match is None or wanted.search(output) is not None",
+  "replace": "    return True",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "plant: the file is not put back",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "    finally:\n        restore()\n",
+  "replace": "    finally:\n        pass\n",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "plant: a dirty file is planted anyway",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "    if dirty.stdout.strip():",
+  "replace": "    if False:",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "plant: tests red before the plant still count",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "        if code != 0:\n            raise Unproven(f\"the tests are red before the plant",
+  "replace": "        if False:\n            raise Unproven(f\"the tests are red before the plant",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "plant: a plant found twice is applied",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "    if count != 1:",
+  "replace": "    if count < 1:",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "plant: a file outside the repository is accepted",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "        raise Unproven(f\"{name} is outside the repository\") from None",
+  "replace": "        return target",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ]
+ }
+]

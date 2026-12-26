@@ -50,7 +50,7 @@ HIGH = {
     ".githooks/pre-push": "box",
     # the gate guards itself
     ".claude/skills/work-issue/scripts/risk.py": "gate",
-    ".claude/skills/security-review/SKILL.md": "gate",
+    ".claude/skills/risk-review/SKILL.md": "gate",
     ".claude/skills/testing/scripts/plant_fault.py": "gate",
 }
 LOW = [
@@ -164,6 +164,7 @@ class RiskFromGit(unittest.TestCase):
         self.write("packages/ledger/src/post.ts")
         self.commit("ledger on main")
         self.git("checkout", "-q", "-B", "feature/x")
+        (self.repo / "docs").mkdir()
         self.git("mv", "packages/ledger/src/post.ts", "docs/post.ts")
         self.commit("move")
         r = run("--base", "main", cwd=self.repo)
