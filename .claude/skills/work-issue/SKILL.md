@@ -119,3 +119,5 @@ A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings 
 - A replace that runs to the next heading can delete the rest of a section. Print how many lines a replace removes before writing STATE.md.
 - zsh does not split an unquoted variable into words, and a `grep` that finds nothing ends an `&&` chain: run checks as separate commands.
 - In the main checkout, a vitest path filter also sweeps `.claude/worktrees/`: add `--exclude '.claude/**'`.
+- `gh pr checks --watch` started within half a minute of a push can exit at once with "no checks reported". Read that it printed rows before trusting its exit.
+- `cairn new` leaves an empty criteria line in the new file. Remove it when writing the body.

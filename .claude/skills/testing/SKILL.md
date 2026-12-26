@@ -58,3 +58,5 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - Timing bounds: small data and a tenfold margin. Shared runners have run eight times slower.
 - A plant in a `tests/infra/provision` file cannot be shown red by a plain run: put a control in the file that disarms the guard and expects the attack to succeed.
 - Python: the plant script writes no bytecode. If you plant by hand, run with `-B` and clear `__pycache__`.
+- Check that every `find` in a plants file occurs once before the run; one bad row ends the whole run with exit 2.
+- Edit a value in a formatted JSON file in place. Loading and dumping it rewrites every line.
