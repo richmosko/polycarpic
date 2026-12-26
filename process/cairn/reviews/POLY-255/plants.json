@@ -104,17 +104,22 @@
   "must_match": "postgres keeps its shared buffers at or under a quarter of its cap"
  },
  {
-  "name": "a service with no cap is skipped by the budget",
+  "name": "a cap the budget cannot read counts as nothing",
   "file": "tests/infra/memory-budget.test.ts",
-  "find": "    if (s.mem_limit === undefined) throw new Error(`${file}.yml ${name}: no mem_limit, so the budget cannot count it`);\n",
-  "replace": "    if (s.mem_limit === undefined) continue;\n",
+  "find": "  if (!m) throw new Error(`mem_limit ${JSON.stringify(v)} is not a whole number of m or g`);\n",
+  "replace": "  if (!m) return 0;\n",
   "test": [
-   "python3",
-   "-I",
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
    "-c",
-   "import subprocess,sys; p='infra/compose/edge.yml'; s=open(p).read(); assert '    mem_limit: 128m\\n' in s; open(p,'w').write(s.replace('    mem_limit: 128m\\n','')); r=subprocess.run(['pnpm','exec','vitest','run','-c','tests/infra/vitest.config.ts','tests/infra/memory-budget.test.ts','--exclude','.claude/**'],capture_output=True,text=True); open(p,'w').write(s); print('BUDGET-PASSED-WITH-AN-UNCAPPED-SERVICE' if r.returncode==0 else 'red, as it should be'); sys.exit(1 if r.returncode==0 else 0)"
+   "tests/infra/vitest.config.ts",
+   "tests/infra/memory-budget.test.ts",
+   "--exclude",
+   ".claude/**"
   ],
-  "must_match": "BUDGET-PASSED-WITH-AN-UNCAPPED-SERVICE"
+  "must_match": "reads a cap written in m or g and refuses any other form"
  },
  {
   "name": "a new service the budget's list does not name",

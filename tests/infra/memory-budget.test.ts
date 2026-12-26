@@ -26,8 +26,7 @@ export function caps(file: string): Record<string, number> {
   const y = parse(readFileSync(join(ROOT, 'infra', 'compose', `${file}.yml`), 'utf8')) as { services: Record<string, { mem_limit?: unknown }> };
   const out: Record<string, number> = {};
   for (const [name, s] of Object.entries(y.services)) {
-    if (s.mem_limit === undefined) throw new Error(`${file}.yml ${name}: no mem_limit, so the budget cannot count it`);
-    out[`${file}.${name}`] = mib(s.mem_limit);
+    out[`${file}.${name}`] = mib(s.mem_limit); // a service with no mem_limit throws here: the budget cannot count it
   }
   return out;
 }
