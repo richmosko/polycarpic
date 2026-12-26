@@ -1,0 +1,128 @@
+[
+ {
+  "name": "a template with no treatment rows offers only the base's",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)\n        OR EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key IN",
+  "replace": "     WHERE EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key IN",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "a chart on the bare template is offered every treatment"
+ },
+ {
+  "name": "the base template's treatments left out",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "x.template_key IN ('base', (SELECT key FROM tpl))",
+  "replace": "x.template_key IN ((SELECT key FROM tpl))",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "lt_gain|st_gain"
+ },
+ {
+  "name": "a treatment in use is not offered",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "        OR EXISTS (SELECT 1 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.tax_tag = t.code)\n",
+  "replace": "",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "own accounts carries stays offered"
+ },
+ {
+  "name": "the type's template is not followed",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "SELECT coalesce(e.chart_template, ft.template_key) AS key",
+  "replace": "SELECT e.chart_template AS key",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "template null\\) is offered"
+ },
+ {
+  "name": "every treatment returned, as before",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)",
+  "replace": "     WHERE true",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "is offered .* and not"
+ },
+ {
+  "name": "quick category: choosing the current category opens the confirm",
+  "file": "apps/web/src/lib/transactions/QuickCategory.svelte",
+  "find": "    if (!a || a.id === line.accountId) return;",
+  "replace": "    if (!a) return;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263: Quick category' tests/e2e/correct-imported.spec.ts"
+  ],
+  "must_match": "POLY-263: Quick category"
+ },
+ {
+  "name": "journal row: only the cells are tinted",
+  "file": "apps/web/src/lib/gl/gl.css",
+  "find": ".gl tr.is-focus, .gl tr.is-focus td {",
+  "replace": ".gl tr.is-focus td {",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 at 390' tests/e2e/gl.spec.ts"
+  ],
+  "must_match": "the row itself carries the tint"
+ },
+ {
+  "name": "picker: the text runs under the search icon",
+  "file": "apps/web/src/lib/accounts/CategoryPicker.svelte",
+  "find": "w-full bg-transparent py-2 pr-3 pl-9 text-sm",
+  "replace": "w-full bg-transparent py-2 pr-3 pl-3 text-sm",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 the search field' tests/e2e/picker-tree.spec.ts"
+  ],
+  "must_match": "the text starts right of the icon"
+ }
+]
