@@ -1,14 +1,14 @@
 ---
 id: POLY-275
 title: Baseline: time and cost per tier
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/285
 created: 2026-12-25
 updated: 2026-12-25
 ---
@@ -31,3 +31,7 @@ Started. Branch: `feature/poly-275-skills-baseline-and-review-model` (POLY-275 a
 ### @team-lead — 2026-12-25
 
 `/doctor` is a command the Principal types; its output is not saved yet. Deferred to POLY-280, which needs it before the pilot's comparison. File sizes on disk stand in until then (baseline.md, Context baseline).
+
+### @team-lead — 2026-12-25
+
+PR opened: https://github.com/richmosko/polycarpic/pull/285. Closes when it merges.

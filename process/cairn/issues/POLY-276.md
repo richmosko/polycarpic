@@ -1,14 +1,14 @@
 ---
 id: POLY-276
 title: Review model and tier routing decided
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/285
 created: 2026-12-25
 updated: 2026-12-25
 ---
@@ -27,3 +27,7 @@ The one decision the rest depends on: what replaces a separate qa and seceng con
 ### @team-lead — 2026-12-25
 
 Started. Branch: `feature/poly-275-skills-baseline-and-review-model` (POLY-275 and POLY-276 share one branch and one PR; lead only, no teammates).
+
+### @team-lead — 2026-12-25
+
+PR opened: https://github.com/richmosko/polycarpic/pull/285. Closes when it merges.
