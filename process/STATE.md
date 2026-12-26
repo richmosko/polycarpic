@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Sign-in pool refuses hidden commands
-- **Issue:** `POLY-251` (cairn), run with `/work-issue` as the third POLY-280 pilot issue
-- **Milestone:** `POLY-M2b`
-- **Branch:** `feature/poly-251-pool-hidden-commands`
-- **Started:** 2026-12-26
-- **Goal:** The routing pool refuses a transaction command hidden behind a comment or after another statement.
-- **Status:** In Progress
+_None. POLY-251 (Sign-in pool refuses hidden commands) merged 2026-12-26 via PR [#291](https://github.com/richmosko/polycarpic/pull/291) — ARCH 1.74.0. The three POLY-280 pilot issues (POLY-255, POLY-259 with POLY-263, POLY-251) are done._
+
+- **Next:** the POLY-280 pilot write-up against the baseline, for the Principal's decision to convert, convert in part, or stop; POLY-257 waits for the Principal's names per entity type.
 
 ## Releases
 

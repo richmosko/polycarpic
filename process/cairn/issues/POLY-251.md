@@ -1,14 +1,14 @@
 ---
 id: POLY-251
 title: Sign-in pool refuses hidden commands
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [security]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/291
 created: 2026-12-17
 updated: 2026-12-26
 ---
@@ -16,8 +16,8 @@ updated: 2026-12-26
 From POLY-244 (seceng RP1, `process/cairn/reviews/POLY-244/security-review.md`). `packages/auth/src/routing-pool.ts` recognises BEGIN, COMMIT and ROLLBACK by the first word, so a command behind a leading comment, or after a `;`, is passed on as a plain statement. Inside our transaction it would end the request's transaction early. No user input reaches that SQL text: only the sign-in library, or an upgrade of it, could send such a command. Do it before the next upgrade of that library.
 
 ## Acceptance criteria
-- [ ] A transaction command behind a leading comment, or following another statement in one text, is refused with `UnsupportedTransactionControl`; each case has a test that was red first.
-- [ ] The sign-in and second-step suites stay green.
+- [x] A transaction command behind a leading comment, or following another statement in one text, is refused with `UnsupportedTransactionControl`; each case has a test that was red first. — packages/auth/src/routing-pool.test.ts: a transaction command that is not the first word of the text is refused (POLY-251); tests/db/auth-routing-pool.test.ts: a hidden transaction command does not end the request's transaction (POLY-251)
+- [x] The sign-in and second-step suites stay green. — CI on the pull request: the db and e2e jobs
 
 ## Comments
 
@@ -38,3 +38,7 @@ Decisions:
 
 Files: `packages/auth/src/routing-pool.ts`, its unit test, `tests/db/auth-routing-pool.test.ts`, SECURITY (the grammar's wording). Expected risk: high (auth): a fresh reviewer on Fable, and the Principal's merge word.
 Estimate: 60 minutes, about $10.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/291. Closes when it merges. Two reviewer reads on Fable, no blocking finding; thirteen planted faults caught (`reviews/POLY-251/`).
