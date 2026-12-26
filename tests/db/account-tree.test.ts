@@ -190,6 +190,44 @@ describe('the treatments a chart offers fit the entity (POLY-259)', () => {
   });
 });
 
+describe('the template\'s treatments are read by one member-checked function (POLY-259, SECURITY C-97)', () => {
+  const FN = 'app.entity_template_treatments(uuid)';
+  const call = (uid: string, e: string) => f.tenant(uid, (tx) => f.q(tx, `SELECT app.entity_template_treatments($1::uuid) AS codes`, [e]))
+    .then((r) => r[0].codes as string[], (x) => { const c = x?.cause ?? x; return { code: c.code as string, message: c.message as string }; });
+  const trust = () => f.tenant(O, async (tx) => {
+    const name = `qa-259-fn-${Math.random().toString(36).slice(2)}`;
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), $1, 'trust_grantor')`, [name]);
+    return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
+  });
+
+  // Mutants: an invoker function (the type is read under the caller's policy again); a search_path left open; EXECUTE left with PUBLIC or given to a second role.
+  it('it is poly_journal\'s definer, STABLE, search_path empty, and poly_app alone executes it', () => {
+    expect(must(`SELECT pg_get_userbyid(p.proowner), p.prosecdef::text, p.provolatile::text, array_to_string(p.proconfig, '|'), p.prorettype::regtype::text
+      FROM pg_proc p WHERE p.oid = to_regprocedure('${FN}')`, f.db).rows).toEqual([['poly_journal', 'true', 's', 'search_path=""', 'text[]']]);
+    expect(must(`SELECT r.rolname FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a LEFT JOIN pg_roles r ON r.oid = a.grantee
+      WHERE p.oid = to_regprocedure('${FN}') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner ORDER BY 1`, f.db).rows).toEqual([['poly_app']]);
+  });
+  // Mutant: the member check dropped, so anyone who knows an entity's id learns which treatments its chart is offered.
+  it('a member is given the template\'s codes; a non-member and a missing entity are refused 42501 with the same words', async () => {
+    const e = await trust();
+    const got = await call(O, e);
+    expect(got).toContain('fiduciary_fee');
+    expect(got).not.toContain('advertising');
+    const missing = '00000000-0000-4000-8000-00000000dead';
+    expect(await call(ID.outsider, e)).toEqual({ code: '42501', message: `entity ${e} is not visible` });
+    expect(await call(ID.outsider, missing)).toEqual({ code: '42501', message: `entity ${missing} is not visible` });
+    expect(await call(O, missing)).toEqual({ code: '42501', message: `entity ${missing} is not visible` });
+  });
+  // Mutant: the function answering NULL for a template with no treatment, which the page's "offer every one" test would read as "offer none".
+  it('a template with no treatment gives an empty array, never NULL', async () => {
+    const e = await f.tenant(O, async (tx) => {
+      await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification, chart_template) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-259-fn-bare', 'business_c_corp', 'bare')`);
+      return (await f.q(tx, `SELECT id FROM public.entity WHERE name = 'qa-259-fn-bare'`))[0].id as string;
+    });
+    expect(await call(O, e)).toEqual([]);
+  });
+});
+
 describe('the read stays cheap (ruling §8, unmeasured until now)', () => {
   // Measured on a Person (the template entity): the whole tree with its flags in one read. Limit 200 ms, median of five.
   it('chartTree on a person entity takes under 200 ms (median of five)', async () => {
