@@ -54,3 +54,9 @@ Criterion 1 is partly met and deferred to POLY-288: staging and caddy are measur
 ### @team-lead — 2026-12-26
 
 PR opened: https://github.com/richmosko/polycarpic/pull/287. Closes when it merges.
+
+### @team-lead — 2026-12-26
+
+Pilot record (POLY-280, issue 1). Start 2026-12-26 07:19Z, PR open 08:08Z (49 min), merged 08:25Z as a81f4fb2e (PR #287), staging healthy 08:37Z (78 min). One CI run on the PR (19 pass), one pdf run, about $10. The Principal was asked twice: the box size (B) and install.sh (yes); the merge was given as "merge it when green".
+
+Box: install.sh from a81f4fb2e gave ops git-a81f4fb2e9b1 (previous git-1fe007084938). Deploy log: candidate 08:35:16Z, up 08:35:57Z, healthy 08:37:00Z, digest 1068674f7619, STATUS GREEN. Caps read back from the box: postgres 384 MiB, web 384, worker 256, auth 256, parser 160; shared_buffers 96MB; no out-of-memory kill in the kernel log; host 999 MiB used of 7,751. Staging web's RestartCount is 1 after this deploy and after the 07:16Z one (for POLY-288).

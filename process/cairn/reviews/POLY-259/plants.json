@@ -1,0 +1,182 @@
+[
+ {
+  "name": "a template with no treatment offers only what its accounts carry",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "     WHERE cardinality((SELECT codes FROM tpl)) = 0\n        OR t.code = ANY",
+  "replace": "     WHERE t.code = ANY",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "a chart on the bare template is offered every treatment"
+ },
+ {
+  "name": "a treatment in use is not offered",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "        OR t.code IN (SELECT u.tax_tag FROM used u)\n",
+  "replace": "",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "own accounts carries stays offered"
+ },
+ {
+  "name": "the template's treatments are not offered, only those in use",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "        OR t.code = ANY ((SELECT codes FROM tpl)::text[])\n",
+  "replace": "",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "stays offered after the last account"
+ },
+ {
+  "name": "every treatment returned, as before",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "     WHERE cardinality((SELECT codes FROM tpl)) = 0",
+  "replace": "     WHERE true",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "is offered .* and not"
+ },
+ {
+  "name": "the type's template is not followed",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "WHERE t.id = p_type))",
+  "replace": "WHERE false))",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "template null\\) is offered"
+ },
+ {
+  "name": "the named template is ignored",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "coalesce(p_template, (SELECT m.template_key",
+  "replace": "coalesce((SELECT m.template_key",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "the named template wins"
+ },
+ {
+  "name": "the function runs as its caller",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "LANGUAGE sql STABLE SECURITY DEFINER",
+  "replace": "LANGUAGE sql STABLE",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "definer, STABLE, search_path empty"
+ },
+ {
+  "name": "EXECUTE is given to a second role",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "GRANT EXECUTE ON FUNCTION app.template_treatments(uuid, text) TO poly_app;",
+  "replace": "GRANT EXECUTE ON FUNCTION app.template_treatments(uuid, text) TO poly_app, poly_worker;",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "definer, STABLE, search_path empty"
+ },
+ {
+  "name": "nothing found answers NULL",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "SELECT coalesce(pg_catalog.array_agg(DISTINCT x.tax_tag), '{}'::text[])",
+  "replace": "SELECT pg_catalog.array_agg(DISTINCT x.tax_tag)",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "never NULL"
+ },
+ {
+  "name": "a user's own type is followed to a template",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "ON m.system_key = t.system_key",
+  "replace": "ON m.system_key = coalesce(t.system_key, 'trust')",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "answers as an unknown id does"
+ }
+]

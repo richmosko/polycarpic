@@ -18,8 +18,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>architect</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.72.1</span>
-    <span><strong>Last updated:</strong> 2026-12-20</span>
+    <span><strong>Version:</strong> 1.73.0</span>
+    <span><strong>Last updated:</strong> 2026-12-26</span>
   </div>
 </header>
 
@@ -1017,6 +1017,7 @@ sequenceDiagram
       <ul>
         <li><strong>The type's own template.</strong> Person and Household get <code>person</code>, Trust gets <code>trust</code>, Business gets <code>corporation</code> (every classification), and Holding and user-defined types get <code>bare</code>. New entity offers all four, with the type's own chosen to start. The choice is stored in <code>entity.chart_template</code>, and <code>seed_chart</code> applies <code>coalesce(chart_template, the type's own, 'bare')</code>.</li>
         <li><strong>Group names follow the template.</strong> A template may hold a row carrying a <code>base</code> row's system key. That row is never inserted; it gives the group its name. <code>app.apply_chart_template(entity, template, names)</code> applies <code>base</code> with the names of the chosen template, so a Corporation's 5010, 6000 and 7000 read Operating expenses, Deductible contributions and Non-deductible expenses.</li>
+        <li><strong>The treatments offered follow the template.</strong> The chart's list of tax treatments (Add account and the treatments list under the chart) holds the treatments the entity's template carries, plus any an account of the entity already uses; a template with no treatment (<code>bare</code>) offers every one. <code>app.template_treatments(type, template)</code> (definer, owned by <code>poly_journal</code>, EXECUTE for <code>poly_app</code> alone) gives the template's codes: the named template, else the type's own. The list is a help for the form; the write takes any treatment of the account's group (SECURITY C-97, <em>Page reads</em>).</li>
         <li><strong>Copy of another entity's chart.</strong> New entity can instead copy the chart of an entity where the creator is manager or owner. <code>copyChart</code> runs in the creating transaction, as <code>poly_app</code> under RLS, through the Add-account path and its shape rules:
           <ul>
             <li>The new entity is seeded with the source's template.</li>
