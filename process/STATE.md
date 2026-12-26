@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Picker and ledger screens: follow-ups
-- **Issue:** `POLY-263` (cairn), run with `/work-issue` as the second POLY-280 pilot issue
-- **Milestone:** `POLY-M2b`
-- **Branch:** `feature/poly-263-screen-follow-ups`
-- **Started:** 2026-12-26
-- **Goal:** Four small screen faults from the POLY-262 design check are fixed.
-- **Status:** In Progress
+_None. POLY-263 (Picker and ledger screens: follow-ups) merged 2026-12-26 via PR [#288](https://github.com/richmosko/polycarpic/pull/288) — no doc version changed; follow-ups on POLY-289, POLY-290._
+
+- **Next:** POLY-259 (treatments offered by entity type) is built on `feature/poly-259-treatments-and-screens` and waits for the Principal's decision on its page read (the issue's comment of 2026-12-26).
 
 ## Releases
 

@@ -1,14 +1,14 @@
 ---
 id: POLY-263
 title: Picker and ledger screens: follow-ups
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [ux]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/288
 created: 2026-12-20
 updated: 2026-12-26
 ---
@@ -36,3 +36,7 @@ Criteria 5 and 6 are deferred to POLY-289. Both need the designer: redrawing two
 ### @team-lead — 2026-12-26
 
 Moved to its own branch, feature/poly-263-screen-follow-ups, and its own pull request: POLY-259 is held for a decision (its comment of today) and these four fixes do not depend on it. The commits are the same ones, picked from the first branch.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/288. Closes when it merges.
