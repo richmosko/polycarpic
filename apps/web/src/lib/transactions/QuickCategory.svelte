@@ -42,8 +42,8 @@
   const jid = $derived(journalId(row.journalNumber));
   const leaf = $derived((line.path ?? '').split(' › ').at(-1) ?? '');
   const items = $derived<PickerItem[]>(
+    // The current category stays in the list, with its check (POLY-263); choosing it changes nothing.
     accounts
-      .filter((a) => a.id !== line.accountId)
       .map((a) => {
         const parts = a.path.split(' › ');
         return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag, contra: a.contra ? { side: a.normalSide, cls: a.class } : null, parentId: a.parentId, ...placeByPath(a) };
@@ -62,7 +62,7 @@
 
   async function choose(id: string | null) {
     const a = accounts.find((x) => x.id === id) ?? null;
-    if (!a) return;
+    if (!a || a.id === line.accountId) return;
     to = a;
     refusal = null;
     shownAt = performance.now();
@@ -145,7 +145,7 @@
     listLabel="Categories and accounts"
     searchHint="Search by name or number"
     {items}
-    value={null}
+    value={line.accountId}
     onchoose={(id) => void choose(id)}
     triggerClass="ci-cat"
     popClass="combo-pop"
