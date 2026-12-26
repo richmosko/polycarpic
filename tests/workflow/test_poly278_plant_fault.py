@@ -225,10 +225,18 @@ class PlantFaultCase(unittest.TestCase):
         (self.repo / ".gitignore").write_text("__pycache__/\n")
         git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", ".gitignore")
         git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "ignore")
+        import os
+        import time
+        time.sleep(1.05 - time.time() % 1)  # start of a second, so the plant below is written inside the same one
+        now = int(time.time())
+        os.utime(self.repo / "guard.py", (now, now))
         before = (self.repo / "guard.py").stat().st_mtime_ns
         test = [sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import guard; sys.exit(0 if guard.allowed('a', 'b') is False else 1)"]
         self.assertEqual(subprocess.run(test, cwd=self.repo).returncode, 0)
-        r = self.run_script("--file", "guard.py", "--find", "return False", "--replace", "return True ", "--any-failure", "--", *test)
+        # Bytecode of the original now exists, stamped with this second and this size. A plant of the same size written
+        # in the same second would be skipped in favour of it, and the fault never run, unless the plant is dated later.
+        r = self.run_script("--file", "guard.py", "--find", "return False", "--replace", "return True ", "--any-failure",
+                            "--no-baseline", "--", *test)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((self.repo / "guard.py").stat().st_mtime_ns, before)
         self.assertEqual(subprocess.run(test, cwd=self.repo).returncode, 0, "the fault's bytecode outlived the restore")

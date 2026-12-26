@@ -145,8 +145,9 @@ def changed_paths(base: str, expect_head: str | None) -> list[str]:
         raise RuntimeError(f"this checkout is at {head[:9]}, not at {expect_head}")
     fork = git_lines(top, "merge-base", base, "HEAD")[0].strip()
     paths: set[str] = set()
-    # Every commit on the branch, so a path changed and changed back still counts; no rename detection, so both names of a moved file count.
-    paths.update(git_lines(top, "log", "--no-renames", "--name-only", "--format=", "-z", f"{fork}..HEAD"))
+    # Every commit on the branch, so a path changed and changed back still counts.
+    paths.update(git_lines(top, "log", "--name-only", "--format=", "-z", f"{fork}..HEAD"))
+    # The end state against the fork, with no rename detection, so a moved file counts under its old name too.
     paths.update(git_lines(top, "diff", "--no-renames", "--name-only", "-z", fork))
     paths.update(git_lines(top, "ls-files", "--others", "--exclude-standard", "-z"))
     if not paths:

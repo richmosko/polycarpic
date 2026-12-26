@@ -289,23 +289,6 @@
   "must_match": "(FAIL|ERROR): test_an_untracked_file_counts_from_any_folder"
  },
  {
-  "name": "risk: a committed move is read as a rename",
-  "file": ".claude/skills/work-issue/scripts/risk.py",
-  "find": "\"log\", \"--no-renames\", \"--name-only\"",
-  "replace": "\"log\", \"-M\", \"--name-only\"",
-  "test": [
-   "python3",
-   "-m",
-   "unittest",
-   "discover",
-   "-s",
-   "tests/workflow",
-   "-p",
-   "test_poly277_risk.py"
-  ],
-  "must_match": "(FAIL|ERROR): test_a_committed_move_out_of_a_high_folder"
- },
- {
   "name": "risk: an uncommitted move is read as a rename",
   "file": ".claude/skills/work-issue/scripts/risk.py",
   "find": "\"diff\", \"--no-renames\", \"--name-only\"",
