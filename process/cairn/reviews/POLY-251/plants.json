@@ -118,5 +118,41 @@
    "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "an ordinary statement goes through unchanged"
+ },
+ {
+  "name": "the session form is dropped from the grammar",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "|SET\\s+TRANSACTION|SET\\s+SESSION\\s+CHARACTERISTICS)\\b/i;",
+  "replace": "|SET\\s+TRANSACTION)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the session form is refused"
+ },
+ {
+  "name": "a line comment ended by a carriage return is not looked behind",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "--[^\\n\\r]*[\\n\\r])\\s*",
+  "replace": "--[^\\n]*\\n)\\s*",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "following another statement"
+ },
+ {
+  "name": "a later-statement word is refused with no `;` in the text",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  return raw.replace(/;\\s*$/, '').includes(';') && LATER.test(raw);",
+  "replace": "  return LATER.test(raw);",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/auth/src/routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "an ordinary statement goes through unchanged"
  }
 ]

@@ -252,7 +252,7 @@ describe('closed statement grammar (S4)', () => {
 // POLY-251: on a real database. Before the check, `/* x */ COMMIT` reached Postgres as a real COMMIT and ended the request's transaction
 // early: the row written before it was committed although the request then failed.
 describe('a hidden transaction command does not end the request\'s transaction (POLY-251)', () => {
-  for (const hidden of ['/* x */ COMMIT', '-- x\nCOMMIT', '/* x */ ROLLBACK', '/* x */ BEGIN', 'SET /* x */ TRANSACTION READ ONLY'])
+  for (const hidden of ['/* x */ COMMIT', '-- x\nCOMMIT', '/* x */ ROLLBACK', '/* x */ BEGIN', 'SET /* x */ TRANSACTION READ ONLY', 'select 1; COMMIT', 'select 1; /* x */ ROLLBACK'])
     it(`${JSON.stringify(hidden)} is refused as UnsupportedTransactionControl, and the outer transaction is still the one open  [red if: the text reaches Postgres as a transaction command]`, async () => {
       const before = scratch();
       const seen = await tenant(U1, async (tx) => {

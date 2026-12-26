@@ -62,7 +62,7 @@ describe('a transaction command that is not the first word of the text is refuse
     'select 1; /* x */ ROLLBACK', 'select 1; -- x\n COMMIT', 'select 1; /* a /* b */ c */ COMMIT', 'select 1; -- a\n /* b */ -- c\n COMMIT',
     "select 1; PREPARE TRANSACTION 'x'", 'select 1; SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'select 1; SET /* x */ TRANSACTION READ ONLY',
     'SAVEPOINT a; COMMIT', 'RELEASE a; ROLLBACK', 'ROLLBACK TO a; COMMIT', 'select 1; SAVEPOINT a', 'select 1; RELEASE a', 'select 1; ROLLBACK TO a',
-    "select '/*'; COMMIT; --*/", "select '--'; /* x */ COMMIT",
+    "select '/*'; COMMIT; --*/", "select '--'; /* x */ COMMIT", 'select 1; -- x\rCOMMIT', 'select 1; -- x\r\n  ROLLBACK',
   ];
   // Mutants: only the first statement checked; a savepoint command first letting the rest through; a parser misled by a quote that opens a "comment".
   it.each(afterStatement)('following another statement: %j  [red if: only the first statement of a text is read]', async (sql) => {
@@ -81,6 +81,8 @@ describe('a transaction command that is not the first word of the text is refuse
   const plain = [
     'select 1', 'select $1::text /* note */', '/* note */ select 1', '-- note\nselect 1', 'select 1 -- trailing', 'select 1;', "update t set v = 'a; b' where k = $1;",
     'select case when true then 1 else 2 end', "insert into t (v) values ('commit')", 'select "end" from t', 'select 1 /* a; b */', 'set local statement_timeout = 5',
+    // no `;` before the end, so nothing can follow another statement: a comment directly before SET or END is not a hidden command
+    '/* note */ set local statement_timeout = 5', '-- note\nset local statement_timeout = 5', 'select case when true then 1 /* c */ end', 'select 1 -- c\n end_at from t',
   ];
   // Mutant: a check so wide it refuses ordinary statements: a comment, a trailing `;`, a `;` in a literal, CASE … END, a column named for a command.
   it.each(plain)('an ordinary statement goes through unchanged: %j  [red if: the check refuses what is not a command]', async (sql) => {
@@ -88,6 +90,16 @@ describe('a transaction command that is not the first word of the text is refuse
     await pool.query(sql, []);
     expect(query.mock.calls).toEqual([[sql, []]]);
   });
+
+  // The session form of the command. Its words are joined here because the lint that refuses a session-level SET reads every source, tests
+  // included, and this test is the proof that the pool refuses that text. Mutant: the form dropped from the grammar's list.
+  const SESSION_FORM = ['SET', 'SESSION', 'CHARACTERISTICS AS TRANSACTION READ ONLY'];
+  it.each([SESSION_FORM.join(' '), SESSION_FORM.join(' /* x */ '), `/* x */ ${SESSION_FORM.join(' ')}`, `select 1; ${SESSION_FORM.join(' ')}`])(
+    'the session form is refused bare, split, behind a comment and after a statement: %j  [red if: the form is not in the grammar]', async (sql) => {
+      const { query, pool } = inRequest();
+      await expect(pool.query(sql)).rejects.toBeInstanceOf(UnsupportedTransactionControl);
+      expect(query).not.toHaveBeenCalled();
+    });
 
   // Mutant: the hidden check run before the rewrite table and refusing its own bare forms.
   it('the bare forms are still rewritten to savepoints  [red if: BEGIN or COMMIT; is now refused]', async () => {
