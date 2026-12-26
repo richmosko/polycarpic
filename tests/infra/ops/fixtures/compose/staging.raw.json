@@ -364,7 +364,7 @@
         "timeout": "5s"
       },
       "image": "${POLY_POSTGRES_IMAGE:?}",
-      "mem_limit": "512m",
+      "mem_limit": "384m",
       "networks": {
         "default": null
       },
@@ -453,7 +453,7 @@
         "timeout": "5s"
       },
       "image": "${POLY_APP_IMAGE:?}",
-      "mem_limit": "256m",
+      "mem_limit": "384m",
       "networks": {
         "default": {},
         "edge-staging": {

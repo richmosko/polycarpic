@@ -355,7 +355,7 @@
         "POSTGRES_PASSWORD_FILE": "/run/secrets/db_superuser_password"
       },
       "image": "ghcr.io/richmosko/polycarpic-postgres@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "mem_limit": "536870912",
+      "mem_limit": "402653184",
       "networks": {
         "default": null
       },
@@ -433,7 +433,7 @@
         "PLAID_ENV": "sandbox"
       },
       "image": "ghcr.io/richmosko/polycarpic@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-      "mem_limit": "268435456",
+      "mem_limit": "402653184",
       "networks": {
         "default": {},
         "edge-staging": {

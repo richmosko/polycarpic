@@ -970,7 +970,7 @@
       "default": []
      },
      "pins": {
-      "mem_limit": "536870912",
+      "mem_limit": "402653184",
       "tmpfs": [
        "/tmp",
        "/var/run/postgresql:uid=999,gid=999,mode=0755"
@@ -1032,7 +1032,7 @@
        ],
        "timeout": "5s"
       },
-      "mem_limit": "268435456",
+      "mem_limit": "402653184",
       "tmpfs": [
        "/tmp"
       ],

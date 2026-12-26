@@ -21,7 +21,7 @@ services:
     secrets:
       - {source: db_superuser_password__postgres, target: db_superuser_password}
     networks: [default]
-    mem_limit: 512m
+    mem_limit: 384m
     tmpfs:
       - /tmp
       - /var/run/postgresql:uid=999,gid=999,mode=0755
@@ -64,7 +64,7 @@ services:
       default: {}
       edge-staging:
         aliases: [staging-web]
-    mem_limit: 256m
+    mem_limit: 384m
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"]
