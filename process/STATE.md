@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-277, POLY-278 and POLY-279 (the pilot's three skills: `work-issue`, `testing`, `risk-review`) merged 2026-12-26 via PR [#286](https://github.com/richmosko/polycarpic/pull/286); follow-ups on POLY-281 and POLY-287._
-
-- **Next:** POLY-280, the pilot: three real issues run with `/work-issue`, then the Principal's convert, partial or stop decision.
+- **Feature:** Box memory caps measured
+- **Issue:** `POLY-255` (cairn), run with `/work-issue` as the first POLY-280 pilot issue
+- **Milestone:** `POLY-M2b`
+- **Branch:** `feature/poly-255-box-memory-caps`
+- **Started:** 2026-12-26
+- **Goal:** the memory budget of the one box rests on measurements, and INFRA says what happens when it is exceeded.
+- **Status:** In Progress
 
 ## Releases
 
