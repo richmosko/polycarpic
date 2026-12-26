@@ -1,6 +1,6 @@
 # POLY-277, POLY-278: planted faults in the two scripts
 
-`python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/reviews/POLY-277/plants.json`, run on `0aa11629f`, exit 0. Every row names the test that must fail (`must_match`), so a run that goes red for another reason is not a catch.
+`python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/reviews/POLY-277/plants.json`, run on `f9c7c5df0`, exit 0. Every row names the test that must fail (`must_match`), so a run that goes red for another reason is not a catch.
 
 ```
 CAUGHT    risk: the infra rule dropped
@@ -41,7 +41,15 @@ CAUGHT    plant: the planted file keeps the original's date
 CAUGHT    plant: the restored file gets a new date
 CAUGHT    plant: a hangup leaves the fault in place
 CAUGHT    plant: a file that is not text ends in a traceback
-38 of 38 caught
+CAUGHT    plant: every plant gets the same date
+CAUGHT    risk: session instructions below the root are not high
+CAUGHT    risk: page markup is low
+CAUGHT    risk: the SECURITY doc is low
+CAUGHT    risk: script under static is low
+CAUGHT    risk: Dockerfile.web and .env files are not high
+CAUGHT    risk: a test file under docs is low
+CAUGHT    risk: the low list is matched in lower case
+46 of 46 caught
 ```
 
 Survivors in earlier runs, and what each changed:

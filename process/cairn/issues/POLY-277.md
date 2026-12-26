@@ -1,14 +1,14 @@
 ---
 id: POLY-277
 title: work-issue skill
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-276]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/286
 created: 2026-12-25
 updated: 2026-12-25
 ---
@@ -32,3 +32,7 @@ Started. Branch: `feature/poly-277-pilot-skills` (POLY-277, POLY-278 and POLY-27
 ### @team-lead — 2026-12-25
 
 Criterion 1 can only be shown by running a real issue through the skill; that is the pilot, POLY-280. The skill is named in three more places than planned: the review skill is `risk-review` (the built-in `/security-review` already has the other name), and the tier is replaced by `risk.py`'s answer, so the choice of review and merge rule is a script's and not the session's.
+
+### @team-lead — 2026-12-25
+
+PR opened: https://github.com/richmosko/polycarpic/pull/286. Closes when it merges. Review record: process/cairn/reviews/POLY-277/review.md (two fresh reviewers; eight blocking findings, all fixed).

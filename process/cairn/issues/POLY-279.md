@@ -1,14 +1,14 @@
 ---
 id: POLY-279
 title: security-review skill and reviewer subagent
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-276]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/286
 created: 2026-12-25
 updated: 2026-12-25
 ---
@@ -27,3 +27,7 @@ Keep an independent read where it matters: a read-only reviewer in a fresh conte
 ### @team-lead — 2026-12-25
 
 Started. Branch: `feature/poly-277-pilot-skills` (POLY-277, POLY-278 and POLY-279 share one branch and one PR; lead only, no teammates).
+
+### @team-lead — 2026-12-25
+
+PR opened: https://github.com/richmosko/polycarpic/pull/286. Closes when it merges. Review record: process/cairn/reviews/POLY-277/review.md (two fresh reviewers; eight blocking findings, all fixed).
