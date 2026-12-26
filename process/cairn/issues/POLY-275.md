@@ -18,8 +18,8 @@ Measure today's flow so the pilot has something to be compared with.
 **Effort:** S.
 
 ## Acceptance criteria
-- [ ] Elapsed time to an open PR, cost, commits and CI runs are tabled for the last three Light, three Standard and three Full loops, from the loop records.
-- [ ] The share of done issues that are rulings, reviews, verdicts and per-role sub-issues is counted by a stated rule.
+- [x] Elapsed time to an open PR, cost, commits and CI runs are tabled for the last three Light, three Standard and three Full loops, from the loop records. — process/cairn/reviews/POLY-275/baseline.md: Loops
+- [x] The share of done issues that are rulings, reviews, verdicts and per-role sub-issues is counted by a stated rule. — process/cairn/reviews/POLY-275/baseline.md: Share of coordination issues
 - [ ] `/doctor` output is saved as the context baseline.
 
 ## Comments
