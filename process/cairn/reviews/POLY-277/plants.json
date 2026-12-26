@@ -144,7 +144,7 @@
   ]
  },
  {
-  "name": "risk: a rule with no pinned path dropped (renovate.json)",
+  "name": "risk: a rule dropped (renovate.json)",
   "file": ".claude/skills/work-issue/scripts/risk.py",
   "find": "    (\"box\", \"renovate.json\"),\n",
   "replace": "",

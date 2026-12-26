@@ -53,6 +53,7 @@ HIGH = {
     ".claude/skills/work-issue/scripts/risk.py": "gate",
     ".claude/skills/risk-review/SKILL.md": "gate",
     ".claude/skills/testing/scripts/plant_fault.py": "gate",
+    "tests/workflow/test_poly277_risk.py": "gate",
 }
 LOW = [
     "apps/web/src/routes/dashboard/+page.svelte",
@@ -61,13 +62,65 @@ LOW = [
     "process/STATE.md",
     "process/cairn/issues/POLY-277.md",
     "scripts/cairn/cairn.py",
-    "tests/workflow/test_poly277_risk.py",
+    "tests/workflow/test_agent_git_identity.py",
     ".claude/skills/serve/SKILL.md",
     "README.md",
     "infrastructure-notes.md",
     "packages/authx/readme.md",
 ]
 
+
+# Every rule, pinned. A rule cannot leave the script without this list changing in the same pull request, and this
+# file sits under a high-risk path, so that pull request is reviewed and waits for the Principal.
+PINNED_RULES = [
+    ("gate", ".claude/skills/work-issue/"),
+    ("gate", ".claude/skills/risk-review/"),
+    ("gate", ".claude/skills/testing/"),
+    ("gate", "tests/workflow/test_poly277_risk.py"),
+    ("gate", "tests/workflow/test_poly278_plant_fault.py"),
+    ("auth", "packages/auth/"),
+    ("auth", "apps/auth/"),
+    ("auth", "packages/mail/"),
+    ("auth", "apps/web/src/hooks.server.ts"),
+    ("auth", "apps/web/src/lib/public-routes.ts"),
+    ("auth", "apps/web/src/lib/safe-next.ts"),
+    ("auth", "apps/web/src/lib/csp.ts"),
+    ("auth", "apps/web/src/lib/second-step/"),
+    ("auth", "apps/web/src/routes/sign-in/"),
+    ("auth", "apps/web/src/routes/sign-up/"),
+    ("auth", "apps/web/src/routes/second-step/"),
+    ("auth", "apps/web/src/routes/invitation/"),
+    ("auth", "apps/web/src/routes/passkey-offer/"),
+    ("tenancy", "packages/tenancy/"),
+    ("tenancy", "apps/web/src/routes/api/"),
+    ("tenancy", "apps/web/src/lib/server/"),
+    ("tenancy", "tests/db/pgtap/"),
+    ("ledger", "packages/ledger/"),
+    ("ledger", "packages/posting/"),
+    ("secrets", "packages/secrets/"),
+    ("secrets", "packages/config/"),
+    ("secrets", ".gitleaksignore"),
+    ("imports", "apps/parser/"),
+    ("imports", "packages/parse/"),
+    ("imports", "packages/import/"),
+    ("imports", "apps/worker/src/jobs/"),
+    ("migrations", "packages/db/migrations/"),
+    ("migrations", "packages/db/sql/"),
+    ("migrations", "packages/db/src/"),
+    ("migrations", "packages/db/scripts/"),
+    ("migrations", "apps/migrate/"),
+    ("box", "infra/"),
+    ("box", ".github/"),
+    ("box", ".githooks/"),
+    ("box", ".claude/hooks/"),
+    ("box", ".claude/settings.json"),
+    ("box", ".claude/settings.local.json"),
+    ("box", "Dockerfile"),
+    ("box", "bin/"),
+    ("box", "pnpm-lock.yaml"),
+    ("box", "pnpm-workspace.yaml"),
+    ("box", "renovate.json"),
+]
 
 def run(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], cwd=cwd or REPO_ROOT, capture_output=True, text=True)
@@ -94,6 +147,10 @@ class RiskByPath(unittest.TestCase):
                 self.assertEqual(r.stdout.splitlines()[:2], ["high", f"{surface}\t{path}"])
                 if not rule.endswith("/"):
                     self.assertEqual(run("--paths", rule + ".bak").stdout.strip(), "low", "a file rule matches that file only")
+
+    def test_the_rules_in_the_script_are_the_pinned_rules_in_order(self) -> None:
+        rules = re.findall(r'^    \("([a-z]+)", "([^"]+)"\),$', SCRIPT.read_text(), re.MULTILINE)
+        self.assertEqual(rules, PINNED_RULES)
 
     def test_a_folder_rule_does_not_match_a_sibling_with_the_same_prefix(self) -> None:
         for path in ("infra-old/x.sh", "packages/ledger-notes/x.md", "bin.txt"):

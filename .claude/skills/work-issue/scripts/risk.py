@@ -23,6 +23,8 @@ RULES: list[tuple[str, str]] = [
     ("gate", ".claude/skills/work-issue/"),
     ("gate", ".claude/skills/risk-review/"),
     ("gate", ".claude/skills/testing/"),
+    ("gate", "tests/workflow/test_poly277_risk.py"),
+    ("gate", "tests/workflow/test_poly278_plant_fault.py"),
     ("auth", "packages/auth/"),
     ("auth", "apps/auth/"),
     ("auth", "packages/mail/"),
