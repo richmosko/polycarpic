@@ -14,9 +14,6 @@ updated: 2026-12-26
 ---
 
 
-## Acceptance criteria
-
-- [ ] 
 
 `polycarpic-ops status` turns RED after an out-of-memory kill for `auth` only (`infra/ops/status/02_app.py`, `_auth_memory`). A kill in `web`, `worker`, `parser` or a Postgres backend leaves the service running and healthy when status reads it, so the screen stays OK. POLY-255 cut the caps of `postgres`, `web` and `worker` with no measurement under load, so those are the services most likely to be killed.
 
