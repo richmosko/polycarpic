@@ -34,5 +34,17 @@
    "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 the search field' tests/e2e/picker-tree.spec.ts"
   ],
   "must_match": "the text starts right of the icon"
+ },
+ {
+  "name": "journal row: the hover colour shows in the lit row's gaps",
+  "file": "apps/web/src/lib/gl/gl.css",
+  "find": "tr.is-focus:not(.je-expand):not(.reg-year):hover, .dark .gl table.data-table tbody tr.is-focus:not(.je-expand):not(.reg-year):hover { background: color-mix(in srgb, var(--positive) 12%, var(--card)); }",
+  "replace": "tr.is-focus-off:hover { background: none; }",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 at 390' tests/e2e/gl.spec.ts"
+  ],
+  "must_match": "hovered"
  }
 ]
