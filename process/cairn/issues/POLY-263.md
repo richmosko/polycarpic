@@ -43,6 +43,6 @@ PR opened: https://github.com/richmosko/polycarpic/pull/288. Closes when it merg
 
 ### @team-lead — 2026-12-26
 
-Pilot record (POLY-280, issue 2). Started 2026-12-26 08:40Z with POLY-259 on one branch; split to its own branch 09:20Z when POLY-259 met the page-read guard; PR #288 open 09:45Z (65 min from start), merged 09:58Z as c37995515 on the `reviewed` rule with no question to the Principal; main build green. Two reviews (the first with POLY-259, the second of this branch alone), no blocking finding in either. One CI run, 15 pass. Four of six criteria met; two deferred to POLY-289; POLY-290 filed. Not looked at by a person on a screen: the proofs are page tests at 1280 and 390.
+Pilot record (POLY-280, issue 2). Started 2026-12-26 08:40Z with POLY-259 on one branch; split to its own branch 09:20Z when POLY-259 met the page-read guard; PR #288 open 09:46Z (64 min from start), merged 09:56Z as c37995515 on the `reviewed` rule with no question to the Principal; main build green. Two reviews (the first with POLY-259, the second of this branch alone), no blocking finding in either. One CI run, 15 pass. Four of six criteria met; two deferred to POLY-289; POLY-290 filed. Not looked at by a person on a screen: the proofs are page tests at 1280 and 390.
 
 What the split cost: about 25 minutes (a second branch, a second review, a second plant run). The cause is in Gotchas now: `pnpm pre-pr` ran after the review, not before it.
