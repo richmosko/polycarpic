@@ -83,3 +83,14 @@ export function reads(file: string, src: string, forms: readonly string[] = [Str
   return [...seen.values()].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
+export type Call = { file: string; fn: string; line: number; name: string };
+/** Every `app.<function>(` call in every template: a function reads tables the scan above cannot see, so each one a page calls is named. */
+export function calls(file: string, src: string): Call[] {
+  const s = strip(src);
+  const seen = new Map<number, Call>();
+  for (const t of templates(s)) for (const m of t.body.matchAll(/\bapp\s*\.\s*([a-z_][a-z0-9_]*)\s*\(/gi)) {
+    const at = t.start + m.index!;
+    seen.set(at, { file, fn: fnAt(s, t.start), line: s.slice(0, at).split('\n').length, name: m[1]!.toLowerCase() });
+  }
+  return [...seen.values()].sort((a, b) => a.line - b.line);
+}

@@ -149,7 +149,7 @@ describe('the flags are the server\'s hints and equal what the write does', () =
 });
 
 describe('the treatments a chart offers fit the entity (POLY-259)', () => {
-  // A treatment fits when the entity's template, or the base every chart has, holds a row carrying it. `chart_template` NULL means the type's own.
+  // A treatment fits when the entity's template holds a row carrying it, or one of the entity's accounts carries it. `chart_template` NULL means the type's own.
   let n = 0;
   const made = (type: string, classification: string, template: string | null) => f.tenant(O, async (tx) => {
     const name = `qa-259-${type}-${++n}`;
@@ -159,7 +159,7 @@ describe('the treatments a chart offers fit the entity (POLY-259)', () => {
   const codes = async (e: string) => ((await tree(e)).tags as { code: string }[]).map((t) => t.code);
   const every = () => must(`SELECT code FROM public.tax_tag`, f.db).rows.map((r) => r[0]!);
 
-  // Mutants: every treatment returned whatever the template; the base rows' treatments left out; the type's template not followed when the column is NULL.
+  // Mutants: every treatment returned whatever the template; the type's template not followed when the column is NULL.
   it.each([
     ['trust', 'trust_grantor', null, ['fiduciary_fee', 'state_local_tax', 'lt_gain'], ['advertising', 'amortization', 'medical', 'mortgage_interest']],
     ['business', 'business_c_corp', null, ['advertising', 'amortization', 'lt_gain'], ['fiduciary_fee', 'medical', 'qualified_dividend']],
@@ -180,6 +180,19 @@ describe('the treatments a chart offers fit the entity (POLY-259)', () => {
     expect(await codes(e)).not.toContain('advertising');
     await f.tenant(O, (tx) => createAccount(tx, e, { parentId: acct(f.db, e, 'investment_expense').id, name: 'Notices', taxTag: 'advertising' }));
     expect(await codes(e)).toContain('advertising');
+  });
+  // Mutant: the list built from the entity's accounts alone. A fresh chart carries every treatment of its template, so only a chart that has
+  // lost an account shows the difference: without the template, the last account's treatment could never be added back.
+  it('a treatment of the template stays offered after the last account carrying it is removed', async () => {
+    const e = await made('trust', 'trust_grantor', null);
+    // a treatment one leaf account alone carries, and not a system account (those cannot be removed)
+    const [id, tag] = must(`SELECT a.id, a.tax_tag FROM public.ledger_account a WHERE a.entity_id = '${e}' AND a.system_key IS NULL AND a.custodial_account_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM public.ledger_account c WHERE c.entity_id = a.entity_id AND c.parent_id = a.id)
+      AND (SELECT count(*) FROM public.ledger_account o WHERE o.entity_id = a.entity_id AND o.tax_tag = a.tax_tag) = 1 ORDER BY a.number LIMIT 1`, f.db).rows[0]! as [string, string];
+    expect(await codes(e)).toContain(tag);
+    await f.tenant(O, (tx) => L.removeAccount(tx, e, id));
+    expect(must(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND tax_tag = '${tag}'`, f.db).rows[0]![0]).toBe('0');
+    expect(await codes(e)).toContain(tag);
   });
   // Mutant: the filtered list re-sorted. The order is the full list's (`ORDER BY chart_group, code`), which the screens draw as given.
   it('the list keeps the full list\'s order', async () => {

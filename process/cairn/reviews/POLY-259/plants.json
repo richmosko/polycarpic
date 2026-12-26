@@ -20,7 +20,7 @@
  {
   "name": "a treatment in use is not offered",
   "file": "packages/ledger/src/chart.ts",
-  "find": "        OR EXISTS (SELECT 1 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.tax_tag = t.code)\n",
+  "find": "        OR t.code IN (SELECT u.tax_tag FROM used u)\n",
   "replace": "",
   "test": [
    "pnpm",
@@ -34,6 +34,24 @@
    "POLY-259"
   ],
   "must_match": "own accounts carries stays offered"
+ },
+ {
+  "name": "the template's treatments are not offered, only those in use",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "        OR t.code = ANY ((SELECT codes FROM tpl)::text[])\n",
+  "replace": "",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "stays offered after the last account"
  },
  {
   "name": "every treatment returned, as before",

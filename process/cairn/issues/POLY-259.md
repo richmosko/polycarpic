@@ -54,3 +54,11 @@ Options for the read, to be put to the Principal:
 A. A definer function `app.entity_treatments(entity)` in a migration: it checks membership, then reads the entity, its type, the templates and the entity's accounts itself and returns the codes. The page read then names no new table and needs no exception. Needs seceng's review of the function.
 B. Read `entity_type` by primary key inside `chartTree` and add three exceptions to the guard. Needs seceng to judge the policy subquery's timing.
 C. Store the template on every entity (backfill where NULL), so the read needs `entity` and the two global tables only. Changes what NULL means (POLY-209 §1.4).
+
+### @team-lead — 2026-12-26
+
+The Principal chose option A (2026-12-26): the lookups move into a database function, so the page read names no table it cannot filter by the entity and the C-97 guard needs no exception.
+
+What was built differs from the option as worded in one way, to hold less privilege. The function is `app.template_treatments(type, template)` (migration 0068): a `poly_journal` definer, EXECUTE for `poly_app` alone, that looks up the type's template and the template's treatment codes by key. It has no member check, because it reads nothing of any entity: the page reads its own entity's type id and template under its own policy and passes them in. Its answer depends on system data alone (a user's own type has no `system_key`, so it answers as an unknown id does). A function taking the entity id would have needed a standing read of `entity` for `poly_journal`, which that role has never held. No grant and no policy changes.
+
+Registered in `definers.json`, `gate-check.sql`, the pgtap grant list and the two catalog tests; SECURITY 1.79.0 (C-97, Page reads) and ARCH 1.73.0 name it. Nine planted faults caught (`reviews/POLY-259/plants.md`).

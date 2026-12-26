@@ -412,12 +412,13 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
   // which looks the type and the template up by key, so this statement names no table it cannot filter by the entity (SECURITY C-97). A help for
   // the lists, not a boundary: createAccount still takes any treatment of the group.
   const tags = await tx.execute<{ code: string; chart_group: string }>(sql`
-    WITH tpl AS (SELECT app.template_treatments(e.type_id, e.chart_template) AS codes FROM public.entity e WHERE e.id = ${entityId}::uuid)
+    WITH tpl AS (SELECT app.template_treatments(e.type_id, e.chart_template) AS codes FROM public.entity e WHERE e.id = ${entityId}::uuid),
+         used AS (SELECT DISTINCT a.tax_tag FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.tax_tag IS NOT NULL)
     SELECT t.code, t.chart_group
       FROM public.tax_tag t
      WHERE cardinality((SELECT codes FROM tpl)) = 0
         OR t.code = ANY ((SELECT codes FROM tpl)::text[])
-        OR EXISTS (SELECT 1 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.tax_tag = t.code)
+        OR t.code IN (SELECT u.tax_tag FROM used u)
      ORDER BY t.chart_group, t.code`);
   const postable = new Set((await postableAccounts(tx, entityId)).map((p) => p.id));
 
