@@ -10,15 +10,15 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-18
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 The container memory caps on the one box are overcommitted on paper: long-running services sum to 7,360 MB of 8,192, and with the one-shot containers at their caps (migrate 512, operator 256, backup 256, uploader 128) the total is 8,512 MB. Only the auth and parser caps rest on a measurement (POLY-196 memory.md). Staging uses under 1 GB.
 
 ## Acceptance criteria
-- [ ] Each service's peak is measured under a stated load and recorded.
-- [ ] Caps are set from the measurements, and the sum with every one-shot container at its cap fits the box with stated headroom.
-- [ ] INFRA states the budget and what happens when it is exceeded.
+- [ ] Each service's peak is measured under a stated load and recorded. — deferred to POLY-288
+- [x] Caps are set from the measurements, and the sum with every one-shot container at its cap fits the box with stated headroom. — tests/infra/memory-budget.test.ts: every cap together, plus the host, leaves the stated spare
+- [x] INFRA states the budget and what happens when it is exceeded. — docs/INFRA/index.html §2.2: The memory budget; When a cap is exceeded; How a kill shows
 
 Found in POLY-196 by devops-engineer. Do before production carries real load.
 
@@ -46,3 +46,7 @@ Criteria and proof:
 Files: infra/compose/{prod,staging}.yml, infra/deploy/compose-allow.json, infra/postgres/postgresql.staging.conf, tests/infra (budget test, guard fixtures, S7 bound), docs/INFRA, process/DECISIONS.md. Expected risk: high (box). The deploy follows INFRA §8.15: install.sh before the release deploys, and the first deploy has no rollback.
 
 Decisions taken: the production cuts rest on no measurement (the Principal's choice); staging migrate 256 is also unmeasured, and staging is where a too-small cap shows first. Estimate: 90 minutes, $25.
+
+### @team-lead — 2026-12-26
+
+Criterion 1 is partly met and deferred to POLY-288: staging and caddy are measured at start-up and idle on the box (box-read.md), auth, parser and web's connection limit by earlier tests. Production and the one-shot containers cannot be measured until production carries load. Caps differ from the plan after review: staging web keeps 384 MB (the export, ARCH 3.4c) and staging postgres takes 384 MB with shared_buffers 96 MB. Review: process/cairn/reviews/POLY-255/review.md.
