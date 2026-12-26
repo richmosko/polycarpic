@@ -16,8 +16,7 @@ updated: 2026-12-26
 Add account offers every tax treatment in a group's list whatever the entity type, so a Trust's investment expense group offers Corporation treatments such as Advertising. The list should offer only the treatments that fit the entity's type.
 
 ## Acceptance criteria
-
-- [ ] 
+- [x] Add account offers only the tax treatments that fit the entity's type. — tests/db/account-tree.test.ts: the treatments a chart offers fit the entity (POLY-259)
 
 ## Comments
 
