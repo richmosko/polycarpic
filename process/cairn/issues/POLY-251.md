@@ -42,3 +42,7 @@ Estimate: 60 minutes, about $10.
 ### @team-lead — 2026-12-26
 
 PR opened: https://github.com/richmosko/polycarpic/pull/291. Closes when it merges. Two reviewer reads on Fable, no blocking finding; thirteen planted faults caught (`reviews/POLY-251/`).
+
+### @team-lead — 2026-12-26
+
+CI run 1 on PR #291 (`50ccec038`) red: one test in `tests/db/identity-marker.test.ts` expected the driver's 42601 for a text the pool now refuses first. Expectation fixed, no code change. Cause: I ran only the pool's own database file before the PR. New Gotchas line in the testing skill (first miss of this kind).

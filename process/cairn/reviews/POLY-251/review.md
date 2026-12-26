@@ -26,6 +26,10 @@ No blocking finding; `routing-pool.ts` is unchanged in the range. Two notes, bot
 | The session form's text is built by a join so that the lint refusing a session-level SET does not see it. Disclosed in the test's comment, but it gets past a lint; a named exemption in the lint would be the cleaner form | Kept, and put to the Principal with the merge question. The test proves the pool refuses that text; an exemption would change the lint itself, which guards every source |
 | The two after-statement database cases were added after the fix, so they were never red alone; without the check they would fail on the driver's 42601, not on a COMMIT reaching Postgres | Kept: they show the refusal comes from the pool with the transaction left healthy. The criterion's red-first proof for this class is the unit table |
 
+## After the review: one CI red
+
+The first CI run on the pull request (`50ccec038`) failed one test in `tests/db/identity-marker.test.ts`: it sent `SELECT 1; COMMIT; BEGIN; SELECT 1` through the pool and expected the driver's 42601. The pool now refuses that text first. The test expects the pool's refusal for that text and keeps 42601 for `SELECT 1; SELECT 2`, which still proves extended mode on that path. No code change. The reviewer did not read this commit.
+
 ## Not checked by the reviewer
 
 Any test run, plant or CI run. The second criterion (the sign-in and second-step suites) rests on CI.
