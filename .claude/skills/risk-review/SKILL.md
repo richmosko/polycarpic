@@ -29,14 +29,14 @@ Read only the checklists the change names.
 
 1. Commit and push the work. The reviewer reads a sha, never a working tree.
 2. Start one reviewer in a fresh context: the `Plan` agent type, which has no edit tools. Give it `assets/reviewer-brief.md` with the blanks filled: the base and head sha, the issue's acceptance criteria, the surfaces. Give it nothing else: no summary of the approach, no list of what you checked, no statement that tests pass.
-3. Every `blocking` finding is fixed or goes to the Principal. You do not rule a blocking finding out yourself. A fix is a new sha, and the reviewer reads the range from the sha it last read.
+3. Every finding that says a guard has no test of its own is planted before you answer it: a survivor means the reviewer is right. Every `blocking` finding is fixed or goes to the Principal. You do not rule a blocking finding out yourself. A fix is a new sha, and the reviewer reads the range from the sha it last read.
 4. Record the findings and what became of each in `process/cairn/reviews/<ID>/review.md`, and name the reviewed sha.
 
 ## If you are the reviewer
 
 1. Read the range you were given with `git diff <base>...<head>` and `git log <base>..<head>`. Name every sha in your answer. Change nothing.
 2. For each surface, answer every question in its checklist from the diff. "Not touched" is an answer; silence is not.
-3. For each guard the change adds or moves, find the test that fails without it. Plant the fault yourself in a scratch copy if you cannot tell (`git worktree add --detach <scratch dir> <head>`, then `.claude/skills/testing/scripts/plant_fault.py`), and remove the copy afterwards.
+3. For each guard the change adds or moves, find the test that fails without it, and judge from the test's own code whether it fails when that one guard alone is removed. You run nothing and plant nothing: name the guard and the missing isolation, and the author plants it (`.claude/skills/testing/scripts/plant_fault.py`).
 4. Answer in this shape, findings first:
 
 ```

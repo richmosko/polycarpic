@@ -28,3 +28,7 @@ Run three real issues under the new loop and compare with the baseline. Proposed
 ### @team-lead — 2026-12-25
 
 Carried from POLY-275: save the Principal's `/doctor` output to process/cairn/reviews/POLY-275/ before the comparison.
+
+### @team-lead — 2026-12-25
+
+Carried from POLY-277: criterion 1 (`/work-issue POLY-n` takes one issue from plan to an open, green PR in one session with no teammate) is proven by the first pilot issue.
