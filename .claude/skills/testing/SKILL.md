@@ -21,14 +21,15 @@ A test changed to make it pass is a finding, not a fix: say in the PR why the ol
 `scripts/plant_fault.py` plants one fault by exact text replacement, runs the tests you name, restores the file, and prints `CAUGHT` or `SURVIVED`. Run it, do not read it.
 
 ```
-python3 -I .claude/skills/testing/scripts/plant_fault.py --file <path> --find '<guard text>' --replace '<fault>' --must-match '<the failure message>' -- <test command>
+python3 -I .claude/skills/testing/scripts/plant_fault.py --file <path> --find '<guard text>' --replace '<fault>' --must-match '<the failing test or message>' -- <test command>
 python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/reviews/<ID>/plants.json
 ```
 
 - Exit 0 means every fault was caught. Exit 1 means one survived: the tests are not done. Exit 2 means nothing was proven (the plant did not apply, or the tests were red before it).
 - Write the plants as a JSON list in `process/cairn/reviews/<ID>/plants.json` and commit it: it is the evidence, and anyone can rerun it. Paste the script's output into the PR.
 - One guard per plant. Plant each branch of an OR and each arm of a regex alone.
-- Use `--must-match` with the guard's own message. A test that goes red in setup has not seen the fault.
+- `--must-match` is required: give the guard's own failure, a test name or an assertion message. A run that goes red in setup, on an import error or on a flaky test has not seen the fault. `--any-failure` takes its place only where the output cannot tell failures apart, and the row's name says why.
+- `--no-baseline` is for a control only: a row that is expected red before the plant. It is never used to get past red tests.
 - A survivor is one of three things: the plant did nothing, a second guard covers the same case (name both), or the test is missing. Find out which before writing anything down.
 - When one failure can come from several calls, fail each call alone (POLY-269: a test failed every git call at once and two faults survived).
 

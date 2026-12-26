@@ -536,6 +536,8 @@ class LedgerReaderGuardTests(unittest.TestCase):
         "test_hook_pre_push.py": "repo root names the real pre-push shim only; issues/ is a fixture repo's",
         # POLY-236: `git ls-files` lists the instruction files (.claude, WORKFLOW, CLAUDE.md); no ledger or tracker read
         "test_poly236_report_rule_text.py": "scans agent, role and workflow instruction text only",
+        # POLY-277: ledger paths appear as strings handed to risk.py to classify; no ledger file is opened
+        "test_poly277_risk.py": "tracker and STATE paths are classifier inputs only; git reads are in fixture repos",
     }
 
     def _ledger_tests(self):

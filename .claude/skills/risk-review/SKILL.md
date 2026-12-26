@@ -5,11 +5,11 @@ description: Use when reviewing a diff or pull request that touches auth, sessio
 
 # risk-review
 
-A review is useful when the reader has not seen the author's reasoning. So the review of a high-risk change is done by a second context, briefed from `assets/reviewer-brief.md`. The same checklists serve a session reviewing its own low-risk diff, with less weight.
+A review is useful when the reader has not seen the author's reasoning. So the review is done by a second context, briefed from `assets/reviewer-brief.md`.
 
 ## When it runs
 
-`python3 -I .claude/skills/work-issue/scripts/risk.py` prints `high` and one line per path with its surface. Each surface has a checklist:
+`python3 -I .claude/skills/work-issue/scripts/risk.py` prints `low`, `reviewed` or `high`, then one line per path that is not low, with its surface. A review runs for `reviewed` and for `high`. Each surface has a checklist:
 
 | Surface | Read |
 |---|---|
@@ -20,7 +20,9 @@ A review is useful when the reader has not seen the author's reasoning. So the r
 | imports | `references/imports.md` |
 | migrations | `references/migrations.md` |
 | box | `references/box.md` |
+| tests | the checklist of the surface the test proves; a test weakened, narrowed or deleted is the finding to look for |
 | gate | `references/box.md`, and read the change as a change to the review rules themselves |
+| unlisted | the path is on neither list: choose the nearest checklists from what the code does, and say which you chose |
 | unreadable | stop: the paths could not be read; treat the change as touching everything |
 
 Read only the checklists the change names.

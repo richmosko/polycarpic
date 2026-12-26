@@ -73,7 +73,7 @@ class PilotSkillFiles(unittest.TestCase):
 
     def test_every_surface_the_risk_script_can_print_has_a_row_in_the_review_skill(self) -> None:
         script = (SKILLS_DIR / "work-issue" / "scripts" / "risk.py").read_text()
-        surfaces = set(re.findall(r'^\s*\("([a-z]+)", "', script, re.MULTILINE)) | {"unreadable"}
+        surfaces = set(re.findall(r'^\s*\("([a-z]+)", "', script, re.MULTILINE)) | {"unreadable", "unlisted"}
         table = skill_text("risk-review")
         for s in sorted(surfaces):
             with self.subTest(s):
@@ -85,8 +85,11 @@ class PilotSkillFiles(unittest.TestCase):
         text = skill_text("work-issue")
         merge = text.split("\n## 6. Merge\n", 1)[1].split("\n## 7.", 1)[0]
         self.assertIn("scripts/risk.py", merge)
+        self.assertIn("--expect-head <headRefOid>", merge)
         self.assertRegex(merge, r"\*\*`high`:\*\* ask the Principal")
         self.assertRegex(merge, r"\*\*`low`:\*\* merge now")
+        self.assertRegex(merge, r"\*\*`reviewed`:\*\* merge now, on two more conditions")
+        self.assertIn("cairn gate --head <reviewed sha>", merge)
         self.assertIn("never a squash", merge)
 
     def test_the_scripts_start_and_print_their_usage(self) -> None:

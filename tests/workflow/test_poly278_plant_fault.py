@@ -58,8 +58,10 @@ class PlantFaultCase(unittest.TestCase):
         )
 
     def plant(self, test_file: str, *extra: str, find: str = "return False", replace: str = "return True"):
+        how = () if "--must-match" in extra or "--neither" in extra else ("--any-failure",)
+        extra = tuple(e for e in extra if e != "--neither")
         return self.run_script(
-            "--file", "guard.py", "--find", find, "--replace", replace, *extra, "--", sys.executable, test_file
+            "--file", "guard.py", "--find", find, "--replace", replace, *how, *extra, "--", sys.executable, test_file
         )
 
     def assert_restored(self) -> None:
@@ -128,7 +130,8 @@ class PlantFaultCase(unittest.TestCase):
             fh.write(GUARD)
         self.addCleanup(Path(fh.name).unlink)
         r = self.run_script(
-            "--file", fh.name, "--find", "return False", "--replace", "return True", "--", sys.executable, "check_guard.py"
+            "--file", fh.name, "--find", "return False", "--replace", "return True", "--any-failure",
+            "--", sys.executable, "check_guard.py",
         )
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("outside the repository", r.stderr)
@@ -136,19 +139,135 @@ class PlantFaultCase(unittest.TestCase):
 
     def test_the_file_is_put_back_when_the_test_command_cannot_start(self) -> None:
         r = self.run_script(
-            "--file", "guard.py", "--find", "return False", "--replace", "return True", "--no-baseline",
+            "--file", "guard.py", "--find", "return False", "--replace", "return True", "--no-baseline", "--any-failure",
             "--", "no-such-command-poly278",
         )
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("cannot start", r.stderr)
         self.assert_restored()
 
+    def test_how_a_catch_is_recognised_must_be_said_once(self) -> None:
+        r = self.plant("check_guard.py", "--neither")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--must-match, or --any-failure", r.stderr)
+        r = self.plant("check_guard.py", "--must-match", "a stranger", "--any-failure")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assert_restored()
+
+    def test_a_plants_row_that_does_not_say_how_a_catch_is_recognised_is_refused(self) -> None:
+        plants = [{"name": "n", "file": "guard.py", "find": "return False", "replace": "return True",
+                   "test": [sys.executable, "check_guard.py"]}]
+        (self.repo / "plants.json").write_text(json.dumps(plants))
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "plants.json")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plants")
+        r = self.run_script("--plants", "plants.json")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertNotIn("CAUGHT", r.stdout)
+        self.assert_restored()
+
+    def test_a_test_run_that_breaks_before_the_guard_is_not_a_catch(self) -> None:
+        """The plant makes the module fail to import. The run is red, and the guard was never asked."""
+        r = self.plant("check_guard.py", "--must-match", "a stranger was let in", find="def allowed", replace="def allowed(")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("SURVIVED", r.stdout)
+        self.assert_restored()
+
+    def test_an_untracked_file_is_refused(self) -> None:
+        (self.repo / "new.py").write_text(GUARD)
+        r = self.run_script("--file", "new.py", "--find", "return False", "--replace", "return True", "--any-failure",
+                            "--", sys.executable, "check_guard.py")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("not tracked", r.stderr)
+        self.assertEqual((self.repo / "new.py").read_text(), GUARD)
+
+    def test_a_symbolic_link_is_refused(self) -> None:
+        (self.repo / "link.py").symlink_to("guard.py")
+        r = self.run_script("--file", "link.py", "--find", "return False", "--replace", "return True", "--any-failure",
+                            "--", sys.executable, "check_guard.py")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("symbolic link", r.stderr)
+        self.assertEqual((self.repo / "guard.py").read_text(), GUARD)
+
+    def test_no_test_command_an_empty_find_and_a_bad_pattern_are_refused(self) -> None:
+        r = self.run_script("--file", "guard.py", "--find", "return False", "--replace", "return True", "--any-failure")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("no test command", r.stderr)
+        r = self.plant("check_guard.py", find="")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("found 0 times", r.stderr)
+        r = self.plant("check_guard.py", "--must-match", "(")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("not a regular expression", r.stderr)
+        self.assert_restored()
+
+    def test_a_file_that_is_not_text_is_refused_with_exit_2(self) -> None:
+        (self.repo / "blob.py").write_bytes(b"\xff\xfe return False")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "blob.py")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "blob")
+        r = self.run_script("--file", "blob.py", "--find", "return False", "--replace", "return True", "--any-failure",
+                            "--", sys.executable, "check_guard.py")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("cannot be read as UTF-8", r.stderr)
+
+    def test_a_test_run_past_the_timeout_proves_nothing_and_the_file_is_put_back(self) -> None:
+        (self.repo / "check_slow.py").write_text(
+            "import guard, sys, time\nif guard.allowed('a', 'b'):\n    time.sleep(30)\nsys.exit(0)\n"
+        )
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "check_slow.py")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "slow")
+        r = self.plant("check_slow.py", "--timeout", "2")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("ran past 2 seconds", r.stderr)
+        self.assert_restored()
+
+    def test_the_restored_file_keeps_its_time_and_no_bytecode_of_the_fault_outlives_it(self) -> None:
+        """Same-size plant, a test command that writes bytecode (`-I` ignores PYTHONDONTWRITEBYTECODE), all in one second."""
+        (self.repo / ".gitignore").write_text("__pycache__/\n")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", ".gitignore")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "ignore")
+        before = (self.repo / "guard.py").stat().st_mtime_ns
+        test = [sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import guard; sys.exit(0 if guard.allowed('a', 'b') is False else 1)"]
+        self.assertEqual(subprocess.run(test, cwd=self.repo).returncode, 0)
+        r = self.run_script("--file", "guard.py", "--find", "return False", "--replace", "return True ", "--any-failure", "--", *test)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.repo / "guard.py").stat().st_mtime_ns, before)
+        self.assertEqual(subprocess.run(test, cwd=self.repo).returncode, 0, "the fault's bytecode outlived the restore")
+        self.assert_restored()
+
+    def test_a_signal_during_the_test_run_puts_the_file_back(self) -> None:
+        import os
+        import signal as sig
+        import time
+        (self.repo / "check_wait.py").write_text(
+            "import guard, sys, time, pathlib\nif guard.allowed('a', 'b'):\n    pathlib.Path('planted.flag').write_text('x')\n    time.sleep(30)\nsys.exit(0)\n"
+        )
+        (self.repo / ".gitignore").write_text("planted.flag\n")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "wait")
+        for signum in (sig.SIGTERM, sig.SIGHUP, sig.SIGINT):
+            with self.subTest(signal=signum.name):
+                flag = self.repo / "planted.flag"
+                flag.unlink(missing_ok=True)
+                proc = subprocess.Popen(
+                    [sys.executable, "-I", str(SCRIPT), "--file", "guard.py", "--find", "return False", "--replace", "return True",
+                     "--any-failure", "--", sys.executable, "check_wait.py"],
+                    cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                deadline = time.time() + 20
+                while not flag.exists() and time.time() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(flag.exists(), "the fault was never planted")
+                os.kill(proc.pid, signum)
+                proc.communicate(timeout=20)
+                self.assertEqual(proc.returncode, 2)
+                self.assertEqual((self.repo / "guard.py").read_text(), GUARD, "the fault was left in the file")
+
     def test_a_plants_file_runs_each_plant_and_reports_survivors(self) -> None:
         plants = [
             {"name": "refusal dropped", "file": "guard.py", "find": "return False", "replace": "return True",
-             "test": [sys.executable, "check_guard.py"]},
+             "test": [sys.executable, "check_guard.py"], "must_match": "a stranger was let in"},
             {"name": "refusal dropped, weak test", "file": "guard.py", "find": "return False", "replace": "return True",
-             "test": [sys.executable, "check_nothing.py"]},
+             "test": [sys.executable, "check_nothing.py"], "any_failure": True},
         ]
         (self.repo / "plants.json").write_text(json.dumps(plants))
         git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "plants.json")
@@ -162,7 +281,7 @@ class PlantFaultCase(unittest.TestCase):
 
     def test_a_plants_file_with_every_fault_caught_exits_zero(self) -> None:
         plants = [{"name": "refusal dropped", "file": "guard.py", "find": "return False", "replace": "return True",
-                   "test": [sys.executable, "check_guard.py"]}]
+                   "test": [sys.executable, "check_guard.py"], "any_failure": True}]
         (self.repo / "plants.json").write_text(json.dumps(plants))
         git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "plants.json")
         git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plants")

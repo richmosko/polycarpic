@@ -13,7 +13,8 @@
    "tests/infra/ops",
    "-p",
    "test_install*.py"
-  ]
+  ],
+  "must_match": "test_each_git_show_and_git_archive_alone_failing_stops_before_any_ssh"
  },
  {
   "name": "git_hash: git's exit status ignored (hash)",
@@ -29,6 +30,7 @@
    "tests/infra/ops",
    "-p",
    "test_install*.py"
-  ]
+  ],
+  "must_match": "test_each_git_show_and_git_archive_alone_failing_stops_before_any_ssh"
  }
 ]

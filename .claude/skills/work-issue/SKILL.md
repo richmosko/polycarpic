@@ -5,7 +5,7 @@ description: Use when asked to work, start, drive or pick up a cairn issue (POLY
 
 # work-issue
 
-One issue, one session, one branch, one pull request. No teammate is spawned. A second context is used for three things only: the review of a high-risk change, a wide search, and reading long output such as a CI log.
+One issue, one session, one branch, one pull request. No teammate is spawned. A second context is used for three things only: the review of a change the risk script does not call low, a wide search, and reading long output such as a CI log.
 
 Rules this skill rests on: `process/DECISIONS.md`, 2026-12-25, POLY-276.
 
@@ -27,7 +27,7 @@ Write the plan as one issue comment (`scripts/cairn/cairn comment <ID> --author 
 
 - the criteria restated, each with the test that will prove it;
 - the files you expect to touch;
-- **the expected risk**, from `python3 -I .claude/skills/work-issue/scripts/risk.py --paths <those files>`;
+- **the expected risk**, from `python3 -I .claude/skills/work-issue/scripts/risk.py --paths <those files>` (a forecast; step 4 takes the real answer from git);
 - decisions taken, each with its default and one line of why;
 - an estimate in minutes and dollars.
 
@@ -45,17 +45,22 @@ Commit by pathspec, in few commits. Push when a step is whole, not after every e
 
 ## 4. Risk, from the script
 
-Run it on the committed branch, and read the answer; do not judge the diff yourself:
+Run it on the committed branch and read the answer. Do not judge the diff yourself:
 
 ```
 python3 -I .claude/skills/work-issue/scripts/risk.py
 ```
 
-- `low`: read your own diff against the criteria and against any checklist in `risk-review` that seems near. Go to step 5.
-- `high`: load the `risk-review` skill and follow "If you are the author". A fresh reviewer reads the pushed sha. Fix or escalate every blocking finding, then go to step 5.
-- Exit 2, or a `high` you disagree with: it is high. The list is changed by a pull request to `risk.py`, which is itself high-risk, never by an exception.
+| First line | What it means | What you do |
+|---|---|---|
+| `low` | every path is on the short list that needs no second look (docs, tracker files, page markup and styles) | read your own diff against the criteria; go to step 5 |
+| `reviewed` | some path is on neither list | load `risk-review` and follow "If you are the author": a fresh reviewer reads the pushed sha |
+| `high` | some path is on the high-risk list | the same review, and the Principal's word at step 6 |
 
-The answer is taken again after the last code commit. A change that turns high late gets the review late.
+- Anything else is high: exit 2, a traceback, no first line, or an answer you disagree with. The lists change by a pull request to `risk.py`, which is itself high, never by an exception.
+- `--paths` is for the plan in step 2. A merge never rests on it.
+- Fix every blocking finding or take it to the Principal. Record the review in `process/cairn/reviews/<ID>/review.md`: the sha read, each finding, and what became of it.
+- Take the answer again after the last code commit. A change that turns high late gets the review late.
 
 ## 5. Pull request
 
@@ -68,16 +73,17 @@ The answer is taken again after the last code commit. A change that turns high l
 
 ## 6. Merge
 
-Run both and read them in the same turn you act:
+Run both and read them in the same turn you act. The second takes the head sha the first printed:
 
 ```
 gh pr view <n> --json mergeable,mergeStateStatus,headRefOid
-python3 -I .claude/skills/work-issue/scripts/risk.py
+python3 -I .claude/skills/work-issue/scripts/risk.py --expect-head <headRefOid>
 ```
 
-Nothing merges unless the state is `CLEAN`, the head is the commit you pushed, and the origin copy of the issue reads `status: done`.
+Nothing merges unless the state is `CLEAN`, the script ran on the pull request's own head, and the origin copy of the issue reads `status: done`.
 
 - **`low`:** merge now, `gh pr merge <n> --merge --delete-branch`, and tell the Principal afterwards in one message: what merged, the sha, minutes and cost.
+- **`reviewed`:** merge now, on two more conditions. `review.md` names a reviewed sha and leaves no blocking finding open, and `scripts/cairn/cairn gate --head <reviewed sha>` prints `PASS`, which says everything since that sha is docs or tracker. Then tell the Principal afterwards, with the reviewer's findings.
 - **`high`:** ask the Principal, in a closing paragraph of its own that names the pull request. Give the reviewer's result, what was not checked, and anything that has to happen on the box. Merge only on their word. Push nothing between their yes and the merge.
 
 Always a merge commit, never a squash. `BEHIND` means `main` moved: merge `main` into the branch and wait for one more run.
@@ -100,7 +106,7 @@ Record on the issue, for the pilot's comparison: minutes to an open PR, cost (`s
 
 ## What always needs the Principal
 
-A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings file change, handed over as one command. A merge of a high-risk pull request. A forced or destructive git action.
+A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings file change, handed over as one command. A merge of a pull request the script calls high. A forced or destructive git action.
 
 ## Gotchas
 
