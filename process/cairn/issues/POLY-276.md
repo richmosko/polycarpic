@@ -1,0 +1,23 @@
+---
+id: POLY-276
+title: Review model and tier routing decided
+status: backlog
+milestone: POLY-S
+parent: null
+blocked_by: []
+assignee: null
+labels: [workflow, skills]
+priority: P2
+pr: null
+created: 2026-12-25
+updated: 2026-12-25
+---
+
+The one decision the rest depends on: what replaces a separate qa and seceng context, and on which changes. The Principal decides; the lead brings options with the POLY-269 evidence (a separate context found two surviving faults).
+
+**Effort:** S.
+
+## Acceptance criteria
+- [ ] DECISIONS records which paths always get a fresh-context reviewer and which may be self-reviewed.
+- [ ] DECISIONS records who may merge on green and what still needs the Principal's word.
+- [ ] The rule for moving a failing checklist item into a script or CI check is stated.

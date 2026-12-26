@@ -1,0 +1,23 @@
+---
+id: POLY-282
+title: Domain skills from the agent files
+status: backlog
+milestone: POLY-S
+parent: null
+blocked_by: [POLY-280]
+assignee: null
+labels: [workflow, skills]
+priority: P2
+pr: null
+created: 2026-12-25
+updated: 2026-12-25
+---
+
+The domain half of each agent file becomes a skill, written when a pilot or later issue shows the gap, never all at once: architecture, backend, frontend, ui, deploy and verify (staging read-back, `install.sh`), scope-check.
+
+**Effort:** L.
+
+## Acceptance criteria
+- [ ] Each skill has a trigger description, a Gotchas section, and only rules with a recorded failure behind them.
+- [ ] Each skill is used on at least one real issue before it counts as done.
+- [ ] Staging read-back and the e2e run are scripts the verify skill runs.
