@@ -113,6 +113,7 @@ class PlantFaultCase(unittest.TestCase):
     def test_a_plant_that_changes_nothing_is_refused(self) -> None:
         r = self.plant("check_guard.py", replace="return False")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("changes nothing", r.stderr)
         self.assert_restored()
 
     def test_a_file_with_uncommitted_changes_is_refused(self) -> None:
@@ -130,6 +131,7 @@ class PlantFaultCase(unittest.TestCase):
             "--file", fh.name, "--find", "return False", "--replace", "return True", "--", sys.executable, "check_guard.py"
         )
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("outside the repository", r.stderr)
         self.assertEqual(Path(fh.name).read_text(), GUARD)
 
     def test_the_file_is_put_back_when_the_test_command_cannot_start(self) -> None:
@@ -138,6 +140,7 @@ class PlantFaultCase(unittest.TestCase):
             "--", "no-such-command-poly278",
         )
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("cannot start", r.stderr)
         self.assert_restored()
 
     def test_a_plants_file_runs_each_plant_and_reports_survivors(self) -> None:
