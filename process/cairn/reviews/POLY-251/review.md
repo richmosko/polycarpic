@@ -17,6 +17,15 @@ None.
 | The plan named SECURITY and it is unchanged | Kept: the pool's grammar is stated in ARCH §3.1c, which is updated (1.74.0); SECURITY A-31 states only that the pool exists and what was measured |
 | Over-refusal: a text with a `;` and then, at a statement-like start, SET, END or another command word is refused even when it is no command | Kept on purpose and stated in ARCH and on the issue: a refusal is the safe direction, the sign-in library sends no such text, and the driver's extended mode refuses a two-statement text in any case |
 
+## Second read: `14cc8e54d..813fa56dc`
+
+No blocking finding; `routing-pool.ts` is unchanged in the range. Two notes, both kept:
+
+| Note | Outcome |
+|---|---|
+| The session form's text is built by a join so that the lint refusing a session-level SET does not see it. Disclosed in the test's comment, but it gets past a lint; a named exemption in the lint would be the cleaner form | Kept, and put to the Principal with the merge question. The test proves the pool refuses that text; an exemption would change the lint itself, which guards every source |
+| The two after-statement database cases were added after the fix, so they were never red alone; without the check they would fail on the driver's 42601, not on a COMMIT reaching Postgres | Kept: they show the refusal comes from the pool with the transaction left healthy. The criterion's red-first proof for this class is the unit table |
+
 ## Not checked by the reviewer
 
 Any test run, plant or CI run. The second criterion (the sign-in and second-step suites) rests on CI.
