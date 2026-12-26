@@ -1,11 +1,11 @@
 ---
 id: POLY-277
 title: work-issue skill
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-276]
-assignee: null
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
@@ -22,3 +22,9 @@ The loop as one skill: plan on the issue, red, green, review by tier, PR, close.
 - [ ] The tier decides the steps, and the skill names which other skill it loads at each step.
 - [ ] The closing commit, head-match and merge question behave as they do today.
 - [ ] `SKILL.md` is under 500 lines; detail sits in `references/` and scripts.
+
+## Comments
+
+### @team-lead — 2026-12-25
+
+Started. Branch: `feature/poly-277-pilot-skills` (POLY-277, POLY-278 and POLY-279 share one branch and one PR; lead only, no teammates).

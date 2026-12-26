@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-275 (Baseline: time and cost per tier) and POLY-276 (Review model and tier routing decided) merged 2026-12-25 via PR [#285](https://github.com/richmosko/polycarpic/pull/285) — no doc versions changed; `/doctor` output carried to POLY-280._
-
-- **Next:** `POLY-S` (POLY-277, POLY-278, POLY-279, then the pilot POLY-280); `POLY-M2b` supplies the pilot's issues.
+- **Feature:** the pilot's three skills: `work-issue`, `testing` with a planted-fault script, `security-review` with a reviewer subagent
+- **Issue:** `POLY-277`, `POLY-278`, `POLY-279` (cairn)
+- **Milestone:** `POLY-S`
+- **Branch:** `feature/poly-277-pilot-skills`
+- **Started:** 2026-12-25
+- **Goal:** what POLY-280's pilot needs to run one issue in one session with no teammates.
+- **Status:** In Progress
 
 ## Releases
 
