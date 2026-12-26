@@ -37,3 +37,9 @@ eb953958130c2c61600ba6b9bd0021a40fa64e2f:process/cairn/reviews/POLY-143/inventor
 # public X25519 PKCS#8 prefix, a fixed test value. No key is in either line. Later commits changed both literals; the commit stays in history.
 b6027a05ef62664408ce65b3676d530740ee523a:infra/ops/lib/keypair.py:private-key:79
 b6027a05ef62664408ce65b3676d530740ee523a:tests/infra/ops/test_init_keyring.py:private-key:275
+
+# POLY-277 (process/cairn/reviews/POLY-277/review.md, gitleaks entry): the path rule for the invitation route's folder
+# in the risk script's list, and the same line in the test that pins the list. The rule reads the word auth beside a
+# long string as a key. The string is a folder name in this repository. No secret is in either line.
+be5a9ea292e8c39d2b0f82c02c54fa380c9c5994:.claude/skills/work-issue/scripts/risk.py:generic-api-key:37
+3529e8acf30831bf9e528b110a206556d98e1368:tests/workflow/test_poly277_risk.py:generic-api-key:92

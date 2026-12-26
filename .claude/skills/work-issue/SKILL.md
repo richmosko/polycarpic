@@ -1,0 +1,121 @@
+---
+name: work-issue
+description: Use when asked to work, start, drive or pick up a cairn issue (POLY-n) in one session with no teammates, or on /work-issue. Takes one issue from plan to a merged pull request - plan on the issue, red tests, green, proof and review sized to risk, PR, merge by the risk rule, capture. The POLY-S pilot loop; roster loops still use /start-feature.
+---
+
+# work-issue
+
+One issue, one session, one branch, one pull request. No teammate is spawned. A second context is used for three things only: the review of a change the risk script does not call low, a wide search, and reading long output such as a CI log.
+
+Rules this skill rests on: `process/DECISIONS.md`, 2026-12-25, POLY-276.
+
+## Input
+
+`$ARGUMENTS`: a cairn issue id. With none, list `scripts/cairn/cairn ls --status todo` (then `backlog`) and ask which.
+
+## 1. Start
+
+1. `python3 scripts/cairn/check_lead_not_in_worktree.py` and `git status --porcelain`. Stop on a linked worktree or a dirty tree.
+2. `scripts/cairn/cairn show <ID>`. Read the body, the criteria and `blocked_by`. An open blocker stops the run.
+3. Check the issue's premise against the tree: grep for the mechanism it names before planning on it.
+4. Branch from a fresh `main`: `feature/<id-lowercase>-<slug>`, 50 characters at most.
+5. `scripts/cairn/cairn set <ID> status=in-progress assignee=team-lead`, and set `## Active Feature` in `process/STATE.md`.
+
+## 2. Plan, on the issue
+
+Write the plan as one issue comment (`scripts/cairn/cairn comment <ID> --author team-lead --body -`):
+
+- the criteria restated, each with the test that will prove it;
+- the files you expect to touch;
+- **the expected risk**, from `python3 -I .claude/skills/work-issue/scripts/risk.py --paths <those files>` (a forecast; step 4 takes the real answer from git);
+- decisions taken, each with its default and one line of why;
+- an estimate in minutes and dollars.
+
+Commit the start and the plan together and push (`git push origin HEAD`, never `-u`).
+
+**Stop and ask the Principal only for:** a one-way door (schema shape, the auth model, money semantics, an outside provider), a rule SECURITY states that the issue would reverse, a new or wider risk, or a scope that has grown past the criteria. Otherwise pick the default, record it in the plan, and go on.
+
+## 3. Red, green, proof
+
+Load the `testing` skill and follow its loop: red tests committed alone, then the code, then a planted fault for every guard the change adds or moves.
+
+Load a domain skill when its description fits the files. Where none exists yet, read the matching agent file's domain sections (`.claude/agents/<role>.md`), and note the gap for step 8.
+
+Commit by pathspec, in few commits. Push when a step is whole, not after every edit: each push to an open PR restarts about 14 minutes of CI.
+
+## 4. Risk, from the script
+
+Run it on the committed branch and read the answer. Do not judge the diff yourself:
+
+```
+python3 -I .claude/skills/work-issue/scripts/risk.py
+```
+
+| First line | What it means | What you do |
+|---|---|---|
+| `low` | every path is on the short list that needs no second look (docs other than SECURITY, tracker files, styles, images) | read your own diff against the criteria; go to step 5 |
+| `reviewed` | some path is on neither list | load `risk-review` and follow "If you are the author": a fresh reviewer reads the pushed sha |
+| `high` | some path is on the high-risk list | the same review, and the Principal's word at step 6 |
+
+- Anything else is high: exit 2, a traceback, no first line, or an answer you disagree with. The lists change by a pull request to `risk.py`, which is itself high, never by an exception.
+- `--paths` is for the plan in step 2. A merge never rests on it.
+- Fix every blocking finding or take it to the Principal. Record the review in `process/cairn/reviews/<ID>/review.md`: the sha read, each finding, and what became of it.
+- Take the answer again after the last code commit. A change that turns high late gets the review late.
+
+## 5. Pull request
+
+1. Tick each criterion with its proof: `- [x] <text, unchanged> — <file>: <test name>`. A criterion that cannot be met yet stays `- [ ]` with ` — deferred to <ID>` and a comment saying why.
+2. If a doc's `index.html` changed, render its PDF in CI (`/export-doc`) and commit the PDF alone.
+3. `pnpm pre-pr` on the committed head, then `git push origin HEAD`.
+4. `gh pr create --head <branch>` with the body from `assets/pr-body.md`.
+5. **The closing commit, before the CI run that counts:** `scripts/cairn/cairn set <ID> status=done pr=<url>`, a comment with the PR link, and `## Active Feature` in STATE set to `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` with one `- **Next:**` line. `scripts/cairn/cairn check` must print `ok`. Commit, push.
+6. Wait for the checks on that head: `gh pr checks <n> --watch --interval 60`, in the background. A red run: read the failing step, fix, push. The same test red twice is a class of fault, not bad luck.
+
+## 6. Merge
+
+Run both and read them in the same turn you act. The second takes the head sha the first printed:
+
+```
+gh pr view <n> --json mergeable,mergeStateStatus,headRefOid
+python3 -I .claude/skills/work-issue/scripts/risk.py --expect-head <headRefOid>
+```
+
+Nothing merges unless the state is `CLEAN`, the script ran on the pull request's own head, and the origin copy of the issue reads `status: done`.
+
+- **`low`:** merge now, `gh pr merge <n> --merge --delete-branch`, and tell the Principal afterwards in one message: what merged, the sha, minutes and cost.
+- **`reviewed`:** merge now, on two more conditions. `review.md` names a reviewed sha and leaves no blocking finding open. And either that sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base <reviewed sha> --expect-head <headRefOid>` prints `low`: everything since the review is docs or tracker. Then tell the Principal afterwards, with the reviewer's findings.
+- **`high`:** ask the Principal, in a closing paragraph of its own that names the pull request. Give the reviewer's result, what was not checked, and anything that has to happen on the box. Merge only on their word. Push nothing between their yes and the merge.
+
+Always a merge commit, never a squash. `BEHIND` means `main` moved: merge `main` into the branch and wait for one more run.
+
+## 7. After the merge
+
+1. `git checkout main`, `git pull --ff-only origin main`.
+2. Watch the push `build` run on the merge sha to its end before saying anything about staging: `gh run list --branch main --event push`.
+3. If the change touched `infra/ops/` or `infra/deploy/`, the box needs `infra/ops/install.sh`: say so, and run it only with the Principal's go-ahead and `ssh-add`.
+4. If the change touched the receiver's engine (`scripts/cairn/otel_receiver.py`, `scripts/cairn/cairnlib/`), restart it as `/merge-pr` step 3 describes.
+
+## 8. Capture
+
+Before the session ends, for each mistake you had to correct and each rule you found the hard way:
+
+- **First time:** add one line to the Gotchas of the skill that should have prevented it. No such skill: note it on the issue as a gap.
+- **Second time** (the line is already there and was missed again): it becomes a script or a CI check before this issue closes. If no check can catch it, mark the line `(prose only)`.
+
+Record on the issue, for the pilot's comparison: minutes to an open PR, cost (`scripts/cairn/cairn loop-stats <ID>`), commits, CI runs, and how many times the Principal was asked something.
+
+## What always needs the Principal
+
+A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings file change, handed over as one command. A merge of a pull request the script calls high. A forced or destructive git action.
+
+## Gotchas
+
+- Read the tree in the turn you report it: a sha, a count or a status from earlier in the session is a different claim from true now.
+- A push to a branch with no pull request starts no CI. `gh workflow run ci.yml --ref <branch>` starts a full run and pins the tip at that moment.
+- The closing commit goes in before the last CI run. A commit pushed after the Principal's yes restarts every check.
+- Ledger dates run UTC: take the date for STATE and DECISIONS from `date -u`.
+- A design doc states what is, never what changed or when. Put history in the issue.
+- Doc PDFs are rendered by CI and fetched with `scripts/pdf-fetch.sh <run-id> <DOC>...`, never rendered on this Mac.
+- A replace that runs to the next heading can delete the rest of a section. Print how many lines a replace removes before writing STATE.md.
+- zsh does not split an unquoted variable into words, and a `grep` that finds nothing ends an `&&` chain: run checks as separate commands.
+- In the main checkout, a vitest path filter also sweeps `.claude/worktrees/`: add `--exclude '.claude/**'`.

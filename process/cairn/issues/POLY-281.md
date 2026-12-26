@@ -22,3 +22,9 @@ cairn's guards assume teammates. Change or retire them for a loop with one write
 - [ ] `cairn loop-stats` and cost attribution report a single-session loop correctly.
 - [ ] `/start-feature`, `/finish-feature` and `/merge-pr` are folded into `work-issue` or reduced to what it calls.
 - [ ] Any settings change is handed to the Principal as one command.
+
+## Comments
+
+### @team-lead — 2026-12-25
+
+From the POLY-277 reviews: (1) a check that refuses a merge unless risk.py ran with --expect-head on the pull request's head and review.md names a reviewed sha; today both are prose in work-issue step 6. (2) process/STATE.md is low and is printed into every session at start; decide whether its closing edit should be read.

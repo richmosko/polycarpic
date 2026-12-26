@@ -1,0 +1,36 @@
+[
+ {
+  "name": "git_to: git's exit status ignored (file sent)",
+  "file": "infra/ops/install.sh",
+  "find": "repo_git \"$@\" > \"$out\" || rc=$?\n  [ \"$rc\" = 0 ] || git_failed \"$rc\" \"$1\"",
+  "replace": "repo_git \"$@\" > \"$out\" || rc=$?\n  :",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/infra/ops",
+   "-p",
+   "test_install*.py"
+  ],
+  "must_match": "test_each_git_show_and_git_archive_alone_failing_stops_before_any_ssh"
+ },
+ {
+  "name": "git_hash: git's exit status ignored (hash)",
+  "file": "infra/ops/install.sh",
+  "find": "rc=$(printf '%s\\n' \"$both\" | sed -n 1p)\n  [ \"$rc\" = 0 ] || git_failed \"$rc\" \"$1\"",
+  "replace": "rc=$(printf '%s\\n' \"$both\" | sed -n 1p)\n  :",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/infra/ops",
+   "-p",
+   "test_install*.py"
+  ],
+  "must_match": "test_each_git_show_and_git_archive_alone_failing_stops_before_any_ssh"
+ }
+]
