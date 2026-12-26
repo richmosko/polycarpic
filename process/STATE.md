@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-291 (Reviewer on Fable for high-risk changes) merged 2026-12-26 via PR [#290](https://github.com/richmosko/polycarpic/pull/290); POLY-259 merged the same day via PR [#289](https://github.com/richmosko/polycarpic/pull/289) — SECURITY 1.79.0, ARCH 1.73.0; follow-ups on POLY-289, POLY-290._
-
-- **Next:** POLY-251 (the POLY-280 pilot's third issue), then the pilot write-up; POLY-257 waits for the Principal's names per entity type.
+- **Feature:** Sign-in pool refuses hidden commands
+- **Issue:** `POLY-251` (cairn), run with `/work-issue` as the third POLY-280 pilot issue
+- **Milestone:** `POLY-M2b`
+- **Branch:** `feature/poly-251-pool-hidden-commands`
+- **Started:** 2026-12-26
+- **Goal:** The routing pool refuses a transaction command hidden behind a comment or after another statement.
+- **Status:** In Progress
 
 ## Releases
 
