@@ -68,3 +68,7 @@ Its last two notes, both fixed:
 A third read was not run: the changes after the second read are the fixes in these tables, each with a test and a plant.
 
 Still low after both reads, by count at the head: `process/cairn/**`, `docs/**` other than SECURITY, ten `.css` files, `README.md`, `process/STATE.md`.
+
+## gitleaks entry
+
+CI's `guard` job found two `generic-api-key` hits in the range: the path rule for the invitation route's folder in `risk.py` (commit `be5a9ea29`, line 37) and the same line in the test's pinned list (commit `3529e8acf`, line 92). Each is a folder name beside the surface name; neither is a secret. Two exact fingerprints were added to `.gitleaksignore` and the pin in `tests/ci/gitleaks-pin.test.ts` updated. A fresh `seceng` agent read both lines and the diff and approved both entries; it did not run the pin test, which CI runs.
