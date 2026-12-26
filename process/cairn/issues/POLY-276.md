@@ -18,9 +18,9 @@ The one decision the rest depends on: what replaces a separate qa and seceng con
 **Effort:** S.
 
 ## Acceptance criteria
-- [ ] DECISIONS records which paths always get a fresh-context reviewer and which may be self-reviewed.
-- [ ] DECISIONS records who may merge on green and what still needs the Principal's word.
-- [ ] The rule for moving a failing checklist item into a script or CI check is stated.
+- [x] DECISIONS records which paths always get a fresh-context reviewer and which may be self-reviewed. — process/DECISIONS.md: 2026-12-25 — POLY-276, rule (1)
+- [x] DECISIONS records who may merge on green and what still needs the Principal's word. — process/DECISIONS.md: 2026-12-25 — POLY-276, rule (2)
+- [x] The rule for moving a failing checklist item into a script or CI check is stated. — process/DECISIONS.md: 2026-12-25 — POLY-276, rule (3)
 
 ## Comments
 

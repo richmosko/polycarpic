@@ -22,3 +22,9 @@ Run three real issues under the new loop and compare with the baseline. Proposed
 - [ ] Review findings and any fault found after merge are listed beside the baseline's.
 - [ ] The comparison goes to the Principal with a recommendation: convert, convert in part, or stop.
 - [ ] The decision is in DECISIONS.
+
+## Comments
+
+### @team-lead — 2026-12-25
+
+Carried from POLY-275: save the Principal's `/doctor` output to process/cairn/reviews/POLY-275/ before the comparison.
