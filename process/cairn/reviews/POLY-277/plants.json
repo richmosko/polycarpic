@@ -580,7 +580,7 @@
  {
   "name": "plant: the planted file keeps the original's date",
   "file": ".claude/skills/testing/scripts/plant_fault.py",
-  "find": "        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + 2_000_000_000))\n",
+  "find": "        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + offset * 1_000_000_000))\n",
   "replace": "",
   "test": [
    "python3",
@@ -644,5 +644,90 @@
    "test_poly278_plant_fault.py"
   ],
   "must_match": "(FAIL|ERROR): test_a_file_that_is_not_text"
+ },
+ {
+  "name": "plant: every plant gets the same date",
+  "file": ".claude/skills/testing/scripts/plant_fault.py",
+  "find": "        offset = 2 + zlib.crc32(planted.encode(\"utf-8\")) % 1_000_000\n",
+  "replace": "        offset = 2\n",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly278_plant_fault.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_bytecode_of_one_fault_is_not_run_for_the_next"
+ },
+ {
+  "name": "risk: session instructions below the root are not high",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    if any(part in GATE_ANYWHERE for part in path.split(\"/\")):\n        return \"high\", \"gate\"\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_each_high_path_is_high_and_names_its_surface"
+ },
+ {
+  "name": "risk: page markup is low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "LOW_WEB_SUFFIXES = (\".css\",",
+  "replace": "LOW_WEB_SUFFIXES = (\".svelte\", \".css\",",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_lists_in_the_script_are_the_pinned_lists"
+ },
+ {
+  "name": "risk: the SECURITY doc is low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    (\"gate\", \"docs/security/\"),\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_lists_in_the_script_are_the_pinned_lists"
+ },
+ {
+  "name": "risk: script under static is low",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": ") and path.endswith(LOW_WEB_SUFFIXES):",
+  "replace": ") and True:",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ],
+  "must_match": "(FAIL|ERROR): test_each_path_on_no_list_is_reviewed_never_low"
  }
 ]

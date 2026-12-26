@@ -89,7 +89,7 @@ class PilotSkillFiles(unittest.TestCase):
         self.assertRegex(merge, r"\*\*`high`:\*\* ask the Principal")
         self.assertRegex(merge, r"\*\*`low`:\*\* merge now")
         self.assertRegex(merge, r"\*\*`reviewed`:\*\* merge now, on two more conditions")
-        self.assertIn("cairn gate --head <reviewed sha>", merge)
+        self.assertIn("risk.py --base <reviewed sha> --expect-head <headRefOid>", merge)
         self.assertIn("never a squash", merge)
 
     def test_the_scripts_start_and_print_their_usage(self) -> None:

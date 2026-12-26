@@ -242,6 +242,23 @@ class PlantFaultCase(unittest.TestCase):
         self.assertEqual(subprocess.run(test, cwd=self.repo).returncode, 0, "the fault's bytecode outlived the restore")
         self.assert_restored()
 
+    def test_bytecode_of_one_fault_is_not_run_for_the_next(self) -> None:
+        """Two plants of one size, no baseline run between them, a test command that writes bytecode."""
+        (self.repo / ".gitignore").write_text("__pycache__/\n")
+        (self.repo / "gate2.py").write_text("def allowed(a, b):\n    return False  # aa\n")
+        test = [sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import gate2; sys.exit(0 if gate2.allowed('a', 'b') is False else 1)"]
+        plants = [
+            {"name": "one", "file": "gate2.py", "find": "False  # aa", "replace": "True   # aa", "test": test, "any_failure": True},
+            {"name": "two", "file": "gate2.py", "find": "# aa", "replace": "# bb", "test": test, "any_failure": True},
+        ]
+        (self.repo / "plants.json").write_text(json.dumps(plants))
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "gate2")
+        r = self.run_script("--plants", "plants.json", "--no-baseline")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("CAUGHT    one", r.stdout)
+        self.assertIn("SURVIVED  two", r.stdout, "the harmless plant ran the first fault's bytecode")
+
     def test_a_signal_during_the_test_run_puts_the_file_back(self) -> None:
         import os
         import signal as sig

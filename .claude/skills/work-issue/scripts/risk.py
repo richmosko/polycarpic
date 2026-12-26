@@ -7,7 +7,7 @@
 
 The first line printed is the answer:
 
-    low       every path is on the short list of paths that need no second look
+    low       every path is on the short list of paths that need no second look (docs, tracker files, styles, images)
     reviewed  some path is on neither list: a fresh-context reviewer reads the change, then it may merge on green
     high      some path is on the high-risk list: a fresh-context reviewer, then the Principal's word
 
@@ -34,6 +34,8 @@ HIGH: list[tuple[str, str]] = [
     ("gate", "process/workflow.md"),
     ("gate", "process/tracker.md"),
     ("gate", "tests/workflow/"),
+    ("gate", "process/decisions.md"),
+    ("gate", "docs/security/"),
     ("auth", "packages/auth/"),
     ("auth", "apps/auth/"),
     ("auth", "packages/mail/"),
@@ -88,16 +90,16 @@ HIGH: list[tuple[str, str]] = [
 ]
 # High wherever the file sits.
 HIGH_NAMES = ("package.json", "package-lock.json", "dockerfile", ".npmrc")
+# High wherever the folder or file sits: session instructions are read from any depth.
+GATE_ANYWHERE = (".claude", "claude.md")
 LOW: list[str] = [
     "docs/",
     "process/cairn/",
     "process/state.md",
-    "process/decisions.md",
     "readme.md",
-    "apps/web/static/",
 ]
-# Page markup, styles and images under the web app's source, where no HIGH rule claims the folder.
-LOW_WEB_SUFFIXES = (".svelte", ".css", ".jpeg", ".jpg", ".png", ".svg")
+# Styles and images under the web app, where no HIGH rule claims the folder. Markup is not here: a page carries script.
+LOW_WEB_SUFFIXES = (".css", ".jpeg", ".jpg", ".png", ".webp", ".ico")
 ORDER = {"low": 0, "reviewed": 1, "high": 2}
 
 
@@ -119,15 +121,16 @@ def classify(raw: str) -> tuple[str, str]:
     for surface, rule in HIGH:
         if matches(rule, path):
             return "high", surface
+    if any(part in GATE_ANYWHERE for part in path.split("/")):
+        return "high", "gate"
     if path.split("/")[-1] in HIGH_NAMES:
         return "high", "box"
     if any(matches(rule, path) for rule in LOW):
         return "low", ""
-    if path.startswith("apps/web/src/"):
-        if path.endswith(LOW_WEB_SUFFIXES):
-            return "low", ""
-        if path.startswith("apps/web/src/routes/"):
-            return "reviewed", "tenancy"
+    if path.startswith(("apps/web/src/", "apps/web/static/")) and path.endswith(LOW_WEB_SUFFIXES):
+        return "low", ""
+    if path.startswith("apps/web/src/routes/"):
+        return "reviewed", "tenancy"
     return "reviewed", "unlisted"
 
 

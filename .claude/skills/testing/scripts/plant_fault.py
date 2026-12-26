@@ -25,6 +25,7 @@ import os
 import re
 import signal
 import subprocess
+import zlib
 import sys
 from pathlib import Path
 
@@ -113,9 +114,10 @@ def plant_one(
     old = {s: signal.signal(s, lambda *_: (restore(), sys.exit(2))) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     try:
         target.write_bytes(planted.encode("utf-8"))
-        # The planted file is dated two seconds after the original. Bytecode records its source's time and size, so
-        # nothing compiled from the fault can pass for the restored file, whatever the test command does about caching.
-        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + 2_000_000_000))
+        # The planted file is dated after the original, by an offset taken from the planted text. Bytecode records its
+        # source's time and size, so nothing compiled from one fault can pass for the restored file or for another fault.
+        offset = 2 + zlib.crc32(planted.encode("utf-8")) % 1_000_000
+        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + offset * 1_000_000_000))
         code, output = run_tests(test, timeout)
     finally:
         try:

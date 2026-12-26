@@ -29,6 +29,8 @@ PINNED_HIGH = [
     ("gate", "process/workflow.md"),
     ("gate", "process/tracker.md"),
     ("gate", "tests/workflow/"),
+    ("gate", "process/decisions.md"),
+    ("gate", "docs/security/"),
     ("auth", "packages/auth/"),
     ("auth", "apps/auth/"),
     ("auth", "packages/mail/"),
@@ -82,8 +84,9 @@ PINNED_HIGH = [
     ("box", ".mcp.json"),
 ]
 PINNED_HIGH_NAMES = ("package.json", "package-lock.json", "dockerfile", ".npmrc")
-PINNED_LOW = ["docs/", "process/cairn/", "process/state.md", "process/decisions.md", "readme.md", "apps/web/static/"]
-PINNED_LOW_WEB_SUFFIXES = (".svelte", ".css", ".jpeg", ".jpg", ".png", ".svg")
+PINNED_GATE_ANYWHERE = (".claude", "claude.md")
+PINNED_LOW = ["docs/", "process/cairn/", "process/state.md", "readme.md"]
+PINNED_LOW_WEB_SUFFIXES = (".css", ".jpeg", ".jpg", ".png", ".webp", ".ico")
 # Rules that name nothing in the tree today, each with its reason. Every other rule must match a tracked file.
 RULES_WITH_NO_FILE_YET = {
     "docker-compose.yml": "a compose file at the root would publish ports",
@@ -153,10 +156,23 @@ HIGH_PATHS = {
     ".claude/settings.local.json": "gate",
     ".claude/hooks/worktree_identity.py": "gate",
     "process/WORKFLOW.md": "gate",
+    "process/DECISIONS.md": "gate",
+    "docs/SECURITY/index.html": "gate",
+    "docs/SECURITY/SECURITY.pdf": "gate",
+    "docs/CLAUDE.md": "gate",
+    "process/cairn/CLAUDE.md": "gate",
+    "docs/.claude/skills/x/SKILL.md": "gate",
+    "apps/web/src/.claude/settings.json": "gate",
 }
 REVIEWED_PATHS = {
     "apps/web/src/routes/dashboard/+page.server.ts": "tenancy",
     "apps/web/src/routes/+layout.server.ts": "tenancy",
+    "apps/web/src/routes/+layout.svelte": "tenancy",
+    "apps/web/src/routes/dashboard/+page.svelte": "tenancy",
+    "apps/web/src/lib/shell/AvatarMenu.svelte": "unlisted",
+    "apps/web/static/theme.js": "unlisted",
+    "apps/web/static/favicon.svg": "unlisted",
+    "apps/web/static/manifest.webmanifest": "unlisted",
     "apps/web/src/routes/general-ledger/+page.ts": "tenancy",
     "apps/web/src/lib/gl/rows.ts": "unlisted",
     "apps/web/src/lib/dashboard/sparkline.ts": "unlisted",
@@ -174,13 +190,11 @@ LOW_PATHS = [
     "docs/INFRA/index.html",
     "docs/INFRA/INFRA.pdf",
     "process/STATE.md",
-    "process/DECISIONS.md",
     "process/cairn/issues/POLY-277.md",
     "process/cairn/reviews/POLY-277/review.md",
     "README.md",
-    "apps/web/static/favicon.svg",
-    "apps/web/src/routes/dashboard/+page.svelte",
-    "apps/web/src/lib/dashboard/Card.svelte",
+    "apps/web/static/logo.png",
+    "apps/web/src/lib/shell/hero.jpeg",
     "apps/web/src/app.css",
 ]
 
@@ -212,6 +226,7 @@ class TheLists(unittest.TestCase):
         self.assertEqual(mod.HIGH, PINNED_HIGH)
         self.assertEqual(tuple(mod.HIGH_NAMES), PINNED_HIGH_NAMES)
         self.assertEqual(mod.LOW, PINNED_LOW)
+        self.assertEqual(tuple(mod.GATE_ANYWHERE), PINNED_GATE_ANYWHERE)
         self.assertEqual(tuple(mod.LOW_WEB_SUFFIXES), PINNED_LOW_WEB_SUFFIXES)
 
     def test_every_high_rule_names_something_in_the_tree(self) -> None:
@@ -270,7 +285,7 @@ class ByPath(unittest.TestCase):
                 self.assertEqual(r.stdout, "low\n")
 
     def test_markup_inside_a_high_folder_is_high(self) -> None:
-        for path in ("apps/web/src/routes/sign-in/+page.svelte", "apps/web/src/lib/auth/Form.svelte"):
+        for path in ("apps/web/src/routes/sign-in/page.css", "apps/web/src/lib/auth/logo.png"):
             with self.subTest(path):
                 self.assertEqual(first(run("--paths", path)), "high")
 
