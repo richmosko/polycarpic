@@ -1,11 +1,11 @@
 ---
 id: POLY-276
 title: Review model and tier routing decided
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: []
-assignee: null
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
@@ -21,3 +21,9 @@ The one decision the rest depends on: what replaces a separate qa and seceng con
 - [ ] DECISIONS records which paths always get a fresh-context reviewer and which may be self-reviewed.
 - [ ] DECISIONS records who may merge on green and what still needs the Principal's word.
 - [ ] The rule for moving a failing checklist item into a script or CI check is stated.
+
+## Comments
+
+### @team-lead — 2026-12-25
+
+Started. Branch: `feature/poly-275-skills-baseline-and-review-model` (POLY-275 and POLY-276 share one branch and one PR; lead only, no teammates).

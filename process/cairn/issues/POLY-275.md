@@ -1,11 +1,11 @@
 ---
 id: POLY-275
 title: Baseline: time and cost per tier
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: []
-assignee: null
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
@@ -21,3 +21,9 @@ Measure today's flow so the pilot has something to be compared with.
 - [ ] Elapsed time to an open PR, cost, commits and CI runs are tabled for the last three Light, three Standard and three Full loops, from the loop records.
 - [ ] The share of done issues that are rulings, reviews, verdicts and per-role sub-issues is counted by a stated rule.
 - [ ] `/doctor` output is saved as the context baseline.
+
+## Comments
+
+### @team-lead — 2026-12-25
+
+Started. Branch: `feature/poly-275-skills-baseline-and-review-model` (POLY-275 and POLY-276 share one branch and one PR; lead only, no teammates).
