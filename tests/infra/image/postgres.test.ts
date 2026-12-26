@@ -33,7 +33,7 @@ const SETTINGS: [string, string, string][] = [
   ['archive_timeout', '5min', 'archive_timeout 0 or 60'],
   ['password_encryption', 'scram-sha-256', 'md5'],
   ['allow_alter_system', 'off', 'left on'],
-  ['shared_buffers', '768MB', 'default 128MB'],
+  ['shared_buffers', '512MB', 'default 128MB'],
   ['hba_file', '', 'not in the fragment'],
   ['listen_addresses', '', 'not in the fragment'],
 ];

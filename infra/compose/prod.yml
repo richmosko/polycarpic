@@ -22,7 +22,7 @@ services:
     secrets:
       - {source: db_superuser_password__postgres, target: db_superuser_password}
     networks: [default, backup-net]
-    mem_limit: 3g
+    mem_limit: 2g
     tmpfs:
       - /tmp
       - /var/run/postgresql:uid=999,gid=999,mode=0755
@@ -68,7 +68,7 @@ services:
       default: {}
       edge-prod:
         aliases: [prod-web]
-    mem_limit: 768m
+    mem_limit: 512m
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"]
@@ -142,7 +142,7 @@ services:
       - {source: credential_keyring__worker, target: credential_keyring}
       - {source: resend_api_key__worker, target: resend_api_key}
     networks: [default]
-    mem_limit: 768m
+    mem_limit: 512m
     tmpfs: [/tmp]
     volumes:
       - /srv/polycarpic/parser-prod:/run/parser:ro
