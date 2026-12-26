@@ -1,9 +1,9 @@
 [
  {
-  "name": "a template with no treatment rows offers only the base's",
+  "name": "a template with no treatment rows offers only what its accounts carry",
   "file": "packages/ledger/src/chart.ts",
-  "find": "     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)\n        OR EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key IN",
-  "replace": "     WHERE EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key IN",
+  "find": "     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)\n        OR EXISTS",
+  "replace": "     WHERE EXISTS",
   "test": [
    "pnpm",
    "exec",
@@ -16,24 +16,6 @@
    "POLY-259"
   ],
   "must_match": "a chart on the bare template is offered every treatment"
- },
- {
-  "name": "the base template's treatments left out",
-  "file": "packages/ledger/src/chart.ts",
-  "find": "x.template_key IN ('base', (SELECT key FROM tpl))",
-  "replace": "x.template_key IN ((SELECT key FROM tpl))",
-  "test": [
-   "pnpm",
-   "exec",
-   "vitest",
-   "run",
-   "-c",
-   "tests/db/vitest.config.ts",
-   "tests/db/account-tree.test.ts",
-   "-t",
-   "POLY-259"
-  ],
-  "must_match": "lt_gain|st_gain"
  },
  {
   "name": "a treatment in use is not offered",

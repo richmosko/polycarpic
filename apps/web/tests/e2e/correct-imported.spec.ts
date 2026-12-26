@@ -101,10 +101,16 @@ test.describe('an owner', () => {
     const leaf = /^Category: (.+)\. Change category$/.exec((await cell.getAttribute('aria-label')) ?? (await cell.evaluate((e) => (e as HTMLElement).innerText)))?.[1] ?? '';
     expect(leaf).not.toBe('');
     await cell.click();
-    await typeToFind(page, leaf);
     const esc = leaf.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const current = page.getByRole('tree', { name: 'Categories and accounts' }).getByRole('treeitem', { name: new RegExp(`^${esc}$`) }).first();
-    await expect(current).toHaveAttribute('aria-selected', 'true');
+    // The chosen row, by its selected state: two accounts may share a leaf name, and only one is this line's.
+    const current = page.getByRole('tree', { name: 'Categories and accounts' }).getByRole('treeitem', { name: new RegExp(`^${esc}$`), selected: true });
+    // With nothing typed the tree opens at it.
+    await expect(current).toHaveCount(1);
+    await expect(current).toBeVisible();
+    await expect(current.locator('.pk-check')).toBeVisible();
+    // And a search still lists it, checked.
+    await typeToFind(page, leaf);
+    await expect(current).toHaveCount(1);
     await expect(current.locator('.pk-check')).toBeVisible();
     await current.click();
     await expect(confirm(page)).toHaveCount(0);

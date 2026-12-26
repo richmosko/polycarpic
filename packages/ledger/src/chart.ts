@@ -406,9 +406,9 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
       LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = t.custodial_account_id
      ORDER BY t.number COLLATE "C"`);
   if (rows.rows.length === 0) throw new Error('chart tree: a member sees an entity with no accounts');
-  // POLY-259: the treatments that fit this entity. One fits when the entity's template (its own, else its type's) or the base holds a row carrying
-  // it, or one of the entity's accounts already carries it. A template with no treatment rows (bare), or none at all, offers every one: there is
-  // nothing to go by. A help for the lists, not a boundary: createAccount still takes any treatment of the group.
+  // POLY-259: the treatments that fit this entity. One fits when the entity's template (its own, else its type's) holds a row carrying it, or one
+  // of the entity's accounts already carries it (which covers the base rows every chart starts with). A template with no treatment rows (bare),
+  // or none at all (a type with no template), offers every one: there is nothing to go by. A help for the lists, not a boundary: createAccount still takes any treatment of the group.
   const tags = await tx.execute<{ code: string; chart_group: string }>(sql`
     WITH tpl AS (
       SELECT coalesce(e.chart_template, ft.template_key) AS key
@@ -419,7 +419,7 @@ export async function chartTree(tx: Tx, entityId: string, asOf: string = utcToda
     SELECT t.code, t.chart_group
       FROM public.tax_tag t
      WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)
-        OR EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key IN ('base', (SELECT key FROM tpl)) AND x.tax_tag = t.code)
+        OR EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag = t.code)
         OR EXISTS (SELECT 1 FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.tax_tag = t.code)
      ORDER BY t.chart_group, t.code`);
   const postable = new Set((await postableAccounts(tx, entityId)).map((p) => p.id));
