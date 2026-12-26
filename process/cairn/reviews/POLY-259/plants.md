@@ -1,20 +1,27 @@
-# POLY-259 and POLY-263: planted faults
+# POLY-259: planted faults
 
-`python3 -I .claude/skills/testing/scripts/plant_fault.py --timeout 900 --plants process/cairn/reviews/POLY-259/plants.json`, on `15d2fd5d0`, exit 0:
+`python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/reviews/POLY-259/plants.json`, on the tree of the commit that carries this file, exit 0:
 
 ```
-CAUGHT    a template with no treatment rows offers only what its accounts carry
+CAUGHT    a template with no treatment offers only what its accounts carry
 CAUGHT    a treatment in use is not offered
-CAUGHT    the type's template is not followed
 CAUGHT    every treatment returned, as before
-CAUGHT    quick category: choosing the current category opens the confirm
-CAUGHT    journal row: only the cells are tinted
-CAUGHT    picker: the text runs under the search icon
-7 of 7 caught
+CAUGHT    the type's template is not followed
+CAUGHT    the named template is ignored
+CAUGHT    the function runs as its caller
+CAUGHT    EXECUTE is given to a second role
+CAUGHT    nothing found answers NULL
+CAUGHT    a user's own type is followed to a template
+9 of 9 caught
 ```
 
-The three page-test rows rebuild the web app with the fault in it before the test runs.
+The first three rows change the page read in `packages/ledger/src/chart.ts`; the other six change migration 0068, and each run migrates a fresh database with the fault in it.
 
-A survivor in the first run, and what it changed: "the base template's treatments left out" survived, because every entity carries the base rows' treatments on its own accounts and the in-use clause already offers them. The base clause was removed and the row with it.
+Survivors, and what each changed:
 
-The tests were committed red first: `b84e07e04` (six of seven fail on main's code) and `909c8d2b5` (four of four fail).
+- "The base template's treatments left out" (first design): every entity carries the base rows' treatments on its own accounts, so the in-use clause already offers them. The base clause was removed and the row with it.
+- "EXECUTE is left with PUBLIC" (removing the migration's REVOKE): `packages/db/sql/roles.sql` already withholds EXECUTE from PUBLIC on every function `poly_journal` creates, so the fault changes nothing. The REVOKE stays, as in every other migration; the row became "EXECUTE is given to a second role".
+
+The tests were committed red first: `b84e07e04` (the lists, six of seven fail on main's code) and the function's tests, red with the function missing (`42883`), before migration 0068. The function's first shape (one argument, a member check, a standing read of `entity` for `poly_journal`) was dropped before it was committed: `poly_journal` holds no standing read of `entity`, and the two-argument shape needs none.
+
+The three POLY-263 page-test rows are in `process/cairn/reviews/POLY-263/`.

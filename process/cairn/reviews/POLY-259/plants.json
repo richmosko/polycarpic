@@ -1,9 +1,9 @@
 [
  {
-  "name": "a template with no treatment rows offers only what its accounts carry",
+  "name": "a template with no treatment offers only what its accounts carry",
   "file": "packages/ledger/src/chart.ts",
-  "find": "     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)\n        OR EXISTS",
-  "replace": "     WHERE EXISTS",
+  "find": "     WHERE cardinality((SELECT codes FROM tpl)) = 0\n        OR t.code = ANY",
+  "replace": "     WHERE t.code = ANY",
   "test": [
    "pnpm",
    "exec",
@@ -36,27 +36,9 @@
   "must_match": "own accounts carries stays offered"
  },
  {
-  "name": "the type's template is not followed",
-  "file": "packages/ledger/src/chart.ts",
-  "find": "SELECT coalesce(e.chart_template, ft.template_key) AS key",
-  "replace": "SELECT e.chart_template AS key",
-  "test": [
-   "pnpm",
-   "exec",
-   "vitest",
-   "run",
-   "-c",
-   "tests/db/vitest.config.ts",
-   "tests/db/account-tree.test.ts",
-   "-t",
-   "POLY-259"
-  ],
-  "must_match": "template null\\) is offered"
- },
- {
   "name": "every treatment returned, as before",
   "file": "packages/ledger/src/chart.ts",
-  "find": "     WHERE NOT EXISTS (SELECT 1 FROM public.chart_template_account x WHERE x.template_key = (SELECT key FROM tpl) AND x.tax_tag IS NOT NULL)",
+  "find": "     WHERE cardinality((SELECT codes FROM tpl)) = 0",
   "replace": "     WHERE true",
   "test": [
    "pnpm",
@@ -72,39 +54,111 @@
   "must_match": "is offered .* and not"
  },
  {
-  "name": "quick category: choosing the current category opens the confirm",
-  "file": "apps/web/src/lib/transactions/QuickCategory.svelte",
-  "find": "    if (!a || a.id === line.accountId) return;",
-  "replace": "    if (!a) return;",
+  "name": "the type's template is not followed",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "WHERE t.id = p_type))",
+  "replace": "WHERE false))",
   "test": [
-   "sh",
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
    "-c",
-   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263: Quick category' tests/e2e/correct-imported.spec.ts"
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
   ],
-  "must_match": "POLY-263: Quick category"
+  "must_match": "template null\\) is offered"
  },
  {
-  "name": "journal row: only the cells are tinted",
-  "file": "apps/web/src/lib/gl/gl.css",
-  "find": ".gl tr.is-focus, .gl tr.is-focus td {",
-  "replace": ".gl tr.is-focus td {",
+  "name": "the named template is ignored",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "coalesce(p_template, (SELECT m.template_key",
+  "replace": "coalesce((SELECT m.template_key",
   "test": [
-   "sh",
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
    "-c",
-   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 at 390' tests/e2e/gl.spec.ts"
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
   ],
-  "must_match": "the row itself carries the tint"
+  "must_match": "the named template wins"
  },
  {
-  "name": "picker: the text runs under the search icon",
-  "file": "apps/web/src/lib/accounts/CategoryPicker.svelte",
-  "find": "w-full bg-transparent py-2 pr-3 pl-9 text-sm",
-  "replace": "w-full bg-transparent py-2 pr-3 pl-3 text-sm",
+  "name": "the function runs as its caller",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "LANGUAGE sql STABLE SECURITY DEFINER",
+  "replace": "LANGUAGE sql STABLE",
   "test": [
-   "sh",
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
    "-c",
-   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 the search field' tests/e2e/picker-tree.spec.ts"
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
   ],
-  "must_match": "the text starts right of the icon"
+  "must_match": "definer, STABLE, search_path empty"
+ },
+ {
+  "name": "EXECUTE is given to a second role",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "GRANT EXECUTE ON FUNCTION app.template_treatments(uuid, text) TO poly_app;",
+  "replace": "GRANT EXECUTE ON FUNCTION app.template_treatments(uuid, text) TO poly_app, poly_worker;",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "definer, STABLE, search_path empty"
+ },
+ {
+  "name": "nothing found answers NULL",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "SELECT coalesce(pg_catalog.array_agg(DISTINCT x.tax_tag), '{}'::text[])",
+  "replace": "SELECT pg_catalog.array_agg(DISTINCT x.tax_tag)",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "never NULL"
+ },
+ {
+  "name": "a user's own type is followed to a template",
+  "file": "packages/db/migrations/0068_entity_treatments.sql",
+  "find": "ON m.system_key = t.system_key",
+  "replace": "ON m.system_key = coalesce(t.system_key, 'trust')",
+  "test": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "-c",
+   "tests/db/vitest.config.ts",
+   "tests/db/account-tree.test.ts",
+   "-t",
+   "POLY-259"
+  ],
+  "must_match": "answers as an unknown id does"
  }
 ]

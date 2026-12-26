@@ -219,8 +219,8 @@ describe('a template\'s treatments are read by one function, by key (POLY-259, S
   // Mutant: a lookup that follows a user's type to a template (by name, say), so a stranger holding the type's id learns something of it.
   it('a user\'s own type answers as an unknown id does, to its owner and to a stranger alike', async () => {
     const own = await f.tenant(O, async (tx) => {
-      await f.q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('trust', 'base', $1)`, [O]);
-      return (await f.q(tx, `SELECT id FROM public.entity_type WHERE owner_user_id = $1 AND name = 'trust'`, [O]))[0].id as string;
+      await f.q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('qa-259-own-type', 'base', $1)`, [O]);
+      return (await f.q(tx, `SELECT id FROM public.entity_type WHERE name = 'qa-259-own-type' AND system_key IS NULL`))[0].id as string;
     });
     expect(await call(O, own, null)).toEqual([]);
     expect(await call(ID.outsider, own, null)).toEqual([]);
