@@ -21,7 +21,8 @@
 .gl table.data-table tr.is-muted td.reg-id, .gl table.data-table tr.is-muted td.jl-id { color: var(--foreground); }
 .gl .is-struck { text-decoration: line-through; }
 .gl .row-sub { display: block; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
-.gl tr.is-focus td { background: color-mix(in srgb, var(--positive) 12%, var(--card)); }
+/* The row carries the tint too: on a phone the row is a grid, and its gaps and padding would show the card between tinted cells. */
+.gl tr.is-focus, .gl tr.is-focus td { background: color-mix(in srgb, var(--positive) 12%, var(--card)); }
 
 .gl .je-toggle-cell { width: 36px; padding-right: 0 !important; }
 .gl .je-toggle { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; background: none; border: none; border-radius: var(--radius-sm); color: var(--muted-foreground); cursor: pointer; }
