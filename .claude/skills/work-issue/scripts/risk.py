@@ -88,7 +88,6 @@ def git_lines(*args: str) -> list[str]:
 
 
 def changed_paths(base: str) -> list[str]:
-    git_lines("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
     fork = git_lines("merge-base", base, "HEAD")[0].strip()
     paths: set[str] = set()
     # Every commit on the branch, so a path changed and changed back still counts; no rename detection, so both names of a moved file count.

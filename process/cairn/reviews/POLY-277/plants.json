@@ -128,22 +128,6 @@
   ]
  },
  {
-  "name": "risk: an unknown base is not checked",
-  "file": ".claude/skills/work-issue/scripts/risk.py",
-  "find": "    git_lines(\"rev-parse\", \"--verify\", \"--quiet\", f\"{base}^{{commit}}\")\n",
-  "replace": "",
-  "test": [
-   "python3",
-   "-m",
-   "unittest",
-   "discover",
-   "-s",
-   "tests/workflow",
-   "-p",
-   "test_poly277_risk.py"
-  ]
- },
- {
   "name": "plant: a passing test run counts as a catch",
   "file": ".claude/skills/testing/scripts/plant_fault.py",
   "find": "    if code == 0:\n        return False\n",
@@ -157,6 +141,38 @@
    "tests/workflow",
    "-p",
    "test_poly278_plant_fault.py"
+  ]
+ },
+ {
+  "name": "risk: a rule with no pinned path dropped (renovate.json)",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "    (\"box\", \"renovate.json\"),\n",
+  "replace": "",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
+  ]
+ },
+ {
+  "name": "risk: a file rule matches by prefix",
+  "file": ".claude/skills/work-issue/scripts/risk.py",
+  "find": "or path == rule:",
+  "replace": "or path.startswith(rule):",
+  "test": [
+   "python3",
+   "-m",
+   "unittest",
+   "discover",
+   "-s",
+   "tests/workflow",
+   "-p",
+   "test_poly277_risk.py"
   ]
  },
  {

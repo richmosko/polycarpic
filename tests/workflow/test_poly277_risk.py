@@ -7,6 +7,7 @@ answers high.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -81,6 +82,23 @@ class RiskByPath(unittest.TestCase):
                 first = r.stdout.splitlines()[0]
                 self.assertEqual(first, "high", r.stdout)
                 self.assertIn(f"{surface}\t{path}", r.stdout)
+
+    def test_every_rule_in_the_script_makes_a_path_high(self) -> None:
+        """Read from the script, so a rule added later is tested without a second list; the table above pins the ones that must stay."""
+        rules = re.findall(r'^    \("([a-z]+)", "([^"]+)"\),$', SCRIPT.read_text(), re.MULTILINE)
+        self.assertGreaterEqual(len(rules), 40)
+        for surface, rule in rules:
+            path = rule + "x/y.ts" if rule.endswith("/") else rule
+            with self.subTest(rule):
+                r = run("--paths", path)
+                self.assertEqual(r.stdout.splitlines()[:2], ["high", f"{surface}\t{path}"])
+                if not rule.endswith("/"):
+                    self.assertEqual(run("--paths", rule + ".bak").stdout.strip(), "low", "a file rule matches that file only")
+
+    def test_a_folder_rule_does_not_match_a_sibling_with_the_same_prefix(self) -> None:
+        for path in ("infra-old/x.sh", "packages/ledger-notes/x.md", "bin.txt"):
+            with self.subTest(path):
+                self.assertEqual(run("--paths", path).stdout.strip(), "low")
 
     def test_each_low_risk_path_is_low(self) -> None:
         for path in LOW:
