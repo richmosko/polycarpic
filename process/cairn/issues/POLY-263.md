@@ -1,14 +1,14 @@
 ---
 id: POLY-263
 title: Picker and ledger screens: follow-ups
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [ux]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/288
 created: 2026-12-20
 updated: 2026-12-26
 ---
@@ -32,3 +32,11 @@ Worked on feature/poly-259-treatments-and-screens with POLY-259, one pull reques
 ### @team-lead — 2026-12-26
 
 Criteria 5 and 6 are deferred to POLY-289. Both need the designer: redrawing two styled screens, and a phone fault this issue names without saying where it shows (on the built screen at 390px the number sits at one left edge on every row). Criterion 2 is met by its second branch: the Dr/Cr badge stays in New journal entry and the spec says why.
+
+### @team-lead — 2026-12-26
+
+Moved to its own branch, feature/poly-263-screen-follow-ups, and its own pull request: POLY-259 is held for a decision (its comment of today) and these four fixes do not depend on it. The commits are the same ones, picked from the first branch.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/288. Closes when it merges.

@@ -1,0 +1,50 @@
+[
+ {
+  "name": "quick category: choosing the current category opens the confirm",
+  "file": "apps/web/src/lib/transactions/QuickCategory.svelte",
+  "find": "    if (!a || a.id === line.accountId) return;",
+  "replace": "    if (!a) return;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263: Quick category' tests/e2e/correct-imported.spec.ts"
+  ],
+  "must_match": "POLY-263: Quick category"
+ },
+ {
+  "name": "journal row: only the cells are tinted",
+  "file": "apps/web/src/lib/gl/gl.css",
+  "find": ".gl tr.is-focus, .gl tr.is-focus td {",
+  "replace": ".gl tr.is-focus td {",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 at 390' tests/e2e/gl.spec.ts"
+  ],
+  "must_match": "the row itself carries the tint"
+ },
+ {
+  "name": "picker: the text runs under the search icon",
+  "file": "apps/web/src/lib/accounts/CategoryPicker.svelte",
+  "find": "w-full bg-transparent py-2 pr-3 pl-9 text-sm",
+  "replace": "w-full bg-transparent py-2 pr-3 pl-3 text-sm",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 the search field' tests/e2e/picker-tree.spec.ts"
+  ],
+  "must_match": "the text starts right of the icon"
+ },
+ {
+  "name": "journal row: the hover colour shows in the lit row's gaps",
+  "file": "apps/web/src/lib/gl/gl.css",
+  "find": "tr.is-focus:not(.je-expand):not(.reg-year):hover, .dark .gl table.data-table tbody tr.is-focus:not(.je-expand):not(.reg-year):hover { background: color-mix(in srgb, var(--positive) 12%, var(--card)); }",
+  "replace": "tr.is-focus-off:hover { background: none; }",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build >/dev/null 2>&1 && cd apps/web && pnpm run e2e --project=chromium -g 'POLY-263 at 390' tests/e2e/gl.spec.ts"
+  ],
+  "must_match": "hovered"
+ }
+]

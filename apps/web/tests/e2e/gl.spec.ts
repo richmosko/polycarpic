@@ -93,6 +93,9 @@ test.describe('G12: text from the bank and from users is drawn as text', () => {
     expect(c.row, 'the row itself carries the tint').not.toBe('rgba(0, 0, 0, 0)');
     expect(c.row).not.toBe(c.plain);
     for (const cell of c.cells) expect([c.row, 'rgba(0, 0, 0, 0)'], cell).toContain(cell);
+    // Under the pointer the row keeps its tint: the table's hover colour would show in the gaps between the cells.
+    await row.hover({ position: { x: 4, y: 4 } });
+    expect(await row.evaluate((tr) => getComputedStyle(tr).backgroundColor), 'hovered').toBe(c.row);
   });
 });
 
