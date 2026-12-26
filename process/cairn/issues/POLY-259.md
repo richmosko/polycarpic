@@ -43,3 +43,14 @@ POLY-263, six criteria, each proved by a unit or page test named when ticked. De
 POLY-257 is not on this branch: it needs a migration that renames stored rows and the Principal's choice of names, so it gets its own pull request.
 
 Files: packages/ledger/src/chart.ts, tests/db/account-tree.test.ts, apps/web/src/lib/accounts/, apps/web/src/lib/transactions/QuickCategory.svelte, apps/web/src/lib/journal/, docs/DESIGN/. Expected risk: high (packages/ledger, and the two Gotchas lines under .claude/). Estimate: 90 minutes, about $15.
+
+### @team-lead — 2026-12-26
+
+Stopped before the pull request, for the Principal's decision. `pnpm pre-pr` is red on tests/layers/poly-238-page-filter.test.ts (SECURITY C-97, page reads): the new query in `chartTree` reads `entity_type`, `chart_template_for_type` and `chart_template_account` with no entity filter. The two template tables are global lists like `tax_tag`, which already has a named exception. `entity_type` is not: it holds users' own types and its read policy has a subquery over every entity the caller can see, which is the shape C-97 exists to keep out of page reads. `chartTree` is given only the entity id and one of its three callers (the chart API route) knows nothing else, so the type has to be resolved inside the read.
+
+Everything else on this branch is done and green at 559bcc55a: the tests (31 of 31 in tests/db/account-tree.test.ts), seven planted faults caught, a fresh review with no blocking finding (review.md). The POLY-263 screen fixes move to their own branch and pull request so they do not wait on this.
+
+Options for the read, to be put to the Principal:
+A. A definer function `app.entity_treatments(entity)` in a migration: it checks membership, then reads the entity, its type, the templates and the entity's accounts itself and returns the codes. The page read then names no new table and needs no exception. Needs seceng's review of the function.
+B. Read `entity_type` by primary key inside `chartTree` and add three exceptions to the guard. Needs seceng to judge the policy subquery's timing.
+C. Store the template on every entity (backfill where NULL), so the read needs `entity` and the two global tables only. Changes what NULL means (POLY-209 §1.4).
