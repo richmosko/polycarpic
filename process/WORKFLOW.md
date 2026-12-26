@@ -128,6 +128,7 @@ A loop costs what its ceremony costs, so the ceremony follows the risk of the ch
 | **Light** | A tidy-up: wording, lint and CI follow-ups, a refactor with no change in behaviour on a guarded path | one builder | The builder changes the tests with the code; CI is the check; the lead reads the diff |
 
 - **The one reviewer of a Standard loop** is the architect, or seceng when the diff touches auth, data flow, secrets or a third-party integration.
+- **A Full loop is reviewed on the most capable model.** The lead spawns `architect` and `seceng` with `model: "fable"` in a Full loop, whatever model the session runs on and whatever their agent files say; in a Standard or Light loop no model is named and each agent runs on its own file's model. No agent file is pinned to Fable.
 - **A mixed issue takes the highest tier of its parts**, or is split so that the Full part is its own sub-issue and the rest runs lighter.
 - **A tier rises mid-loop and never falls.** A teammate who finds the work reaching a Full path stops and tells the lead, and the lead brings the new tier to the Principal.
 - **Risk acceptances are the Principal's in every tier.** A tier decides who reviews; it never decides that a finding is accepted.
@@ -501,7 +502,7 @@ Useful for one-off "burn the budget" sessions — e.g. an end-of-milestone archi
 
 ### Current assignments
 
-The values in each agent's frontmatter under `.claude/agents/`; the frontmatter is the source of truth.
+The values in each agent's frontmatter under `.claude/agents/`; the frontmatter is the source of truth. One override: in a Full loop the lead names Fable for `architect` and `seceng` at the spawn ([Loop tiers](#loop-tiers-sized-to-risk)).
 
 | Agent | Model | Effort | Rationale |
 |---|---|---|---|
