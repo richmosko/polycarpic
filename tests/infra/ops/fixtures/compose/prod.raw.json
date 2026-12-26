@@ -469,7 +469,7 @@
         "timeout": "5s"
       },
       "image": "${POLY_POSTGRES_IMAGE:?}",
-      "mem_limit": "3g",
+      "mem_limit": "2g",
       "networks": {
         "backup-net": null,
         "default": null
@@ -663,7 +663,7 @@
         "timeout": "5s"
       },
       "image": "${POLY_APP_IMAGE:?}",
-      "mem_limit": "768m",
+      "mem_limit": "512m",
       "networks": {
         "default": {},
         "edge-prod": {
@@ -751,7 +751,7 @@
         "timeout": "5s"
       },
       "image": "${POLY_APP_IMAGE:?}",
-      "mem_limit": "768m",
+      "mem_limit": "512m",
       "networks": {
         "default": null
       },

@@ -21,7 +21,7 @@ services:
     secrets:
       - {source: db_superuser_password__postgres, target: db_superuser_password}
     networks: [default]
-    mem_limit: 1g
+    mem_limit: 512m
     tmpfs:
       - /tmp
       - /var/run/postgresql:uid=999,gid=999,mode=0755
@@ -64,7 +64,7 @@ services:
       default: {}
       edge-staging:
         aliases: [staging-web]
-    mem_limit: 384m
+    mem_limit: 256m
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"]
@@ -138,7 +138,7 @@ services:
       - {source: credential_keyring__worker, target: credential_keyring}
       - {source: resend_api_key__worker, target: resend_api_key}
     networks: [default]
-    mem_limit: 384m
+    mem_limit: 256m
     tmpfs: [/tmp]
     volumes:
       - /srv/polycarpic/parser-staging:/run/parser:ro
@@ -190,7 +190,7 @@ services:
     secrets:
       - {source: db_password_migrator__migrate, target: db_password_migrator}
     networks: [default]
-    mem_limit: 512m
+    mem_limit: 256m
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD", "node", "-e", "process.exit(0)"]

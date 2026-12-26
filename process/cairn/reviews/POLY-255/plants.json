@@ -1,0 +1,12 @@
+[
+ {"name": "a production cap raised past the budget", "file": "infra/compose/prod.yml", "find": "    mem_limit: 2g", "replace": "    mem_limit: 3g",
+  "test": ["pnpm", "exec", "vitest", "run", "-c", "tests/infra/vitest.config.ts", "tests/infra/memory-budget.test.ts", "--exclude", ".claude/**"], "must_match": "every cap together, plus the host, leaves the stated spare"},
+ {"name": "a staging cap raised past the budget", "file": "infra/compose/staging.yml", "find": "    mem_limit: 512m", "replace": "    mem_limit: 1g",
+  "test": ["pnpm", "exec", "vitest", "run", "-c", "tests/infra/vitest.config.ts", "tests/infra/memory-budget.test.ts", "--exclude", ".claude/**"], "must_match": "every cap together, plus the host, leaves the stated spare"},
+ {"name": "production shared_buffers left above a quarter of the cap", "file": "infra/postgres/postgresql.prod.conf", "find": "shared_buffers = 512MB", "replace": "shared_buffers = 768MB",
+  "test": ["pnpm", "exec", "vitest", "run", "-c", "tests/infra/vitest.config.ts", "tests/infra/memory-budget.test.ts", "--exclude", ".claude/**"], "must_match": "postgres keeps its shared buffers at or under a quarter of its cap"},
+ {"name": "the budget's spare set to nothing", "file": "tests/infra/memory-budget.test.ts", "find": "expect(sum + HOST_MIB + SPARE_MIB,", "replace": "expect(sum,",
+  "test": ["python3", "-I", "-c", "import subprocess,sys,re; p='infra/compose/prod.yml'; s=open(p).read(); open(p,'w').write(s.replace('    mem_limit: 2g','    mem_limit: 2900m')); r=subprocess.run(['pnpm','exec','vitest','run','-c','tests/infra/vitest.config.ts','tests/infra/memory-budget.test.ts','--exclude','.claude/**'],capture_output=True,text=True); open(p,'w').write(s); print('BUDGET-TEST-PASSED-AT-7572' if r.returncode==0 else 'budget test red, as it should be'); sys.exit(1 if r.returncode==0 else 0)"], "must_match": "BUDGET-TEST-PASSED-AT-7572"},
+ {"name": "the policy pin left at the old cap", "file": "infra/deploy/compose-allow.json", "find": "\"mem_limit\": \"2147483648\"", "replace": "\"mem_limit\": \"3221225472\"",
+  "test": ["python3", "-m", "unittest", "discover", "-s", "tests/infra/ops", "-t", "tests/infra/ops", "-p", "test_deploy_guard.py"], "must_match": "FAILED \\((failures|errors)="}
+]

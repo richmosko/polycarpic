@@ -475,7 +475,7 @@
       "default": []
      },
      "pins": {
-      "mem_limit": "3221225472",
+      "mem_limit": "2147483648",
       "tmpfs": [
        "/tmp",
        "/var/run/postgresql:uid=999,gid=999,mode=0755"
@@ -602,7 +602,7 @@
        ],
        "timeout": "5s"
       },
-      "mem_limit": "805306368",
+      "mem_limit": "536870912",
       "tmpfs": [
        "/tmp"
       ],
@@ -664,7 +664,7 @@
       "default": []
      },
      "pins": {
-      "mem_limit": "805306368",
+      "mem_limit": "536870912",
       "tmpfs": [
        "/tmp"
       ],
@@ -797,7 +797,7 @@
       "default": []
      },
      "pins": {
-      "mem_limit": "536870912",
+      "mem_limit": "268435456",
       "tmpfs": [
        "/tmp"
       ],
@@ -970,7 +970,7 @@
       "default": []
      },
      "pins": {
-      "mem_limit": "1073741824",
+      "mem_limit": "536870912",
       "tmpfs": [
        "/tmp",
        "/var/run/postgresql:uid=999,gid=999,mode=0755"
@@ -1032,7 +1032,7 @@
        ],
        "timeout": "5s"
       },
-      "mem_limit": "402653184",
+      "mem_limit": "268435456",
       "tmpfs": [
        "/tmp"
       ],
@@ -1094,7 +1094,7 @@
       "default": []
      },
      "pins": {
-      "mem_limit": "402653184",
+      "mem_limit": "268435456",
       "tmpfs": [
        "/tmp"
       ],
