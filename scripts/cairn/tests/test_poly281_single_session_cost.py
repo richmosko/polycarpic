@@ -217,3 +217,71 @@ class LoopStatsAsksForAFlushFirst(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheLiveReceiverAcrossAMerge(unittest.TestCase):
+    """The wiring, not the rule: a running receiver, tokens spent on the loop's branch, the branch merged and
+    `main` checked out, then the next export. The loop is no longer open, so the rows go to the flush issue."""
+
+    def test_the_loops_tail_is_credited_to_the_loop_not_to_main(self):
+        import http.client
+        import os
+        import socket
+        import sys
+        import time
+        from test_loopkey import SCRIPT_PATH, _payload, _transcript
+
+        root = helpers.make_empty_tmp_dir(self)
+        git(root, "init", "-q", "-b", "main")
+        git(root, "config", "user.email", "t@example.com")
+        git(root, "config", "user.name", "t")
+        data_dir = make_data_dir(root)
+        for iid in ("POLY-901", "POLY-902"):
+            write_issue(data_dir, iid, "backlog")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "seed")
+        git(root, "checkout", "-q", "-b", "feature/poly-901-loop")
+        write_issue(data_dir, "POLY-901", "done")
+        git(root, "commit", "-q", "-am", "closing commit")
+        transcripts = root / "transcripts"
+        transcripts.mkdir()
+        _transcript(transcripts / "s-lead.jsonl", "s-lead", None)
+        out = root / "out" / "token-usage.jsonl"
+        out.parent.mkdir()
+        port = 47000 + (os.getpid() % 1000)
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT_PATH), "--port", str(port), "--out-file", str(out), "--repo-root", str(root),
+             "--transcripts-dir", str(transcripts), "--flush-interval", "3600"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def post(points):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("POST", "/v1/metrics", body=json.dumps(_payload(points)), headers={"Content-Type": "application/json"})
+            self.assertLess(conn.getresponse().status, 300)
+
+        try:
+            deadline = time.time() + 5
+            while True:
+                try:
+                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                    break
+                except OSError:
+                    if time.time() > deadline:
+                        self.fail(f"the receiver never listened: {proc.stderr.read() if proc.poll() is not None else ''}")
+                    time.sleep(0.05)
+            post({"s-lead": 1000})          # first export: on the loop's branch; sets the bucket, no flush yet
+            git(root, "checkout", "-q", "main")
+            git(root, "merge", "-q", "--no-ff", "-m", "Merge pull request #1 from o/feature/poly-901-loop", "feature/poly-901-loop")
+            post({"s-lead": 1500})          # next export: the branch changed, so this one flushes
+            deadline = time.time() + 5
+            while not out.is_file() and time.time() < deadline:
+                time.sleep(0.05)
+        finally:
+            proc.kill()  # the rows under test are on disk already; a graceful stop would flush again
+            proc.wait(timeout=5)
+            proc.stdout.close()
+            proc.stderr.close()
+        self.assertTrue(out.is_file(), "the branch change caused no flush")
+        rows = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()]
+        first = rows[0]
+        self.assertEqual((first["issue"], first["role"]), ("POLY-901", "team-lead"), rows)
