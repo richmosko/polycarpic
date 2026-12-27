@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Second security reviewer
-- **Issue:** `POLY-293` (cairn), run with `/work-issue`
-- **Milestone:** `POLY-S`
-- **Branch:** `feature/poly-293-second-security-reviewer`
-- **Started:** 2026-12-27
-- **Goal:** A high change on a security surface is read by a second fresh reviewer briefed only from a security skill and SECURITY.
-- **Status:** In Progress
+_None. POLY-293 (Second security reviewer) merged 2026-12-27 via PR [#295](https://github.com/richmosko/polycarpic/pull/295); follow-up on POLY-294._
+
+- **Next:** POLY-281, then POLY-283 (the roster's retirement), then POLY-284, 285, 286; POLY-257 waits for the Principal's names.
 
 ## Releases
 

@@ -1,14 +1,14 @@
 ---
 id: POLY-293
 title: Second security reviewer
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/295
 created: 2026-12-26
 updated: 2026-12-26
 ---
@@ -45,3 +45,7 @@ Decisions:
 
 Expected risk: high (gate). The change is to the review rules, not to one of the six surfaces, so one reviewer on Fable and the Principal's merge word.
 Estimate: 60 minutes, about $12.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/295. Closes when it merges.
