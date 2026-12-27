@@ -80,9 +80,9 @@ describe('a transaction command that is not the first word of the text is refuse
 
   const plain = [
     'select 1', 'select $1::text /* note */', '/* note */ select 1', '-- note\nselect 1', 'select 1 -- trailing', 'select 1;', "update t set v = 'a; b' where k = $1;",
-    'select case when true then 1 else 2 end', "insert into t (v) values ('commit')", 'select "end" from t', 'select 1 /* a; b */', 'set local statement_timeout = 5',
-    // no `;` before the end, so nothing can follow another statement: a comment directly before SET or END is not a hidden command
-    '/* note */ set local statement_timeout = 5', '-- note\nset local statement_timeout = 5', 'select case when true then 1 /* c */ end', 'select 1 -- c\n end_at from t',
+    'select case when true then 1 else 2 end', "insert into t (v) values ('commit')", 'select "end" from t', 'select 1 /* a; b */',
+    // no `;` before the end, so nothing can follow another statement: a comment directly before END is not a hidden command
+    'select case when true then 1 /* c */ end', 'select 1 -- c\n end_at from t',
   ];
   // Mutant: a check so wide it refuses ordinary statements: a comment, a trailing `;`, a `;` in a literal, CASE … END, a column named for a command.
   it.each(plain)('an ordinary statement goes through unchanged: %j  [red if: the check refuses what is not a command]', async (sql) => {
@@ -118,10 +118,10 @@ describe('a transaction command that is not the first word of the text is refuse
   });
 });
 
-// POLY-294: inside a transaction of ours nothing BetterAuth sends may change who the transaction runs as, change the transaction's own
-// mode, or set a value that outlives it on the pooled backend. Pure: the request client is a mock. The texts are joined from words because
+// POLY-294: inside a transaction of ours no SET and no RESET reaches Postgres, whatever it sets: the role, the transaction's own mode, a
+// value that outlives the transaction, or a transaction-local one. BetterAuth sends none. Pure: the request client is a mock. The texts are joined from words because
 // the lint that refuses a session-level SET reads every source, tests included; these tests are the proof that the pool refuses them.
-describe('a SET or RESET that changes the role, the transaction or the session is refused (POLY-294)', () => {
+describe('a SET or RESET is refused, whatever it sets (POLY-294)', () => {
   const inRequest = () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     m.current.mockReturnValue({ kind: 'withSession', client: { query } });
@@ -137,7 +137,7 @@ describe('a SET or RESET that changes the role, the transaction or the session i
     expect(query).not.toHaveBeenCalled();
   };
 
-  // Mutant: the role arm dropped.
+  // Each list below is one family of what a SET can do. Mutant for all of them: SET dropped from the refused first words.
   it.each([j(S, 'ROLE', 'poly_app'), j(S, 'SESSION', 'ROLE', 'poly_app'), j(L, 'ROLE', 'poly_app'), j(L, 'role', '=', "'poly_app'"), j(L, 'role', 'TO', 'poly_app'), j('set', 'local', 'Role', 'none')])(
     'a role change is refused: %j  [red if: the role forms are not in the grammar]', refusedNow);
 
@@ -146,7 +146,9 @@ describe('a SET or RESET that changes the role, the transaction or the session i
     'a session-authorization change is refused: %j  [red if: the session-authorization forms are not in the grammar]', refusedNow);
 
   // Mutant: the transaction-setting arm dropped.
-  it.each([j(L, 'transaction_read_only', '=', 'on'), j(L, 'transaction_isolation', 'TO', "'serializable'"), j(L, 'transaction_deferrable', '=', 'on'), j(L, 'default_transaction_read_only', '=', 'on'), j(L, 'DEFAULT_TRANSACTION_ISOLATION', '=', "'serializable'")])(
+  it.each([j(L, 'transaction_read_only', '=', 'on'), j(L, 'transaction_isolation', 'TO', "'serializable'"), j(L, 'transaction_deferrable', '=', 'on'), j(L, 'default_transaction_read_only', '=', 'on'), j(L, 'DEFAULT_TRANSACTION_ISOLATION', '=', "'serializable'"),
+    // the command forms after LOCAL, and a name spelled as a Unicode-escaped identifier
+    j(L, 'TRANSACTION', 'READ', 'ONLY'), j(L, 'TRANSACTION', 'ISOLATION', 'LEVEL', 'SERIALIZABLE'), j(L, 'SESSION', 'CHARACTERISTICS', 'AS', 'TRANSACTION', 'READ', 'ONLY'), j(L, 'U&"transaction_read_only"', '=', 'on'), j(L, 'U&"\\0072ole"', '=', "'poly_app'")])(
     'the setting form of transaction control is refused: %j  [red if: the transaction settings are not in the grammar]', refusedNow);
 
   // Mutant: a SET without LOCAL let through.
@@ -177,10 +179,14 @@ describe('a SET or RESET that changes the role, the transaction or the session i
       expect(query).not.toHaveBeenCalled();
     });
 
-  // Mutant: a check so wide it refuses a transaction-local setting, or a statement that only holds the words.
-  it.each([j(L, 'statement_timeout', '=', '5'), j(L, 'lock_timeout', 'TO', '100'), j('set', 'local', 'statement_timeout', '=', '5'), j(L, 'my.transaction_note', '=', "'x'"), j(L, 'rolename.x', '=', "'x'"),
-    "update t set role = $1 where k = $2", 'select role, reset_at from t', "insert into t (v) values ('reset role')", 'select transaction_read_only from t'])(
-    'a transaction-local setting and an ordinary statement go through unchanged: %j  [red if: the SET check refuses what it need not]', async (sql) => {
+  // Mutant: SET LOCAL let through.
+  it.each([j(L, 'statement_timeout', '=', '5'), j(L, 'lock_timeout', 'TO', '100'), j('set', 'local', 'search_path', '=', 'pg_temp'), j(L, 'app.actor', '=', "'x'"), `/* note */ ${j('set', 'local', 'statement_timeout', '=', '5')}`, `-- note\n${j(L, 'statement_timeout', '=', '5')}`])(
+    'a transaction-local SET is refused too: %j  [red if: SET LOCAL passes]', refusedNow);
+
+  // Mutant: a check so wide it refuses a statement that only holds the words, or reads past the first word.
+  it.each(["update t set role = $1 where k = $2", 'select role, reset_at from t', "insert into t (v) values ('reset role')", 'select transaction_read_only from t', 'select settings from t', 'select 1 from resets',
+    'setval_report', 'select 1; select reset_at from t', '/* c */ update t set v = 1', 'select 1 -- c\n reset_at from t'])(
+    'an ordinary statement goes through unchanged: %j  [red if: the SET check refuses what it need not]', async (sql) => {
       const { query, pool } = inRequest();
       await pool.query(sql, []);
       expect(query.mock.calls).toEqual([[sql, []]]);

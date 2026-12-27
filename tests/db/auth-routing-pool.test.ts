@@ -271,12 +271,11 @@ describe('a hidden transaction command does not end the request\'s transaction (
     });
 });
 
-// POLY-294: on a real database. A role change, the setting form of transaction control and a session-level SET are refused by the pool
-// before Postgres sees them, so the transaction keeps its user and its mode and stays healthy. The texts are joined from words: the lint
+// POLY-294: on a real database. Every SET and RESET is refused by the pool before Postgres sees it, so the transaction keeps its user and its mode and stays healthy. The texts are joined from words: the lint
 // that refuses a session-level SET reads this file too.
-describe('a SET that changes the role, the transaction or the session never reaches Postgres (POLY-294)', () => {
+describe('no SET or RESET reaches Postgres through the pool inside a transaction of ours (POLY-294)', () => {
   const j = (...w: string[]) => w.join(' ');
-  for (const bad of [j('SET', 'LOCAL', 'transaction_read_only', '=', 'on'), j('SET', 'LOCAL', 'ROLE', 'poly_app'), j('SET', 'ROLE', 'none'), j('RESET', 'ROLE'), j('SET', 'statement_timeout', '=', '7'), j('SET', '/* x */', 'statement_timeout', '=', '7')])
+  for (const bad of [j('SET', 'LOCAL', 'transaction_read_only', '=', 'on'), j('SET', 'LOCAL', 'TRANSACTION', 'READ', 'ONLY'), j('SET', 'LOCAL', 'U&"transaction_read_only"', '=', 'on'), j('SET', 'LOCAL', 'ROLE', 'poly_app'), j('SET', 'ROLE', 'none'), j('RESET', 'ROLE'), j('SET', 'statement_timeout', '=', '7'), j('SET', '/* x */', 'statement_timeout', '=', '7')])
     it(`${JSON.stringify(bad)} is refused as UnsupportedTransactionControl; the user, the mode and the timeout are as before  [red if: the text reaches Postgres]`, async () => {
       const seen = await tenant(U1, async (tx) => {
         const c = e.dba.clientOf(tx);
@@ -291,14 +290,16 @@ describe('a SET that changes the role, the transaction or the session never reac
       expect(seen).toEqual({ err: 'UnsupportedTransactionControl', same: true, ro: 'off' });
     });
 
-  it('a transaction-local setting still passes, and ends with the transaction  [red if: every SET is refused]', async () => {
-    const inside = await tenant(U1, async (tx) => {
+  it('a transaction-local SET is refused too, and the setting is as before  [red if: SET LOCAL passes]', async () => {
+    const seen = await tenant(U1, async (tx) => {
+      const c = e.dba.clientOf(tx);
+      const before = (await c.query("select current_setting('lock_timeout') v")).rows[0].v;
       const l = await lease();
-      await l.query(j('SET', 'LOCAL', 'lock_timeout', '=', '1234'));
+      const err = await l.query(j('SET', 'LOCAL', 'lock_timeout', '=', '1234')).then(() => null, (x: Error) => x.name);
       l.release();
-      return (await e.dba.clientOf(tx).query("select current_setting('lock_timeout') v")).rows[0].v;
+      return { err, same: (await c.query("select current_setting('lock_timeout') v")).rows[0].v === before };
     });
-    expect(inside).toBe('1234ms');
+    expect(seen).toEqual({ err: 'UnsupportedTransactionControl', same: true });
   });
 });
 

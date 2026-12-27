@@ -30,13 +30,11 @@ const CONTROL = /^(BEGIN|START|COMMIT|END|ROLLBACK|ABORT|PREPARE\s+TRANSACTION|S
 // like the start of a later statement, which is after a `;`, after the end of a block comment, or on the line after a `--` comment. It names
 // SET and PREPARE alone, since a comment can split the two-word forms.
 const LATER = /(?:;|\*\/|--[^\n\r]*[\n\r])\s*(?:BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE|SET|RESET)\b/i;
-// POLY-294. A SET or RESET as the first statement, read with its comments out. Refused: every RESET; every SET that is not SET LOCAL, since
-// its value would outlive the transaction on a pooled backend; and SET LOCAL of the role, the session authorization or a transaction
-// setting, which would change who the transaction runs as or its own mode. A name may be written in double quotes. SET LOCAL of any other
-// setting ends with the transaction and passes.
-const RESET_ANY = /^RESET\b/i;
-const SET_NOT_LOCAL = /^SET\s+(?!LOCAL\b)/i;
-const SET_LOCAL_REFUSED = /^SET\s+LOCAL\s+"?(?:ROLE|SESSION\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\w*)"?(?![\w.$])/i;
+// POLY-294. A SET or RESET as the first statement, read with its comments out, is refused whatever it sets: the role, the session
+// authorization, the transaction's mode (`SET LOCAL TRANSACTION …` and the transaction_* settings), or a value that would outlive the
+// transaction on a pooled backend. No form is let through, SET LOCAL included: BetterAuth sends none, and a list of the forms that matter
+// has to follow every spelling Postgres accepts for a name. `UPDATE … SET` is not one: only the first word is read.
+const SETTING = /^(?:SET|RESET)\b/i;
 
 /**
  * The text with each comment replaced by a space: `--` to the end of its line, and block comments, which nest. Exact up to the first quote
@@ -76,8 +74,7 @@ function hidesControl(sql: string): boolean {
 }
 /** True when the text's first statement, once its comments are read, is a SET or RESET the pool refuses (POLY-294). */
 function refusedSetting(sql: string): boolean {
-  const text = withoutComments(sql).trim();
-  return RESET_ANY.test(text) || SET_NOT_LOCAL.test(text) || SET_LOCAL_REFUSED.test(text);
+  return SETTING.test(withoutComments(sql).trim());
 }
 /** A savepoint command, a transaction command, or neither, by the first words. ROLLBACK TO is a savepoint command, so PASS is read first. */
 function kindOf(text: string): 'savepoint' | 'transaction' | null {
