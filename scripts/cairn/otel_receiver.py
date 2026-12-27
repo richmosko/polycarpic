@@ -2107,7 +2107,9 @@ def serve(
         if state.branch_bucket is None:
             state.branch_bucket = issue_now  # POLY-281: the branch the first tokens since start were spent on
         elapsed = time.monotonic() - state.last_flush_monotonic
-        if (state.last_issue_bucket is not None and issue_now != state.last_issue_bucket) or elapsed >= flush_interval:
+        # POLY-281: compared with `branch_bucket`, which is in the same form as `issue_now` (no milestone table)
+        # and is known from the first export, not only after a first flush.
+        if issue_now != state.branch_bucket or elapsed >= flush_interval:
             _do_flush()
 
     handler_cls = make_handler(state, transcripts_dir, on_export=_on_export)
