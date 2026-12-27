@@ -71,3 +71,12 @@ Two of the three red CI runs have one cause: before the pull request the lead ra
 - A person looking at a screen (POLY-263's proofs are page tests at 1280 and 390).
 - A base session on a model other than Fable. Every pilot session ran on Fable, so the rule that puts a `high` review on Fable changed nothing yet.
 - The domain skills (POLY-282): the pilot read the agent files' domain sections instead.
+
+## Recommendation and decision
+
+The lead recommended converting in part: the single-session flow for Light, Standard and narrow security or box fixes, the roster kept for Full-size loops until one had been piloted.
+
+The Principal chose to convert fully (2026-12-27), with two conditions agreed: POLY-292 (the whole database suite before a pull request, by a script) and POLY-293 (a second, security-briefed reviewer for a high change on auth, tenancy or money). Recorded in `process/DECISIONS.md`.
+
+Order of the conversion: POLY-292, POLY-293, POLY-281, POLY-283, then POLY-284, POLY-285 and POLY-286; POLY-282 as gaps show.
+

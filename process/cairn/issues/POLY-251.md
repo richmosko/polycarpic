@@ -46,3 +46,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/291. Closes when it merg
 ### @team-lead — 2026-12-26
 
 CI run 1 on PR #291 (`50ccec038`) red: one test in `tests/db/identity-marker.test.ts` expected the driver's 42601 for a text the pool now refuses first. Expectation fixed, no code change. Cause: I ran only the pool's own database file before the PR. New Gotchas line in the testing skill (first miss of this kind).
+
+### @team-lead — 2026-12-26
+
+Pilot record (POLY-280, issue 3). Started 2026-12-26 22:36Z, PR #291 open 22:54Z (18 min), merged 23:59Z as b1fb3517c on the Principal's word (`high`); main build green. 10 commits, 3 CI runs (1 red, 1 cancelled), 2 reviewer reads on Fable (no blocking finding, 8 notes), 13 planted faults, $10.79. The Principal was asked once: the merge. Not read on staging.

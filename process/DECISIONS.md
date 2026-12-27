@@ -1648,3 +1648,14 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** The Principal's request: a session run on Opus should still get the more capable model for the review of a high-risk change. Before this the pilot's reviewer inherited the session's model, and the roster's two reviewers ran on Opus (their agent files) even from a Fable session.
 **Alternatives considered:** Pinning `architect` and `seceng` to Fable in their agent files (one line each; every Standard and Light loop would pay for it too). Fable for every reviewer, `reviewed` included (dearer; the `reviewed` class is screens and tests behind guards already tested). A different model family for the reviewer, for different blind spots (left for the pilot write-up).
 **Approved by:** the Principal, 2026-12-26 ("ok, sounds good")
+
+### 2026-12-27 — Convert fully to the single-session skills flow (POLY-280)
+**Decision:** Every loop runs with `/work-issue` in one session with fresh read-only reviewers sized by the risk script; the agent roster is retired by POLY-281 to POLY-286, and stays available until POLY-283 lands. Two conditions come first: the whole database suite runs before a pull request, by a script (POLY-292), and a change the risk script calls high on auth, tenancy or money gets a second fresh reviewer on Fable briefed only from a security skill and SECURITY (POLY-293).
+**Why:** The pilot (`process/cairn/reviews/POLY-280/pilot.md`) ran small security and box fixes at about a tenth of the Full median cost, filed no sub-issue, and its reviewer found the faults the tests would have missed. The Principal: "I'm convinced this is a better methodology... pilot run for full loop or not. Let's do B."
+**Alternatives considered:**
+- Convert in part, keeping the roster for Full-size loops until one is piloted (the lead's recommendation): not chosen.
+- Stop and keep the roster for everything.
+**Accepted without evidence:** no Full-size loop, design-first page or multi-specialist work ran in the pilot, and no second role read a pilot change.
+**Approved by:** Richard Mosko
+**Supersedes:** the roster's phase and tier rules, as each conversion issue lands; the merge rules of 2026-12-25 (POLY-276) stand.
+
