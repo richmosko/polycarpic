@@ -40,6 +40,18 @@ No blocking finding; the first read's blocking finding is closed by `7602685f2`.
 - Whether a `Plan` agent loads `security-read` by name in every harness mode. (It did in the one trial.)
 - The docstring line in the testing skill.
 
+## Third read: `a4aa5e9cd..ac31bf6b5`
+
+No blocking finding.
+
+| Finding | Outcome |
+|---|---|
+| NOTE. Criterion 1 cites six tests; the class holds eight | Fixed in the commit that carries this record |
+| NOTE. Criterion 2 does not name the tests that hold "read-only" and "on Fable" | Fixed in the same commit |
+| NOTE. The reviewed sha was a placeholder | Fixed: below |
+| NOTE. `risk-review` step 3's stale-read command lacks `--expect-head`; the merge step's has it | Kept. The merge step's wording is the stricter one and is the one read at the merge |
+| NOTE. The catalog-bounds test finds the catalog's end by the same marker the search uses; a section nested inside the catalog would cut both short together | Kept. No such section exists; the test's other half (the right control for a known path) does not share the marker |
+
 ## Reviewed sha
 
-Filled at the final read.
+`ac31bf6b5`. The one commit after it changes only this record and the issue file; `risk.py --base ac31bf6b5` prints `low` for it.
