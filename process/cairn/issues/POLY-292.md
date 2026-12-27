@@ -18,9 +18,9 @@ Both of the pilot's red CI runs had one cause: the whole database suite had not 
 **Effort:** S.
 
 ## Acceptance criteria
-- [ ] `/work-issue` runs one script before the review for any change under `packages/` or `tests/db`; on a machine where the suite is CI-only it dispatches a CI run on the branch and waits for the db jobs.
-- [ ] The script refuses to pass on a red or missing run for the branch head; a test holds that.
-- [ ] The two Gotchas lines it replaces are removed or marked as enforced.
+- [x] `/work-issue` runs one script before the review for any change under `packages/` or `tests/db`; on a machine where the suite is CI-only it dispatches a CI run on the branch and waits for the db jobs. — tests/workflow/test_poly292_db_gate.py: SkillText.test_work_issue_runs_the_script_before_the_review; CommandLine.test_dispatch_starts_ci_on_the_branch_from_the_merge_base_and_passes_when_green
+- [x] The script refuses to pass on a red or missing run for the branch head; a test holds that. — the same file: CommandLine.test_a_red_shard_refuses, test_no_run_for_the_head_refuses, test_a_green_run_on_an_earlier_commit_does_not_count
+- [x] The two Gotchas lines it replaces are removed or marked as enforced. — the same file: SkillText.test_the_two_gotchas_lines_name_the_script_that_enforces_them
 
 ## Comments
 
