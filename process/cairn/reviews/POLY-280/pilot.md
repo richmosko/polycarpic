@@ -32,7 +32,7 @@ POLY-259 waited about 11 hours 45 minutes for the Principal's choice; that wait 
 Read with care:
 
 - Three runs, all on one day, and no pilot issue was the size of a baseline Full loop (a new surface, new pages, several roles' work). The pilot says nothing about Full loops.
-- POLY-255 and POLY-251 would have been Full by surface under the roster rules. Against that tier they cost about a tenth. Against their size they compare with Standard: less than half the cost and time.
+- POLY-255 and POLY-251 would have been Full by surface under the roster rules. Against that tier they cost about a tenth. Against their size they compare with Standard: less than half the cost; POLY-251 took less than half the time to a PR (18 minutes against 43), POLY-255 about the same (47).
 - POLY-259 cost what a Standard roster loop costs. The saving there was in commits and coordination, not dollars.
 - Cost is attributed by the issue that was active, and the lead's share is not always attributed (the same limit the baseline states). POLY-291's figure is plainly too low.
 - Coordination issues: the pilot filed no sub-issue. The baseline's roster loops made 70% of all done issues sub-issues.
@@ -41,13 +41,13 @@ Read with care:
 
 | Run | Reviewer reads | Blocking | Notes (fixed, kept) | Planted faults caught |
 |---|---|---|---|---|
-| POLY-255 | 1 | see `reviews/POLY-255/review.md`; caps changed after the review | | all |
-| POLY-263 | 2 | 0 | | all |
+| POLY-255 | 1 | 1, fixed: INFRA claimed a status signal that exists for `auth` only; caps also changed after the review | see `reviews/POLY-255/review.md` | all |
+| POLY-263 | 2 | 0 | see `reviews/POLY-263/review.md` | all |
 | POLY-259 | 2 | 0 | 8 (6, 2) | 10 of 10, after one equivalent plant was replaced and one survivor got a new test |
 | POLY-251 | 2, on Fable | 0 | 8 (4, 4) | 13 of 13; three were faults the reviewer said the first tests would let through |
 | POLY-291 | 2, on Fable | 1, fixed | 7 (7, 0) | 7 of 7 |
 
-The reviewer's most useful output was naming faults the tests would not catch; each became a test and a plant. In a roster loop that work is split between qa-engineer, architect and seceng.
+The baseline has no like-for-like figure: roster loops did not count review findings per loop, so this table has no baseline side. The reviewer's most useful output was naming faults the tests would not catch; each became a test and a plant. In a roster loop that work is split between qa-engineer, architect and seceng.
 
 ## Faults found after merge
 
@@ -62,7 +62,7 @@ None known. The oldest pilot merge is under a day old, and only POLY-255 has bee
 | A test in another file sent a text the change now refuses | POLY-251 | one red CI run | New Gotchas line |
 | First function design needed a privilege the role has never held | POLY-259 | a rework before the commit | Built with no new privilege; recorded in DECISIONS |
 
-Two of the three red CI runs have one cause: before the pull request the lead ran the changed module's database tests, not the whole database suite. On this machine that suite is left to CI. This is the rule's second miss and is owed a check.
+Both red CI runs of the pilot have one cause: before the pull request the lead ran the changed module's database tests, not the whole database suite. On this machine that suite is left to CI. This is the rule's second miss and is owed a check.
 
 ## What the pilot did not test
 
@@ -76,7 +76,7 @@ Two of the three red CI runs have one cause: before the pull request the lead ra
 
 The lead recommended converting in part: the single-session flow for Light, Standard and narrow security or box fixes, the roster kept for Full-size loops until one had been piloted.
 
-The Principal chose to convert fully (2026-12-27), with two conditions agreed: POLY-292 (the whole database suite before a pull request, by a script) and POLY-293 (a second, security-briefed reviewer for a high change on auth, tenancy or money). Recorded in `process/DECISIONS.md`.
+The Principal chose to convert fully (2026-12-27), with two conditions agreed: POLY-292 (the whole database suite before a pull request, by a script) and POLY-293 (a second, security-briefed reviewer for a high change on the auth, tenancy, ledger or migrations surface; until it lands, a `seceng` agent's read). Recorded in `process/DECISIONS.md`.
 
 Order of the conversion: POLY-292, POLY-293, POLY-281, POLY-283, then POLY-284, POLY-285 and POLY-286; POLY-282 as gaps show.
 

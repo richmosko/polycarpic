@@ -13,7 +13,7 @@ created: 2026-12-26
 updated: 2026-12-26
 ---
 
-Two of the pilot's three red CI runs had one cause: the whole database suite had not run before the pull request (POLY-259, POLY-251). The work-issue Gotchas rule makes a second miss a script.
+Both of the pilot's red CI runs had one cause: the whole database suite had not run before the pull request (POLY-259, POLY-251). The work-issue Gotchas rule makes a second miss a script.
 
 **Effort:** S.
 

@@ -1,0 +1,28 @@
+# POLY-280: review
+
+Reviewer: a fresh `Plan` agent started with `model: "fable"`, briefed from `.claude/skills/risk-review/assets/reviewer-brief.md`. It read `b1fb3517c..081e99133` (text and tracker only), surface gate, and ran nothing.
+
+## Blocking, fixed
+
+| Finding | Fix |
+|---|---|
+| Nothing enforced "two conditions come first": POLY-292 and POLY-293 blocked nothing but POLY-283, and the entry did not say what a high change on a security surface gets before POLY-293 lands | POLY-281, POLY-282, POLY-283 and POLY-286 are blocked by both. DECISIONS states the interim rule: until POLY-293 lands, such a change also gets a `seceng` agent's read on Fable before the merge word |
+
+## Notes, all fixed
+
+| Note | Fix |
+|---|---|
+| "money" is not a surface of the risk script, and migrations were left out | DECISIONS, pilot.md and POLY-293 name the auth, tenancy, ledger and migrations surfaces |
+| "Accepted without evidence" left out limits pilot.md states | The entry now lists them: no screen look, every session on Fable, no domain skills, merges under a day old and not confirmed on staging |
+| "three red CI runs": the table sums to two | pilot.md and POLY-292 say both red runs |
+| "less than half the time" is false for POLY-255 (47 minutes against 43) | Stated per issue |
+| POLY-255's one blocking finding was missing from the findings table | Added |
+| Criterion 2 has no baseline side | pilot.md says the baseline counted no findings per loop; the criterion's proof line says so |
+
+## Checked and found sound by the reviewer
+
+The five costs, commit counts, minutes to a PR, the baseline medians, and the POLY-251 and POLY-291 rows.
+
+## Not checked by the reviewer
+
+Figures that need the network (`gh`), and any run.
