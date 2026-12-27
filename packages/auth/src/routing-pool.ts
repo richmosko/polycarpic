@@ -16,8 +16,9 @@ export class AuthUnderSystemJob extends Error {
   }
 }
 export class UnsupportedTransactionControl extends Error {
-  constructor(sql: string) {
-    super(`routing pool: transaction control is a closed grammar, refused: ${sql.slice(0, 40)}`);
+  // The message never holds any part of the refused text: a text can hold a value, and more texts are refused than transaction commands.
+  constructor() {
+    super('routing pool: transaction control is a closed grammar; the text was refused');
     this.name = 'UnsupportedTransactionControl';
   }
 }
@@ -28,7 +29,14 @@ const CONTROL = /^(BEGIN|START|COMMIT|END|ROLLBACK|ABORT|PREPARE\s+TRANSACTION|S
 // POLY-251. A command the first word does not show. LATER is read on the raw text: a transaction or savepoint word at a place that looks
 // like the start of a later statement, which is after a `;`, after the end of a block comment, or on the line after a `--` comment. It names
 // SET and PREPARE alone, since a comment can split the two-word forms.
-const LATER = /(?:;|\*\/|--[^\n\r]*[\n\r])\s*(?:BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE|SET)\b/i;
+const LATER = /(?:;|\*\/|--[^\n\r]*[\n\r])\s*(?:BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE|SET|RESET)\b/i;
+// POLY-294. A SET or RESET as the first statement, read with its comments out. Refused: every RESET; every SET that is not SET LOCAL, since
+// its value would outlive the transaction on a pooled backend; and SET LOCAL of the role, the session authorization or a transaction
+// setting, which would change who the transaction runs as or its own mode. A name may be written in double quotes. SET LOCAL of any other
+// setting ends with the transaction and passes.
+const RESET_ANY = /^RESET\b/i;
+const SET_NOT_LOCAL = /^SET\s+(?!LOCAL\b)/i;
+const SET_LOCAL_REFUSED = /^SET\s+LOCAL\s+"?(?:ROLE|SESSION\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\w*)"?(?![\w.$])/i;
 
 /**
  * The text with each comment replaced by a space: `--` to the end of its line, and block comments, which nest. Exact up to the first quote
@@ -65,6 +73,11 @@ function hidesControl(sql: string): boolean {
   if (kindOf(withoutComments(sql).trim()) !== kindOf(raw)) return true;
   // (2) a later statement: only a text with a `;` before its end can hold one
   return raw.replace(/;\s*$/, '').includes(';') && LATER.test(raw);
+}
+/** True when the text's first statement, once its comments are read, is a SET or RESET the pool refuses (POLY-294). */
+function refusedSetting(sql: string): boolean {
+  const text = withoutComments(sql).trim();
+  return RESET_ANY.test(text) || SET_NOT_LOCAL.test(text) || SET_LOCAL_REFUSED.test(text);
 }
 /** A savepoint command, a transaction command, or neither, by the first words. ROLLBACK TO is a savepoint command, so PASS is read first. */
 function kindOf(text: string): 'savepoint' | 'transaction' | null {
@@ -118,22 +131,25 @@ class RequestState {
 
   /** One statement in, the statements to send out. Throws on anything outside the closed grammar. */
   rewrite(sql: string): string[] {
-    if (hidesControl(sql)) throw new UnsupportedTransactionControl(sql);
+    if (hidesControl(sql)) throw new UnsupportedTransactionControl();
     const bare = sql.trim().replace(/;\s*$/, '').trim();
     const word = bare.replace(/\s+/g, ' ').toUpperCase();
     if (PASS.test(bare)) return [sql];
-    if (!CONTROL.test(bare)) return [sql];
+    if (!CONTROL.test(bare)) {
+      if (refusedSetting(sql)) throw new UnsupportedTransactionControl();
+      return [sql];
+    }
     if (word === 'BEGIN' || word === 'START TRANSACTION') return [`SAVEPOINT ba_${++this.depth}`];
     if (word === 'COMMIT' || word === 'END') {
-      if (this.depth === 0) throw new UnsupportedTransactionControl(sql);
+      if (this.depth === 0) throw new UnsupportedTransactionControl();
       return [`RELEASE SAVEPOINT ba_${this.depth--}`];
     }
     if (word === 'ROLLBACK') {
-      if (this.depth === 0) throw new UnsupportedTransactionControl(sql);
+      if (this.depth === 0) throw new UnsupportedTransactionControl();
       const n = this.depth--;
       return [`ROLLBACK TO SAVEPOINT ba_${n}`, `RELEASE SAVEPOINT ba_${n}`];
     }
-    throw new UnsupportedTransactionControl(sql);
+    throw new UnsupportedTransactionControl();
   }
 }
 
@@ -154,12 +170,12 @@ export function requestQueryFault(): QueryFault | null {
   return cur ? (states.get(cur.client)?.fault ?? null) : null;
 }
 
-/** R8: a query-config object is held to the same grammar as a string. Any control or savepoint text, or a text that is not a string, is refused. */
+/** R8: a query-config object is held to the same grammar as a string. Any control, savepoint or refused SET text, or a text that is not a string, is refused. */
 function refuseObjectControl(q: unknown): void {
   const text = (q as { text?: unknown } | null)?.text;
-  if (typeof text !== 'string') throw new UnsupportedTransactionControl('query config without a text');
+  if (typeof text !== 'string') throw new UnsupportedTransactionControl();
   const bare = text.trim();
-  if (PASS.test(bare) || CONTROL.test(bare) || hidesControl(text)) throw new UnsupportedTransactionControl(text);
+  if (PASS.test(bare) || CONTROL.test(bare) || hidesControl(text) || refusedSetting(text)) throw new UnsupportedTransactionControl();
 }
 
 class Lease {
