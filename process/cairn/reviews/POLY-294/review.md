@@ -34,7 +34,8 @@ Controls it read: A-31 weakened against its new text (the two findings), C-87 ke
 |---|---|
 | NOTE. The family titles still said "the role forms / transaction settings are not in the grammar" though one pattern refuses them all | Fixed: the titles name the one pattern |
 | NOTE. "BetterAuth sends none" could not be confirmed from `node_modules` | Checked by the author: no SET or RESET statement text in the JavaScript of `better-auth` 1.7.18, its `@better-auth` packages or the Postgres path of `kysely` 0.29.8 (710 files; the one hit is Kysely's MySQL driver). The whole database suite, which runs BetterAuth's flows through the pool, is the run that proves it |
-| NOTE. The PDFs are not in the range | Rendered in CI and committed before the last run |
+| NOTE. The PDFs are not in the range | Rendered in CI (run 52133168625) and committed in `3db75c50c` |
+| NOTE. The reviewed sha was a placeholder (raised by both reviewers) | Filled below |
 
 **Security reviewer, against SECURITY 1.80.0:** no blocking finding. Both first-read blockers closed; A-31 and ARCH §3.1c match the code. Controls: A-31 kept, C-87 kept (now names `routing-pool.ts`), C-86 and C-11 kept. R-2 and R-24 unchanged.
 
@@ -42,7 +43,6 @@ Controls it read: A-31 weakened against its new text (the two findings), C-87 ke
 |---|---|
 | NOTE. Its first blocker also named the `U&"…"` name form, which this record listed only under the general reviewer | Said here: both reviewers found it; closed and tested |
 | NOTE. The `U&` role case sat in the list titled for transaction control | Moved to the role list |
-| NOTE. The reviewed sha was a placeholder | Filled below |
 
 Not checked by either: nothing was run; the plants were read by name (the author ran them: 16 of 16); the lint on the no-space form; ARCH beyond its paragraph.
 
@@ -50,6 +50,18 @@ Not checked by either: nothing was run; the plants were read by name (the author
 
 `packages/auth/src/routing-pool.test.ts` (POLY-251) listed `set local statement_timeout = 5`, bare and behind a comment, among ordinary statements that pass. It pinned that the hidden-command check was not too wide; nothing in `packages/auth` or `apps/auth` sends a SET through the pool. Those three texts are now refused, and are listed under "a transaction-local SET is refused too".
 
+## Final reads: `f546ebe79..27f4f5d38`
+
+Test titles, this record, the ticked criteria, the two PDFs and the closing commit. Both reviewers: no blocking finding; no code, SECURITY text or database test changed in the range.
+
+| Finding | Outcome |
+|---|---|
+| NOTE (both). This record said the reviewed sha was "filled below" while it was still a placeholder | Filled now |
+| NOTE (general). The placeholder note was credited to the security reviewer only | Corrected above |
+| NOTE (security). STATE says POLY-294 "merged" while the pull request is open | Kept: the closing commit rides the branch so nothing is pushed after the merge word; it is true on `main` only once merged |
+
+Not checked by the reviewers: nothing was run; the PDFs were not read; the author's search of `node_modules` was not repeated.
+
 ## Reviewed sha
 
-Filled at the final reads.
+`27f4f5d38`, by both reviewers. The one commit after it changes only this record; `risk.py --base 27f4f5d38` prints `low` for it.
