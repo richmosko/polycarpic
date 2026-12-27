@@ -672,6 +672,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_loop.add_argument("--transcripts-dir", dest="transcripts_dir", help="override ~/.claude/projects/<repo-slug>")
     p_loop.add_argument("--steps", metavar="DIR", help="also write the per-agent step tables here")
     p_loop.add_argument("--json", action="store_true")
+    p_loop.add_argument("--no-flush", dest="no_flush", action="store_true", help="read the token file as it is; do not ask the receiver to flush first")
     p_loop.set_defaults(func=cmd_loop_stats)
 
     p_guard = sub.add_parser("guard-commit", parents=[common], help="pre-commit body: refuse a staged tracker file with comments by >1 author")

@@ -118,7 +118,8 @@ def open_loop_ids(data_dir: Path, prefix: Optional[str] = None) -> List[str]:
             fm, _ = parse_frontmatter(text)
         except Exception:
             continue
-        if fm.get("status") in _OPEN_STATUSES and not fm.get("parent"):
+        # POLY-281: the closing commit sets `done` before the merge; the loop is open until its branch is merged.
+        if fm.get("status") in _OPEN_STATUSES + ("done",) and not fm.get("parent"):
             seen.add(issue_id)
             found.append(issue_id)
     return sorted(found)
@@ -133,12 +134,20 @@ def attribute_session(
     - Teammate whose name's suffix is an open loop: that loop, `agent-suffix`.
     - Teammate otherwise (no suffix, not a roster stem, loop not open):
       `flush_issue`, `fallback`.
+    - A name outside the roster (POLY-281): a `-<n>` suffix naming an open loop
+      -> that loop, `agent-suffix`; otherwise the lead's rules below.
     - Lead (no agent name): exactly one open loop -> it, `lead-single`; two
       or more -> `lead-shared`, in no loop's total; none -> `flush_issue`,
       `fallback`.
     """
     open_set = list(open_ids)
-    if not agent_name:
+    m = _SUFFIX_RE.match(agent_name) if agent_name else None
+    # a roster stem followed by anything (a suffix too long to be a loop, say) is still a teammate's name
+    outside_roster = bool(agent_name) and not any(agent_name == stem or agent_name.startswith(stem + "-") for stem in roster)
+    if outside_roster and m and m.group(2).isascii() and f"{prefix}-{int(m.group(2))}" in open_set:
+        # POLY-281: a built-in reviewer the session named for its loop (`reviewer-293`)
+        return f"{prefix}-{int(m.group(2))}", "agent-suffix"
+    if not agent_name or outside_roster:
         if len(open_set) == 1:
             return open_set[0], "lead-single"
         if len(open_set) >= 2:

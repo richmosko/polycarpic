@@ -444,6 +444,7 @@ def _scan_header_fields(transcript_path: Path, limit: int = _ROLE_SCAN_LIMIT) ->
     """
     agent_setting: Optional[str] = None
     agent_name: Optional[str] = None
+    titles: Set[str] = set()
     with open(transcript_path, "r", encoding="utf-8") as f:
         for i, raw in enumerate(f):
             if i >= limit:
@@ -455,6 +456,8 @@ def _scan_header_fields(transcript_path: Path, limit: int = _ROLE_SCAN_LIMIT) ->
                 record = json.loads(raw)
             except json.JSONDecodeError:
                 continue
+            if record.get("type") == "custom-title" and record.get("customTitle"):
+                titles.add(record["customTitle"])
             if agent_setting is None:
                 candidate = record.get("agentSetting")
                 if candidate:
@@ -465,6 +468,10 @@ def _scan_header_fields(transcript_path: Path, limit: int = _ROLE_SCAN_LIMIT) ->
                     agent_name = candidate
             if agent_setting is not None and agent_name is not None:
                 break  # both known -- nothing left to learn from more lines
+    # POLY-281: a session that was given a title writes it as `agentName` too. With no agent type beside it,
+    # a name equal to the session's own title is the main session, not a teammate.
+    if agent_setting is None and agent_name in titles:
+        agent_name = None
     return agent_setting, agent_name
 
 

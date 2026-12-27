@@ -724,6 +724,29 @@ def count_comments_and_rulings(text: str) -> Tuple[int, int]:
     return comments, rulings
 
 
+def merged_range(repo_root: Path, issue_id: str, base: str = "main") -> Optional[Tuple[str, str]]:
+    """POLY-281: `(range, merge time)` for an issue whose feature branch was merged into `base` with a merge
+    commit, else None. The merge is found by its subject, which names the branch (`feature/<id>-<slug>`, as
+    GitHub and `git merge` both write it); the newest such merge wins. None while the issue's own branch is
+    checked out: an open loop is read from `base..HEAD`."""
+    m = re.fullmatch(r"([A-Za-z]+)-([0-9]{1,9})", issue_id)
+    if not m:
+        return None
+    branch_re = re.compile(rf"feature/{re.escape(m.group(1).lower())}-{int(m.group(2))}(?![0-9.])")
+    try:
+        head = _git(repo_root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        if branch_re.match(head.lower()):
+            return None
+        log = _git(repo_root, "log", "--merges", "--first-parent", "--format=%H%x1f%cI%x1f%s", base)
+    except subprocess.CalledProcessError:
+        return None
+    for line in log.splitlines():
+        sha, when, subject = (line.split("\x1f") + ["", ""])[:3]
+        if branch_re.search(subject.lower()):
+            return f"{sha}^1..{sha}^2", when
+    return None
+
+
 def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main",
               since: Optional[datetime.datetime] = None, until: Optional[datetime.datetime] = None,
               transcripts_dir: Optional[Path] = None, caps: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
@@ -731,6 +754,12 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
     data_dir = Path(data_dir)
     caps = dict(DEFAULT_CAPS if caps is None else caps)
     rng = f"{base}..HEAD"
+    merged = merged_range(repo_root, issue_id, base)
+    if merged is not None:
+        # POLY-281: after the merge `base..HEAD` is empty or another loop's; the merge commit bounds this one
+        rng, merged_at = merged
+        if until is None:
+            until = parse_ts(merged_at)
     log = _git(repo_root, "log", "--format=%H%x1f%s%x1f%aI", rng).strip()
     commits = [l.split("\x1f") for l in log.split("\n") if l]
     chore = sum(1 for c in commits if re.match(r"^(chore|docs)\b", c[1]))

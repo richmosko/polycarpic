@@ -90,6 +90,8 @@ class ANameOutsideTheRoster(unittest.TestCase):
         self.assertEqual(self.attr("qa-engineer", ["POLY-901"]), ("POLY-950", "fallback"))
         self.assertEqual(self.attr("qa-engineer-903", ["POLY-901"]), ("POLY-950", "fallback"))
         self.assertEqual(self.attr("qa-engineer-901", ["POLY-901"]), ("POLY-901", "agent-suffix"))
+        self.assertEqual(self.attr("qa-engineer-" + "7" * 12, ["POLY-901"]), ("POLY-950", "fallback"))
+        self.assertEqual(self.attr("qa-engineer-two", ["POLY-901"]), ("POLY-950", "fallback"))
 
 
 class ADoneIssueOnAnUnmergedBranchIsStillALoop(unittest.TestCase):
