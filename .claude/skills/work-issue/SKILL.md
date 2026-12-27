@@ -125,3 +125,4 @@ A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings 
 - `cairn new` leaves an empty criteria line in the new file. Remove it when writing the body.
 - Run `pnpm pre-pr` before the review, not after it: a guard under `tests/layers` can refuse a design the reviewer has already passed.
 - Issues grouped on one branch share its worst risk and its slowest decision. Group only issues that touch the same files.
+- A reviewer stays alive after its last read: send it a shutdown request once the pull request it read has merged, and check the agent list before the session ends. (POLY-292: five finished reviewers were still running, found by the Principal.)
