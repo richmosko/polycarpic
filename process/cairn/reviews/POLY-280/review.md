@@ -23,6 +23,18 @@ Reviewer: a fresh `Plan` agent started with `model: "fable"`, briefed from `.cla
 | Secrets and imports are not in the second reviewer's scope | Kept, and put to the Principal as a scope question |
 | Criterion 2 has no baseline side | pilot.md says the baseline counted no findings per loop; the criterion's proof line says so |
 
+## Second read: `081e99133..268bf9363`
+
+No blocking finding; the first read's blocking finding is closed. Three notes:
+
+| Note | Outcome |
+|---|---|
+| "Notes, all fixed" listed six of nine | Fixed in `c49e61f62`: the three are in the table above |
+| The interim seceng read and the wider surface list were written after "Approved by" | Put to the Principal by name; approved 2026-12-27 ("yes, approve the interim rule and merge when green") |
+| The interim rule is in DECISIONS only; a loop that reads only the skills gets one reviewer | Fixed: one sentence in `risk-review`, author step 2 |
+
+Open for the Principal, not part of this change: whether the second reviewer's scope also takes the secrets and imports surfaces.
+
 ## Checked and found sound by the reviewer
 
 The five costs, commit counts, minutes to a PR, the baseline medians, and the POLY-251 and POLY-291 rows.
