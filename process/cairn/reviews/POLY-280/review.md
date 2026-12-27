@@ -35,6 +35,16 @@ No blocking finding; the first read's blocking finding is closed. Three notes:
 
 Open for the Principal, not part of this change: whether the second reviewer's scope also takes the secrets and imports surfaces.
 
+## Third read: `268bf9363..7fbd96a5c`
+
+No blocking finding. Three notes, fixed in the commit after it, which the reviewer has not read:
+
+| Note | Outcome |
+|---|---|
+| The interim sentence had no test | `tests/workflow/test_poly280_interim_security_read.py` holds it whole; planted (sentence removed): caught |
+| "read-only" is by instruction only (`seceng` has edit tools and `model: opus`); no brief named; whether a spawn-time model beats the agent file is not measured | The sentence names the brief and the instruction, and has the model the read ran on recorded in `review.md`. The measurement stays open |
+| No POLY-293 criterion removes the sentence | Added |
+
 ## Checked and found sound by the reviewer
 
 The five costs, commit counts, minutes to a PR, the baseline medians, and the POLY-251 and POLY-291 rows.
