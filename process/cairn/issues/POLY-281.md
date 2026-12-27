@@ -1,14 +1,14 @@
 ---
 id: POLY-281
 title: Tracker and hooks for single-session loops
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-280, POLY-292, POLY-293]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/296
 created: 2026-12-25
 updated: 2026-12-26
 ---
@@ -51,3 +51,7 @@ Decisions:
 
 Expected risk: high (gate, and the tracker's engine). One reviewer on Fable; the Principal's merge word. After the merge the receiver is restarted.
 Estimate: 120 minutes, about $35.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/296. Closes when it merges.
