@@ -273,18 +273,54 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
   ],
-  "must_match": "test_the_search_for_controls_at_a_path_finds_a_known_control .*(FAIL|ERROR)"
+  "must_match": "test_the_search_for_controls_at_a_path_names_the_right_control .*(FAIL|ERROR)"
  },
  {
-  "name": "the control search never reaches the catalog",
+  "name": "the control search names the wrong control",
   "file": ".claude/skills/security-read/SKILL.md",
-  "find": "/id=\"controls\"/{on=1} on && /<td>C-",
-  "replace": "/id=\"nowhere\"/{on=1} on && /<td>C-",
+  "find": "id=substr($0,RSTART,RLENGTH)",
+  "replace": "id=\"C-01\"",
   "test": [
    "sh",
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
   ],
-  "must_match": "test_the_search_for_controls_at_a_path_finds_a_known_control .*(FAIL|ERROR)"
+  "must_match": "test_the_search_for_controls_at_a_path_names_the_right_control .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the control search runs on past the catalog",
+  "file": ".claude/skills/security-read/SKILL.md",
+  "find": "/<section /{on=0} /id=",
+  "replace": "/id=",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_search_for_controls_stays_inside_the_catalog .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the control search counts hits before the catalog",
+  "file": ".claude/skills/security-read/SKILL.md",
+  "find": "} on && /Lives at/",
+  "replace": "} /Lives at/",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_search_for_controls_stays_inside_the_catalog .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the merge step asks with a stale read",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "Before asking, check every read: its sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base <that sha> --expect-head <headRefOid>` prints `low`; a reviewer whose read is older reads again first. ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_merge_step_itself_refuses_a_stale_read .*(FAIL|ERROR)"
  }
 ]

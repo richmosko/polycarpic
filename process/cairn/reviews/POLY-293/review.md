@@ -13,13 +13,33 @@ Risk script: `high`, surface gate (the review rules themselves). No path on the 
 | NOTE. "Lives at" names code only, and for 36 of 69 controls it sits lines below the id, so the grep returns a line with no C-n | Fixed: the search is an awk line that prints the control id with each hit; a test runs it on the real document |
 | NOTE. Twenty control ids and two risk ids also appear in tables before their own section | Fixed: the skill says the row to read is the hit after `id="controls"` or `id="risks"` |
 | NOTE. `#threats` is eight tables by area, and the skill has no search for threat rows | Fixed: the table is described as it is, and a search for the T-n rows citing a control is given |
-| NOTE. `references/box.md` says three skills make up the merge gate | Fixed: four |
+| NOTE. `references/box.md` says three skills make up the merge gate | Fixed in two steps: the count first, the fourth name after the second read |
 | NOTE. The questions test passes with three per surface | Fixed: exactly five; planted |
 | NOTE. No test for the method's hard rules, the principles, "run nothing", the searches, or the `Plan` agent type | Fixed: eight sentences held, the agent-type sentence held, the search run; planted. Method steps 3, 4 and 6's wording beyond those sentences stays prose |
 | NOTE. Forty files of seceng's agent memory are not carried by the skill and go when the roster retires | Not in this change. Recorded on POLY-283 as a step before the roster is retired |
 
 Found on the way: two plants on the search test read as survivors because the test had a docstring, which replaces the test's name in verbose output. Fixed, and a Gotchas line added to the testing skill.
 
+## Second read: `92bd8567f..a4aa5e9cd`
+
+No blocking finding; the first read's blocking finding is closed by `7602685f2`.
+
+| Finding | Outcome |
+|---|---|
+| NOTE. `box.md` says four skills and names three | Fixed: `security-read` named |
+| NOTE. This record did not carry the reviewer's "Not checked" list (the first answer arrived cut off) | Fixed: below |
+| NOTE. The stale-read rule sits only in `risk-review`; `/work-issue`'s `high` branch does not state it or use `--expect-head` | Fixed: the merge step states it with `--expect-head`, held by a test; planted |
+| NOTE. The control search never switches off after the catalog: a "Lives at" in the CI section prints under the last control's id | Fixed: the search stops at the next section; a test compares its hits with the catalog's own lines; two plants |
+| NOTE. The search test accepts any control id | Fixed: it expects C-87 and C-84 for the sign-in pool and refuses C-01; planted |
+
 ## Not checked by the reviewer
 
-Nothing was run; the plants were read only.
+- Whether the plants were caught: it read the plant list and ran nothing. (The author ran them: 27 of 27.)
+- Whether `trial.md` reports the trial agent's answer faithfully.
+- Whether a session on a model other than Fable follows the rule.
+- Whether a `Plan` agent loads `security-read` by name in every harness mode. (It did in the one trial.)
+- The docstring line in the testing skill.
+
+## Reviewed sha
+
+Filled at the final read.

@@ -27,7 +27,7 @@ SECURITY states what is true now. The parts you use, by their anchors:
 The file is one long HTML page. Do not read it whole. Search it:
 
 - the controls at a path (a control's "Lives at" line is often many lines below its id, so this prints the id with each hit):
-  `awk '/id="controls"/{on=1} on && /<td>C-[0-9]+<\/td>/{match($0,/C-[0-9]+/); id=substr($0,RSTART,RLENGTH)} /Lives at/ && /<folder or file name>/{print id, "line", NR}' docs/SECURITY/index.html`
+  `awk '/<section /{on=0} /id="controls"/{on=1} on && /<td>C-[0-9]+<\/td>/{match($0,/C-[0-9]+/); id=substr($0,RSTART,RLENGTH)} on && /Lives at/ && /<folder or file name>/{print id, "line", NR}' docs/SECURITY/index.html`
 - one control or risk by id: `grep -n '<td>C-13</td>' docs/SECURITY/index.html`. An id is also cited in tables earlier in the page: the catalog's own row is the hit after the line of `id="controls"`, and an accepted risk's own row is the hit after `id="risks"` (`grep -n 'id="controls"\|id="risks"' docs/SECURITY/index.html` gives both lines).
 - the threats a control answers, and the other controls beside it: `grep -n '<td>T-[0-9]*</td>' docs/SECURITY/index.html | grep 'C-13\b'`
 - a term the change introduces (a role, a table, a secret's name): grep for it, and read every hit

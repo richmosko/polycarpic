@@ -74,16 +74,32 @@ class SecuritySkill(unittest.TestCase):
             with self.subTest(sentence):
                 self.assertIn(sentence, text)
 
-    def test_the_search_for_controls_at_a_path_finds_a_known_control(self) -> None:
-        # the skill's awk line, run on the real document, the blank filled by a name one control is known to live at
+    def controls_at(self, name: str) -> list[tuple[str, int]]:
+        # the skill's awk line, run on the real document, with its blank filled
         import subprocess
         line = [l for l in SKILL.read_text().splitlines() if l.strip().startswith("`awk ")]
         self.assertEqual(len(line), 1)
-        cmd = line[0].strip().strip("`").replace("<folder or file name>", "routing")
+        cmd = line[0].strip().strip("`").replace("<folder or file name>", name)
         out = subprocess.run(cmd, shell=True, cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
-        self.assertTrue(out.strip(), "no hit")
+        hits = []
         for hit in out.strip().splitlines():
             self.assertRegex(hit, r"^C-\d+ line \d+$")
+            hits.append((hit.split()[0], int(hit.split()[2])))
+        return hits
+
+    def test_the_search_for_controls_at_a_path_names_the_right_control(self) -> None:
+        ids = [c for c, _ in self.controls_at("routing")]
+        self.assertIn("C-87", ids)
+        self.assertIn("C-84", ids)
+        self.assertNotIn("C-01", ids)
+
+    def test_the_search_for_controls_stays_inside_the_catalog(self) -> None:
+        doc = (REPO_ROOT / "docs" / "SECURITY" / "index.html").read_text().splitlines()
+        start = next(i for i, l in enumerate(doc, 1) if 'id="controls"' in l)
+        end = next(i for i, l in enumerate(doc, 1) if i > start and "<section " in l)
+        inside = [i for i, l in enumerate(doc, 1) if start < i < end and "Lives at" in l]
+        self.assertLess(len(inside), sum("Lives at" in l for l in doc), "the document no longer has a hit outside the catalog")
+        self.assertEqual([n for _, n in self.controls_at(".")], inside)
 
     def test_the_skill_carries_the_answer_shape_itself(self) -> None:
         text = SKILL.read_text()
@@ -108,6 +124,13 @@ class TheRule(unittest.TestCase):
             "A fix is a new sha, and every reviewer that read the change reads the range from the sha it last read, whichever of "
             "them raised the finding. A read counts at the merge question only when its sha is the head, or "
             "`python3 -I .claude/skills/work-issue/scripts/risk.py --base <that sha>` prints `low`.", author_steps())
+
+    def test_the_merge_step_itself_refuses_a_stale_read(self) -> None:
+        text = (SKILLS / "work-issue" / "SKILL.md").read_text()
+        merge = text.split("\n## 6. Merge\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn(
+            "Before asking, check every read: its sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base "
+            "<that sha> --expect-head <headRefOid>` prints `low`; a reviewer whose read is older reads again first.", merge)
 
     def test_both_reads_are_recorded(self) -> None:
         self.assertIn(

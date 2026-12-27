@@ -86,7 +86,7 @@ Nothing merges unless the state is `CLEAN`, the script ran on the pull request's
 
 - **`low`:** merge now, `gh pr merge <n> --merge --delete-branch`, and tell the Principal afterwards in one message: what merged, the sha, minutes and cost.
 - **`reviewed`:** merge now, on two more conditions. `review.md` names a reviewed sha and leaves no blocking finding open. And either that sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base <reviewed sha> --expect-head <headRefOid>` prints `low`: everything since the review is docs or tracker. Then tell the Principal afterwards, with the reviewer's findings.
-- **`high`:** ask the Principal, in a closing paragraph of its own that names the pull request. Give each reviewer's result, the general one and the security one where one read, what was not checked, and anything that has to happen on the box. Merge only on their word. Push nothing between their yes and the merge.
+- **`high`:** ask the Principal, in a closing paragraph of its own that names the pull request. Give each reviewer's result, the general one and the security one where one read, what was not checked, and anything that has to happen on the box. Before asking, check every read: its sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base <that sha> --expect-head <headRefOid>` prints `low`; a reviewer whose read is older reads again first. Merge only on their word. Push nothing between their yes and the merge.
 
 Always a merge commit, never a squash. `BEHIND` means `main` moved: merge `main` into the branch and wait for one more run.
 
