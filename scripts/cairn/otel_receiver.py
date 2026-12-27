@@ -2104,11 +2104,10 @@ def serve(
         branch = _current_branch(branch_repo_root)
         hint = _issue_hint_from_datapoints(state.series_meta.values())
         issue_now = resolve_issue(branch, prefix, hint)
-        if state.branch_bucket is None:
-            state.branch_bucket = issue_now  # POLY-281: the branch the first tokens since start were spent on
         elapsed = time.monotonic() - state.last_flush_monotonic
         # POLY-281: compared with `branch_bucket`, which is in the same form as `issue_now` (no milestone table)
-        # and is known from the first export, not only after a first flush.
+        # and is set by every flush. Before the first flush it is None, so the first export flushes at once,
+        # on the branch it arrived on.
         if issue_now != state.branch_bucket or elapsed >= flush_interval:
             _do_flush()
 

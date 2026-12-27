@@ -108,7 +108,7 @@ class SkillText(unittest.TestCase):
 
     def test_the_metrics_sync_is_a_step_after_the_merge(self) -> None:
         self.assertIn(
-            "`bash .claude/skills/work-issue/scripts/metrics_sync.sh <the merged branch>` pushes this machine's timings and "
+            "\n4. `bash .claude/skills/work-issue/scripts/metrics_sync.sh <the merged branch>` pushes this machine's timings and "
             "token records to the `metrics` branch. A `refused` answer is fixed now:", self.after_the_merge())
 
     def test_the_receiver_restart_names_every_engine_file_and_no_other_skill(self) -> None:

@@ -132,18 +132,6 @@
   "must_match": "test_the_loops_tail_is_credited_to_the_loop_not_to_main .*(FAIL|ERROR)"
  },
  {
-  "name": "the receiver does not record the branch at its first export",
-  "file": "scripts/cairn/otel_receiver.py",
-  "find": "        if state.branch_bucket is None:\n            state.branch_bucket = issue_now  #",
-  "replace": "        if False:\n            state.branch_bucket = issue_now  #",
-  "test": [
-   "sh",
-   "-c",
-   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
-  ],
-  "must_match": "test_the_loops_tail_is_credited_to_the_loop_not_to_main .*(FAIL|ERROR)"
- },
- {
   "name": "a branch change does not flush until the interval",
   "file": "scripts/cairn/otel_receiver.py",
   "find": "if issue_now != state.branch_bucket or elapsed >= flush_interval:",
@@ -201,7 +189,7 @@
    "-c",
    "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
   ],
-  "must_match": "test_on_its_own_unmerged_branch_the_range_is_the_branch .*(FAIL|ERROR)"
+  "must_match": "test_a_merged_issue_reopened_on_a_new_branch_is_read_from_that_branch .*(FAIL|ERROR)"
  },
  {
   "name": "loop-stats reads the file without a flush",

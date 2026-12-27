@@ -183,6 +183,15 @@ class TheScorecardOfAMergedIssue(unittest.TestCase):
         card = self.card("POLY-902")
         self.assertEqual(card["commits"], 0)
 
+    def test_a_merged_issue_reopened_on_a_new_branch_is_read_from_that_branch(self):
+        git(self.root, "checkout", "-q", "-b", "feature/poly-901-again")
+        (self.root / "again.txt").write_text("x", encoding="utf-8")
+        git(self.root, "add", "-A")
+        self.commit("fix(POLY-901): again", "2026-12-23T10:00:00+00:00")
+        card = self.card("POLY-901")
+        self.assertEqual(card["commits"], 1)
+        self.assertEqual(card["since"][:16], "2026-12-23T10:00")
+
     def test_on_its_own_unmerged_branch_the_range_is_the_branch(self):
         git(self.root, "checkout", "-q", "-b", "feature/poly-902-live")
         (self.root / "h.txt").write_text("x", encoding="utf-8")
@@ -269,12 +278,14 @@ class TheLiveReceiverAcrossAMerge(unittest.TestCase):
                     if time.time() > deadline:
                         self.fail(f"the receiver never listened: {proc.stderr.read() if proc.poll() is not None else ''}")
                     time.sleep(0.05)
-            post({"s-lead": 1000})          # first export: on the loop's branch; sets the bucket, no flush yet
+            post({"s-lead": 1000})          # first export: on the loop's branch
             git(root, "checkout", "-q", "main")
             git(root, "merge", "-q", "--no-ff", "-m", "Merge pull request #1 from o/feature/poly-901-loop", "feature/poly-901-loop")
             post({"s-lead": 1500})          # next export: the branch changed, so this one flushes
             deadline = time.time() + 5
-            while not out.is_file() and time.time() < deadline:
+            while time.time() < deadline:
+                if out.is_file() and sum(json.loads(l)["input"] for l in out.read_text(encoding="utf-8").splitlines() if l.strip()) >= 2500:
+                    break
                 time.sleep(0.05)
         finally:
             proc.kill()  # the rows under test are on disk already; a graceful stop would flush again
@@ -283,5 +294,5 @@ class TheLiveReceiverAcrossAMerge(unittest.TestCase):
             proc.stderr.close()
         self.assertTrue(out.is_file(), "the branch change caused no flush")
         rows = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()]
-        first = rows[0]
-        self.assertEqual((first["issue"], first["role"]), ("POLY-901", "team-lead"), rows)
+        self.assertEqual({(r["issue"], r["role"]) for r in rows}, {("POLY-901", "team-lead")}, rows)
+        self.assertEqual(sum(r["input"] for r in rows), 2500, rows)
