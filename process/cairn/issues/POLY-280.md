@@ -1,14 +1,14 @@
 ---
 id: POLY-280
 title: Pilot: three issues, then go or stop
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-275, POLY-277, POLY-278, POLY-279]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/292
 created: 2026-12-25
 updated: 2026-12-26
 ---
@@ -32,3 +32,7 @@ Carried from POLY-275: save the Principal's `/doctor` output to process/cairn/re
 ### @team-lead — 2026-12-25
 
 Carried from POLY-277: criterion 1 (`/work-issue POLY-n` takes one issue from plan to an open, green PR in one session with no teammate) is proven by the first pilot issue.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/292. Closes when it merges. Decision: convert fully, with POLY-292 and POLY-293 first.
