@@ -46,7 +46,7 @@ class Needed(unittest.TestCase):
 
     def test_other_paths_do_not(self) -> None:
         g = load()
-        self.assertFalse(g.needed(["docs/ARCH/index.html", "process/STATE.md", "apps/web/src/app.css", "tests/dbx/a.ts", "xpackages/a.ts"]))
+        self.assertFalse(g.needed(["docs/ARCH/index.html", "README.md", "apps/web/src/app.css", "tests/dbx/a.ts", "xpackages/a.ts"]))
         self.assertFalse(g.needed([]))
 
 
