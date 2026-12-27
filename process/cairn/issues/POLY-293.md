@@ -1,11 +1,11 @@
 ---
 id: POLY-293
 title: Second security reviewer
-status: todo
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: []
-assignee: null
+assignee: team-lead
 labels: []
 priority: null
 pr: null
@@ -23,3 +23,25 @@ Condition of the POLY-280 decision. With the roster retired, a change the risk s
 - [ ] `review.md` records both reads; the merge question names both results. A test holds the rule's sentences.
 - [ ] The roster is not retired (POLY-283) before this is done.
 - [ ] The interim sentence ("Until POLY-293 lands") in `risk-review` and `tests/workflow/test_poly280_interim_security_read.py` are removed in the same change.
+
+## Comments
+
+### @team-lead — 2026-12-26
+
+Plan (`/work-issue`). Premise checked: `.claude/agents/seceng.md` holds little review method of its own (principles, the doc rules, roster mechanics); the review knowledge is in SECURITY itself (threat model by trust boundary, 69 controls with "Lives at", 47 accepted risks). So the skill teaches how to read a change against SECURITY and carries the agent file's principles.
+
+Criteria and proof (`tests/workflow/test_poly293_security_reviewer.py` unless said):
+1. A skill `security-read`: how to find the controls and accepted risks a change touches, attacker questions for each of the six surfaces, the answer shape, and `assets/security-brief.md`. Proof: the skill's files and section anchors exist; each surface has its questions.
+2. `risk-review` author step 2 starts a second fresh read-only reviewer on the same model, given only that brief, for a `high` answer naming one of the six surfaces. Proof: the sentence held whole. A live trial: the security reviewer run on POLY-251's merged range, its answer in `reviews/POLY-293/trial.md`.
+3. `review.md` records both reads; `/work-issue` step 6 names both results. Proof: both sentences held.
+4. POLY-283 stays blocked by this issue until it merges (tracker).
+5. The interim sentence and `test_poly280_interim_security_read.py` are removed, with the guard's pass-through entry for that file.
+
+Decisions:
+- The skill is named `security-read`: `security-review` is a built-in skill's name.
+- The second reviewer is the `Plan` agent type (no edit tools), never the `seceng` agent, which has them.
+- Neither reviewer sees the other's answer; the author records both.
+- The security brief does not load `risk-review`: the criterion says briefed only from the security skill and SECURITY, so the answer shape is repeated in the skill.
+
+Expected risk: high (gate). The change is to the review rules, not to one of the six surfaces, so one reviewer on Fable and the Principal's merge word.
+Estimate: 60 minutes, about $12.
