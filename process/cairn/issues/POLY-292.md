@@ -1,14 +1,14 @@
 ---
 id: POLY-292
 title: DB suite before a PR
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/294
 created: 2026-12-26
 updated: 2026-12-26
 ---
@@ -41,3 +41,7 @@ Decisions:
 
 Expected risk: high (`.claude/`, `tests/workflow/`): a reviewer on Fable and the Principal's merge word. No security surface of the six, so no seceng read.
 Estimate: 45 minutes, about $8.
+
+### @team-lead — 2026-12-26
+
+PR opened: https://github.com/richmosko/polycarpic/pull/294. Closes when it merges. Two reviewer reads on Fable: two blocking findings, fixed; 26 planted faults caught (`reviews/POLY-292/`).
