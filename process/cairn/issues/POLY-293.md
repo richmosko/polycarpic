@@ -18,11 +18,11 @@ Condition of the POLY-280 decision. With the roster retired, a change the risk s
 **Effort:** M.
 
 ## Acceptance criteria
-- [ ] A security skill holds the review knowledge of `.claude/agents/seceng.md` (controls catalog use, threat questions per surface).
-- [ ] For a `high` answer naming the auth, tenancy, ledger, migrations, secrets or imports surface, `risk-review` starts two fresh read-only reviewers on Fable: the general one, and one briefed only from the security skill and SECURITY.
-- [ ] `review.md` records both reads; the merge question names both results. A test holds the rule's sentences.
-- [ ] The roster is not retired (POLY-283) before this is done.
-- [ ] The interim sentence ("Until POLY-293 lands") in `risk-review` and `tests/workflow/test_poly280_interim_security_read.py` are removed in the same change.
+- [x] A security skill holds the review knowledge of `.claude/agents/seceng.md` (controls catalog use, threat questions per surface). — tests/workflow/test_poly293_security_reviewer.py: SecuritySkill (six tests); live trial in process/cairn/reviews/POLY-293/trial.md
+- [x] For a `high` answer naming the auth, tenancy, ledger, migrations, secrets or imports surface, `risk-review` starts two fresh read-only reviewers on Fable: the general one, and one briefed only from the security skill and SECURITY. — tests/workflow/test_poly293_security_reviewer.py: test_risk_review_starts_the_second_reviewer_for_a_high_change_on_a_security_surface, test_the_brief_exists_names_the_skill_and_the_doc_and_gives_no_other_checklist
+- [x] `review.md` records both reads; the merge question names both results. A test holds the rule's sentences. — tests/workflow/test_poly293_security_reviewer.py: test_both_reads_are_recorded, test_the_merge_question_names_both_results, test_the_merge_step_itself_refuses_a_stale_read
+- [x] The roster is not retired (POLY-283) before this is done. — tracker: POLY-283 `blocked_by` names POLY-293
+- [x] The interim sentence ("Until POLY-293 lands") in `risk-review` and `tests/workflow/test_poly280_interim_security_read.py` are removed in the same change. — tests/workflow/test_poly293_security_reviewer.py: test_the_interim_rule_and_its_test_are_gone
 
 ## Comments
 
