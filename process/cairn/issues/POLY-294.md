@@ -1,14 +1,14 @@
 ---
 id: POLY-294
 title: SECURITY behind the sign-in pool
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/297
 created: 2026-12-26
 updated: 2026-12-27
 ---
@@ -47,3 +47,7 @@ Plan (single session, `/work-issue`).
 - No domain skill exists for auth or backend work; `.claude/agents/backend-lead.md` and `seceng.md` are the reference (gap for POLY-282).
 
 **Estimate:** 90 minutes, about $20.
+
+### @team-lead — 2026-12-27
+
+PR opened: https://github.com/richmosko/polycarpic/pull/297. Closes when it merges.
