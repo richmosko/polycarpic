@@ -2,7 +2,7 @@
  {
   "name": "a red shard passes",
   "file": ".claude/skills/work-issue/scripts/db_gate.py",
-  "find": "    if bad:\n        return False, \"not green: \" + \", \".join(bad)\n",
+  "find": "    if bad:\n        return False, \"not green: \" + \", \".join(bad) + \". Fix and push; for a cancelled or flaky run, `gh run rerun <id> --failed`\"\n",
   "replace": "",
   "test": [
    "sh",
@@ -298,5 +298,17 @@
    "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
   ],
   "must_match": "test_work_issue_runs_the_script_before_the_review .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the dirty-tree check runs after the filter",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    # first of all: the filter and the workflow are read from the working tree, and CI reads commits\n    if git(\"status\", \"--porcelain\", \"--untracked-files=no\"):\n        return \"refused\", \"tracked files have uncommitted changes: CI reads commits. Commit, push, run again\"\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_an_uncommitted_edit_to_the_change_filter_refuses_before_the_filter_is_asked .*(FAIL|ERROR)"
  }
 ]

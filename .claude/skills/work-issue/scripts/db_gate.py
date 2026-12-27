@@ -52,7 +52,7 @@ def verdict(jobs: list[dict], shards: list[str]) -> tuple[bool, str]:
         return False, SKIPPED
     bad = [f"{j['name']} {j.get('conclusion') or 'no conclusion'}" for j in db if j.get("conclusion") != "success"]
     if bad:
-        return False, "not green: " + ", ".join(bad)
+        return False, "not green: " + ", ".join(bad) + ". Fix and push; for a cancelled or flaky run, `gh run rerun <id> --failed`"
     names = sorted(j["name"] for j in db)
     if names != sorted(shards):
         return False, f"the run has {', '.join(names)}; the workflow defines {', '.join(sorted(shards))}"
@@ -123,16 +123,17 @@ def decide(dispatch: bool) -> tuple[str, str]:
     head = git("rev-parse", "HEAD")
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
     base = git("merge-base", BASE, "HEAD")
+    # first of all: the filter and the workflow are read from the working tree, and CI reads commits
+    if git("status", "--porcelain", "--untracked-files=no"):
+        return "refused", "tracked files have uncommitted changes: CI reads commits. Commit, push, run again"
     # the list CI builds: no rename detection, so a file moved out of a folder still names it
     paths = [p for p in run(["git", "diff", "--no-renames", "-z", "--name-only", f"{base}..HEAD"]).split("\0") if p]
     if not needed(paths):
-        return "not-needed", f"no path under {' or '.join(FOLDERS)} changed since {base[:9]}"
+        return "not-needed", f"no path under {' or '.join(FOLDERS)} changed since {base[:9]} (other paths are left to the pull request's own run)"
     if not ci_selects_db(paths, top):
         return "not-needed", f"CI's change filter selects no database test for the paths changed since {base[:9]}"
     with open(os.path.join(top, ".github", "workflows", WORKFLOW), encoding="utf-8") as f:
         shards = shards_in(f.read())
-    if git("status", "--porcelain", "--untracked-files=no"):
-        return "refused", "tracked files have uncommitted changes: CI reads commits. Commit, push, run again"
     try:
         pushed = git("rev-parse", f"refs/remotes/origin/{branch}")
     except GateError:

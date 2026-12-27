@@ -359,6 +359,13 @@ class CommandLine(unittest.TestCase):
         self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
         self.assertEqual(len([l for l in self.calls().splitlines() if l.startswith("workflow run")]), 1)
 
+    def test_an_uncommitted_edit_to_the_change_filter_refuses_before_the_filter_is_asked(self) -> None:
+        self.change("packages/ledger/x.ts")
+        self.write("infra/ci/changes.mjs", "console.log('db=false')\n")  # would answer not-needed if it were run
+        r = self.gate()
+        self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
+        self.assertIn("uncommitted", r.stdout)
+
     def test_a_base_cannot_be_chosen(self) -> None:
         self.change("packages/ledger/x.ts")
         r = self.gate("--base", "HEAD")
