@@ -43,7 +43,7 @@ Load a domain skill when its description fits the files. Where none exists yet, 
 
 Commit by pathspec, in few commits. Push when a step is whole, not after every edit: each push to an open PR restarts about 14 minutes of CI.
 
-Before the review, push and run `python3 -I .claude/skills/work-issue/scripts/db_gate.py --dispatch`: for a change under `packages/` or `tests/db/` it passes only when CI's `db` jobs are green on the pushed head. A `refused` answer is fixed before step 4; exit 2 is a refusal too. Run it again after any later commit that touches those folders.
+Before the review, push and run `python3 -I .claude/skills/work-issue/scripts/db_gate.py --dispatch` in the background (it waits for CI): for a change under `packages/` or `tests/db/` it passes only when every `db` shard is green on the pushed head. A `refused` answer is fixed before step 4; exit 2 is a refusal too. Run it again after any later commit that touches those folders.
 
 ## 4. Risk, from the script
 
