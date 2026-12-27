@@ -13,7 +13,7 @@ import unittest
 from workflow_helpers import REPO_ROOT
 
 SKILLS_DIR = REPO_ROOT / ".claude" / "skills"
-PILOT = ("work-issue", "testing", "risk-review")
+PILOT = ("work-issue", "testing", "risk-review", "security-read")
 MAX_LINES = 500
 SURFACES_WITH_A_CHECKLIST = ("auth", "tenancy", "ledger", "secrets", "imports", "migrations", "box")
 
