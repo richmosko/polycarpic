@@ -1,16 +1,16 @@
 ---
 id: POLY-280
 title: Pilot: three issues, then go or stop
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-275, POLY-277, POLY-278, POLY-279]
-assignee: null
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 Run three real issues under the new loop and compare with the baseline. Proposed: POLY-255 (box measurement), the POLY-257, 259, 263 group (Standard) and POLY-251 (security).
