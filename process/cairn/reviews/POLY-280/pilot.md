@@ -76,7 +76,7 @@ Both red CI runs of the pilot have one cause: before the pull request the lead r
 
 The lead recommended converting in part: the single-session flow for Light, Standard and narrow security or box fixes, the roster kept for Full-size loops until one had been piloted.
 
-The Principal chose to convert fully (2026-12-27), with two conditions agreed: POLY-292 (the whole database suite before a pull request, by a script) and POLY-293 (a second, security-briefed reviewer for a high change on the auth, tenancy, ledger or migrations surface; until it lands, a `seceng` agent's read). Recorded in `process/DECISIONS.md`.
+The Principal chose to convert fully (2026-12-27), with two conditions agreed: POLY-292 (the whole database suite before a pull request, by a script) and POLY-293 (a second, security-briefed reviewer for a high change on the auth, tenancy, ledger, migrations, secrets or imports surface; until it lands, a `seceng` agent's read). Recorded in `process/DECISIONS.md`.
 
 Order of the conversion: POLY-292, POLY-293, POLY-281, POLY-283, then POLY-284, POLY-285 and POLY-286; POLY-282 as gaps show.
 

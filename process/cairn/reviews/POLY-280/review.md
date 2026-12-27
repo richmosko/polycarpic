@@ -33,7 +33,7 @@ No blocking finding; the first read's blocking finding is closed. Three notes:
 | The interim seceng read and the wider surface list were written after "Approved by" | Put to the Principal by name; approved 2026-12-27 ("yes, approve the interim rule and merge when green") |
 | The interim rule is in DECISIONS only; a loop that reads only the skills gets one reviewer | Fixed: one sentence in `risk-review`, author step 2 |
 
-Open for the Principal, not part of this change: whether the second reviewer's scope also takes the secrets and imports surfaces.
+The scope question (secrets and imports) was answered by the Principal on 2026-12-27: both are covered (`process/DECISIONS.md`).
 
 ## Third read: `268bf9363..7fbd96a5c`
 

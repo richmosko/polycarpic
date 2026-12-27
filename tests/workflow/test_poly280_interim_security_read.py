@@ -10,7 +10,8 @@ import unittest
 from workflow_helpers import REPO_ROOT
 
 SENTENCE = (
-    "Until POLY-293 lands: when the answer is `high` and names the auth, tenancy, ledger or migrations surface, also start the "
+    "Until POLY-293 lands: when the answer is `high` and names the auth, tenancy, ledger, migrations, secrets or imports surface, "
+    "also start the "
     "`seceng` agent, on the same model as the reviewer of a `high` change, with the same brief and the instruction to edit, commit "
     "and push nothing; record its read, and the model it ran on, in `review.md` before the merge question "
     "(`process/DECISIONS.md`, 2026-12-27)."
