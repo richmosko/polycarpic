@@ -117,3 +117,100 @@ describe('a transaction command that is not the first word of the text is refuse
     expect(query).not.toHaveBeenCalled();
   });
 });
+
+// POLY-294: inside a transaction of ours nothing BetterAuth sends may change who the transaction runs as, change the transaction's own
+// mode, or set a value that outlives it on the pooled backend. Pure: the request client is a mock. The texts are joined from words because
+// the lint that refuses a session-level SET reads every source, tests included; these tests are the proof that the pool refuses them.
+describe('a SET or RESET that changes the role, the transaction or the session is refused (POLY-294)', () => {
+  const inRequest = () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    m.current.mockReturnValue({ kind: 'withSession', client: { query } });
+    return { query, pool: createRoutingPool() };
+  };
+  const j = (...w: string[]) => w.join(' ');
+  const S = 'SET';
+  const L = j(S, 'LOCAL');
+
+  const refusedNow = async (sql: string) => {
+    const { query, pool } = inRequest();
+    await expect(pool.query(sql)).rejects.toBeInstanceOf(UnsupportedTransactionControl);
+    expect(query).not.toHaveBeenCalled();
+  };
+
+  // Mutant: the role arm dropped.
+  it.each([j(S, 'ROLE', 'poly_app'), j(S, 'SESSION', 'ROLE', 'poly_app'), j(L, 'ROLE', 'poly_app'), j(L, 'role', '=', "'poly_app'"), j(L, 'role', 'TO', 'poly_app'), j('set', 'local', 'Role', 'none')])(
+    'a role change is refused: %j  [red if: the role forms are not in the grammar]', refusedNow);
+
+  // Mutant: the session-authorization arm dropped, in its two-word or its one-word spelling.
+  it.each([j(S, 'SESSION', 'AUTHORIZATION', 'poly_app'), j(L, 'SESSION', 'AUTHORIZATION', 'poly_app'), j(L, 'session_authorization', '=', "'poly_app'"), j(L, 'SESSION', 'AUTHORIZATION', 'DEFAULT')])(
+    'a session-authorization change is refused: %j  [red if: the session-authorization forms are not in the grammar]', refusedNow);
+
+  // Mutant: the transaction-setting arm dropped.
+  it.each([j(L, 'transaction_read_only', '=', 'on'), j(L, 'transaction_isolation', 'TO', "'serializable'"), j(L, 'transaction_deferrable', '=', 'on'), j(L, 'default_transaction_read_only', '=', 'on'), j(L, 'DEFAULT_TRANSACTION_ISOLATION', '=', "'serializable'")])(
+    'the setting form of transaction control is refused: %j  [red if: the transaction settings are not in the grammar]', refusedNow);
+
+  // Mutant: a SET without LOCAL let through.
+  it.each([j(S, 'search_path', '=', 'pg_temp'), j(S, 'statement_timeout', '=', '5'), j(S, 'SESSION', 'statement_timeout', '=', '5'), j(S, 'TIME', 'ZONE', "'UTC'"), j('set', 'search_path', 'to', 'pg_temp')])(
+    'a SET that would outlive the transaction is refused: %j  [red if: a session-level SET passes]', refusedNow);
+
+  // Mutant: RESET let through.
+  it.each([j('RESET', 'ROLE'), j('RESET', 'SESSION', 'AUTHORIZATION'), j('RESET', 'ALL'), j('reset', 'statement_timeout')])(
+    'a RESET is refused: %j  [red if: RESET is not in the grammar]', refusedNow);
+
+  // Mutant: the name read with its quotes on, so a quoted name is not recognised.
+  it.each([j(L, '"role"', '=', "'poly_app'"), j(L, '"ROLE"', 'TO', 'poly_app'), j(L, '"session_authorization"', '=', "'poly_app'"), j(L, '"transaction_read_only"', '=', 'on')])(
+    'a quoted setting name is read as the name it is: %j  [red if: quotes hide the name]', refusedNow);
+
+  // Mutant: the check run on the raw text, so a comment before or inside the command hides it.
+  it.each([`/* x */ ${j(S, 'ROLE', 'poly_app')}`, `-- x\n${j(L, 'ROLE', 'poly_app')}`, j(S, '/* x */', 'ROLE', 'poly_app'), j(L, '/* x */', 'ROLE', 'poly_app'), `${L} -- x\n role = 'poly_app'`, j(S, '/**/', 'search_path', '=', 'pg_temp'), `/* x */ ${j('RESET', 'ROLE')}`, j(L, '/* a /* b */ c */', 'transaction_read_only', '=', 'on')])(
+    'behind a comment or split by one it is still refused: %j  [red if: the SET check reads the text with its comments in]', refusedNow);
+
+  // Mutant: RESET missing from the later-statement words.
+  it.each([`select 1; ${j('RESET', 'ROLE')}`, `select 1; ${j(S, 'ROLE', 'poly_app')}`, `select 1; /* x */ ${j('RESET', 'ALL')}`])(
+    'after another statement it is refused: %j  [red if: RESET is not a later-statement word]', refusedNow);
+
+  // Mutant: only the string form checked.
+  it.each([j(S, 'ROLE', 'poly_app'), j(L, 'transaction_read_only', '=', 'on'), j('RESET', 'ROLE'), j(S, 'search_path', '=', 'pg_temp'), `/* x */ ${j(L, 'ROLE', 'poly_app')}`])(
+    'a query-config object with the text %j is refused  [red if: the object form skips the SET check]', async (text) => {
+      const { query, pool } = inRequest();
+      await expect(pool.query({ text, values: [] })).rejects.toBeInstanceOf(UnsupportedTransactionControl);
+      expect(query).not.toHaveBeenCalled();
+    });
+
+  // Mutant: a check so wide it refuses a transaction-local setting, or a statement that only holds the words.
+  it.each([j(L, 'statement_timeout', '=', '5'), j(L, 'lock_timeout', 'TO', '100'), j('set', 'local', 'statement_timeout', '=', '5'), j(L, 'my.transaction_note', '=', "'x'"), j(L, 'rolename.x', '=', "'x'"),
+    "update t set role = $1 where k = $2", 'select role, reset_at from t', "insert into t (v) values ('reset role')", 'select transaction_read_only from t'])(
+    'a transaction-local setting and an ordinary statement go through unchanged: %j  [red if: the SET check refuses what it need not]', async (sql) => {
+      const { query, pool } = inRequest();
+      await pool.query(sql, []);
+      expect(query.mock.calls).toEqual([[sql, []]]);
+    });
+
+  // Mutant: the plain pool held to the grammar too. Outside a transaction of ours the text goes to the plain pool as it is.
+  it('outside a transaction of ours the text is not read  [red if: the check runs on the plain pool]', async () => {
+    m.current.mockReturnValue(null);
+    m.plain.mockResolvedValue({ rows: [] });
+    await createRoutingPool().query(j('RESET', 'ROLE'));
+    expect(m.plain).toHaveBeenCalledTimes(1);
+  });
+});
+
+// POLY-294: the refusal says that a text was refused, never what the text was. A refused text can hold a value.
+describe('the refusal does not carry the refused text (POLY-294)', () => {
+  const MESSAGE = 'routing pool: transaction control is a closed grammar; the text was refused';
+  const refusal = async (q: unknown) => {
+    m.current.mockReturnValue({ kind: 'withSession', client: { query: vi.fn() } });
+    return (await createRoutingPool().query(q).catch((e: unknown) => e)) as Error;
+  };
+  // Mutant: the start of the text put back into the message.
+  it.each(['COMMIT AND CHAIN', "/* marker-7f3a */ COMMIT", "ABORT -- marker-7f3a", "select 'marker-7f3a'; COMMIT"])(
+    'a refused string %j gives the fixed message  [red if: the message quotes the text]', async (sql) => {
+      const e = await refusal(sql);
+      expect(e).toBeInstanceOf(UnsupportedTransactionControl);
+      expect(e.message).toBe(MESSAGE);
+    });
+  it('a refused query-config object gives the fixed message, with or without a text  [red if: the object path quotes the text or names its shape]', async () => {
+    expect((await refusal({ text: '/* marker-7f3a */ COMMIT' })).message).toBe(MESSAGE);
+    expect((await refusal({ name: 'marker-7f3a' })).message).toBe(MESSAGE);
+  });
+});
