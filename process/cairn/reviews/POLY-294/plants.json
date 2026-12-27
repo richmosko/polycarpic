@@ -1,0 +1,218 @@
+[
+ {
+  "name": "the role arm is gone",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "\"?(?:SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a role change is refused: \"SET LOCAL ROLE poly_app\""
+ },
+ {
+  "name": "the two-word session authorization arm is gone",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "\"?(?:ROLE|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "session-authorization change is refused: \"SET LOCAL SESSION AUTHORIZATION poly_app\""
+ },
+ {
+  "name": "the one-word session authorization arm is gone",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "session-authorization change is refused: \"SET LOCAL session_authorization"
+ },
+ {
+  "name": "the transaction-setting arm is gone",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION)\"?(?![\\w.$])",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "setting form of transaction control is refused: \"SET LOCAL transaction_read_only"
+ },
+ {
+  "name": "the default_ transaction settings are not read",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "setting form of transaction control is refused: \"SET LOCAL default_transaction_read_only"
+ },
+ {
+  "name": "a quoted name is not read",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a quoted setting name is read as the name it is"
+ },
+ {
+  "name": "a name that only starts like a refused one is refused",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?(?![\\w.$])",
+  "replace": "\"?(?:ROLE|SESSION\\s+AUTHORIZATION|SESSION_AUTHORIZATION|(?:DEFAULT_)?TRANSACTION_\\w*)\"?",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "go through unchanged: \"SET LOCAL rolename.x"
+ },
+ {
+  "name": "a SET without LOCAL passes",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": " || SET_NOT_LOCAL.test(text)",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "would outlive the transaction is refused: \"SET search_path"
+ },
+ {
+  "name": "every SET is refused, LOCAL included",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SET_NOT_LOCAL = /^SET\\s+(?!LOCAL\\b)/i;",
+  "replace": "const SET_NOT_LOCAL = /^SET\\s+/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "go through unchanged: \"SET LOCAL statement_timeout"
+ },
+ {
+  "name": "every SET is refused, on a real database",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SET_NOT_LOCAL = /^SET\\s+(?!LOCAL\\b)/i;",
+  "replace": "const SET_NOT_LOCAL = /^SET\\s+/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/auth-routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a transaction-local setting still passes"
+ },
+ {
+  "name": "RESET passes",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "RESET_ANY.test(text) || ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a RESET is refused: \"RESET ROLE\""
+ },
+ {
+  "name": "the SET check reads the text with its comments in",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  const text = withoutComments(sql).trim();\n  return RESET_ANY",
+  "replace": "  const text = sql.trim();\n  return RESET_ANY",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "behind a comment or split by one it is still refused"
+ },
+ {
+  "name": "RESET is not a later-statement word",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "|PREPARE|SET|RESET)\\b/i;",
+  "replace": "|PREPARE|SET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "after another statement it is refused: \"select 1; RESET ROLE\""
+ },
+ {
+  "name": "the object form skips the SET check",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": " || hidesControl(text) || refusedSetting(text))",
+  "replace": " || hidesControl(text))",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a query-config object with the text \"SET ROLE poly_app\" is refused"
+ },
+ {
+  "name": "the string form skips the SET check",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "      if (refusedSetting(sql)) throw new UnsupportedTransactionControl();\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a role change is refused: \"SET ROLE poly_app\""
+ },
+ {
+  "name": "the string form skips the SET check, on a real database",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "      if (refusedSetting(sql)) throw new UnsupportedTransactionControl();\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/auth-routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "is refused as UnsupportedTransactionControl; the user, the mode"
+ },
+ {
+  "name": "the plain pool is held to the grammar",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "      if (!cur) return (authPool().query as (...a: unknown[]) => Promise<unknown>)(q, values);",
+  "replace": "      if (!cur) { if (typeof q === 'string' && refusedSetting(q)) throw new UnsupportedTransactionControl(); return (authPool().query as (...a: unknown[]) => Promise<unknown>)(q, values); }",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "outside a transaction of ours the text is not read"
+ },
+ {
+  "name": "the message says something else",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "closed grammar; the text was refused');",
+  "replace": "closed grammar; refused');",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "gives the fixed message"
+ }
+]
