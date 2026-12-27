@@ -43,6 +43,8 @@ Load a domain skill when its description fits the files. Where none exists yet, 
 
 Commit by pathspec, in few commits. Push when a step is whole, not after every edit: each push to an open PR restarts about 14 minutes of CI.
 
+Before the review, push and run `python3 -I .claude/skills/work-issue/scripts/db_gate.py --dispatch` in the background (it waits for CI): for a change under `packages/` or `tests/db/` it passes only when every `db` shard is green on the pushed head. A `refused` answer is fixed before step 4; exit 2 is a refusal too. Run it again after any later commit that touches those folders.
+
 ## 4. Risk, from the script
 
 Run it on the committed branch and read the answer. Do not judge the diff yourself:
@@ -123,3 +125,4 @@ A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings 
 - `cairn new` leaves an empty criteria line in the new file. Remove it when writing the body.
 - Run `pnpm pre-pr` before the review, not after it: a guard under `tests/layers` can refuse a design the reviewer has already passed.
 - Issues grouped on one branch share its worst risk and its slowest decision. Group only issues that touch the same files.
+- A reviewer stays alive after its last read: send it a shutdown request once the pull request it read has merged, and check the agent list before the session ends. (POLY-292: five finished reviewers were still running, found by the Principal.)
