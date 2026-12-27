@@ -18,10 +18,10 @@ cairn's guards assume teammates. Change or retire them for a loop with one write
 **Effort:** L.
 
 ## Acceptance criteria
-- [ ] Push-time path checks, sub-issue requirements and the worktree identity hook work, or are retired by name, for a single-session loop.
-- [ ] `cairn loop-stats` and cost attribution report a single-session loop correctly.
-- [ ] `/start-feature`, `/finish-feature` and `/merge-pr` are folded into `work-issue` or reduced to what it calls.
-- [ ] Any settings change is handed to the Principal as one command.
+- [x] Push-time path checks, sub-issue requirements and the worktree identity hook work, or are retired by name, for a single-session loop. — scripts/cairn/tests/test_poly281_single_session_guards.py: OneWriter (five tests, through the real push and commit shims); tests/workflow/test_poly224_worktree_identity_hook.py: test_lead_has_no_agent_type, test_cwd_is_the_main_checkout. Nothing is retired here; `.claude/skills/work-issue/references/guards.md` names each guard
+- [x] `cairn loop-stats` and cost attribution report a single-session loop correctly. — scripts/cairn/tests/test_poly281_single_session_cost.py: SessionTitleIsNotATeammateName, ANameOutsideTheRoster, ADoneIssueOnAnUnmergedBranchIsStillALoop, TheFlushAfterABranchChange, TheLiveReceiverAcrossAMerge, TheLiveReceiverOnMainInsideAMilestone, TheScorecardOfAMergedIssue, LoopStatsAsksForAFlushFirst. Not counted: tool calls of in-process subagents
+- [x] `/start-feature`, `/finish-feature` and `/merge-pr` are folded into `work-issue` or reduced to what it calls. — folded: tests/workflow/test_poly281_work_issue_closing.py: MetricsSync, SkillText. The three skills themselves are deleted with the roster in POLY-283
+- [x] Any settings change is handed to the Principal as one command. — no settings change was needed
 
 ## Comments
 
