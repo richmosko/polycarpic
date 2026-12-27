@@ -1,0 +1,158 @@
+[
+ {
+  "name": "the second reviewer is dropped from the rule",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "start a second reviewer in the same message",
+  "replace": "start no second reviewer",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_risk_review_starts_the_second_reviewer_for_a_high_change_on_a_security_surface .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a surface leaves the list",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "ledger, migrations, secrets or imports surface, start",
+  "replace": "ledger or migrations surface, start",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_risk_review_starts_the_second_reviewer_for_a_high_change_on_a_security_surface .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the second reviewer is shown the first's answer",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": " Neither reviewer is shown the other's answer.",
+  "replace": " Give it the first reviewer's answer.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_risk_review_starts_the_second_reviewer_for_a_high_change_on_a_security_surface .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the second reviewer runs on the session's model",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "the same agent type on the same model, given only",
+  "replace": "the same agent type, given only",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_risk_review_starts_the_second_reviewer_for_a_high_change_on_a_security_surface .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the second read need not be recorded",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": " When two reviewers read, record each under its own heading with the sha it read; a blocking finding of either is fixed or goes to the Principal.",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_both_reads_are_recorded .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the merge question names one result",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "Give each reviewer's result, the general one and the security one where one read, what was not checked,",
+  "replace": "Give the reviewer's result, what was not checked,",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_merge_question_names_both_results .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the interim seceng read comes back",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "   When the answer is `high` and names the auth",
+  "replace": "   Until POLY-293 lands, also start seceng. When the answer is `high` and names the auth",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_interim_rule_and_its_test_are_gone .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a surface loses its questions",
+  "file": ".claude/skills/security-read/SKILL.md",
+  "find": "### imports\n",
+  "replace": "### imports and parsers\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_each_of_the_six_surfaces_has_its_own_questions .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the skill points at a section that does not exist",
+  "file": ".claude/skills/security-read/SKILL.md",
+  "find": "| `#risks` |",
+  "replace": "| `#accepted` |",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_every_section_of_the_security_doc_the_skill_points_at_exists .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the brief sends the reviewer to the general checklists",
+  "file": ".claude/skills/security-read/assets/security-brief.md",
+  "find": "1. Load the `security-read` skill",
+  "replace": "1. Load the `risk-review` skill and the `security-read` skill",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_brief_exists_names_the_skill_and_the_doc_and_gives_no_other_checklist .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the brief lets the reviewer edit",
+  "file": ".claude/skills/security-read/assets/security-brief.md",
+  "find": "4. Edit nothing, commit nothing, push nothing, run no tests.",
+  "replace": "4. Fix what you find.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_brief_exists_names_the_skill_and_the_doc_and_gives_no_other_checklist .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the answer shape loses the controls line",
+  "file": ".claude/skills/security-read/SKILL.md",
+  "find": "Controls read: <C-n kept",
+  "replace": "Read: <C-n kept",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_the_skill_carries_the_answer_shape_itself .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the brief names a file that does not exist",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "security-read/assets/security-brief.md` with its blanks",
+  "replace": "security-read/assets/brief.md` with its blanks",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly293_security_reviewer test_poly277_pilot_skill_text test_poly291_reviewer_model 2>&1"
+  ],
+  "must_match": "test_every_file_a_skill_names_under_its_own_folder_exists .*(FAIL|ERROR)"
+ }
+]
