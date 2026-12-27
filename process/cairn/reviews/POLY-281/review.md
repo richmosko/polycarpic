@@ -23,6 +23,25 @@ No blocking finding.
 
 Found by the author's own plants and runs before the first read: the first receiver fix did not work until the branch was known before a first flush (a live test showed it); a branch change did not flush before the receiver had flushed once; one line the plants showed to be redundant was removed; the live test raced the receiver's handler and failed 1 run in 6 until it waited for the first flush.
 
+## Second read: `727b06a38..2ace595f6`
+
+No blocking finding. It found all twelve first-read notes recorded truthfully.
+
+| Finding | Outcome |
+|---|---|
+| NOTE. The reviewed sha was a placeholder | Fixed: below |
+| NOTE. `metrics_sync.sh`: if `git status` itself fails, the commit is skipped and the script can still print `synced` | Kept. A worktree broken that far fails the pull that follows, which is a refusal; no test holds that |
+| NOTE. `test_staying_on_main_does_not_flush_at_every_export` proves a negative with a 0.6 second wait: on a slow runner it can pass with the fault present, never fail without it | Kept. Its plant was caught on this machine; on a slow runner the test is weaker, not wrong |
+
+## Not checked by the reviewer
+
+- Whether the 40 plants were run and caught: it read the list. (The author ran them: 40 of 40.)
+- Whether the fixture's milestone file gives an active window. (The milestone test's plant was caught, which it could not be otherwise.)
+- Whether a real session transcript writes its title and agent name as the fixtures assume. (The author read this session's own transcript: a `custom-title` record and an `agent-name` record with the same text, no agent type.)
+- The ingest and flush branches of `metrics_sync.sh`: no test reaches them. (Run once for real on this branch; it answered `synced`.)
+- Whether CI selects `tests/workflow/`.
+- The pull request and its checks.
+
 ## Reviewed sha
 
-Filled at the final read.
+`2ace595f6`. The one commit after it changes only this record; `risk.py --base 2ace595f6` prints `low` for it.
