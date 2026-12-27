@@ -35,7 +35,11 @@ No blocking finding; both earlier ones closed, each with an isolating test. Thre
 
 ## Not checked by the reviewer
 
-Any run or plant; the commit after its second read (`the dirty-tree check comes first`).
+Any run or plant.
+
+## Third read: `8aa354f35..a997c338f`
+
+No blocking finding. Reviewed sha: `a997c338f`; after it, only this record. Found sound: the commit that moves the dirty-tree check first (its test fails both when the check is removed and when it sits after the filter), and this record's account of both earlier reads. One note, kept: with that check first, a docs-only branch with an uncommitted tracked edit answers `refused` and not `not-needed`; it fails closed and the message says what to do.
 
 ## Not shown by any test or run
 
