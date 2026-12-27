@@ -84,6 +84,18 @@
   "must_match": "an ordinary statement goes through unchanged: \"setval_report\""
  },
  {
+  "name": "the check needs a space after the word",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:SET|RESET)\\s/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "written directly against a quoted name it is refused"
+ },
+ {
   "name": "the SET check reads the text with its comments in",
   "file": "packages/auth/src/routing-pool.ts",
   "find": "  return SETTING.test(withoutComments(sql).trim());",

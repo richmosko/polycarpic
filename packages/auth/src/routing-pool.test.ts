@@ -155,6 +155,10 @@ describe('a SET or RESET is refused, whatever it sets (POLY-294)', () => {
   it.each([j(S, 'search_path', '=', 'pg_temp'), j(S, 'statement_timeout', '=', '5'), j(S, 'SESSION', 'statement_timeout', '=', '5'), j(S, 'TIME', 'ZONE', "'UTC'"), j('set', 'search_path', 'to', 'pg_temp')])(
     'a SET that would outlive the transaction is refused: %j  [red if: a session-level SET passes]', refusedNow);
 
+  // Postgres needs no space between the keyword and a quoted name. Mutant: the check asking for whitespace after the word.
+  it.each([`${S}"search_path" = pg_temp`, `${L}"role" = 'poly_app'`, `${S}"statement_timeout"=5`, 'RESET"search_path"', `select 1;${S}"search_path" = pg_temp`, `${S}/**/"search_path" = pg_temp`])(
+    'written directly against a quoted name it is refused: %j  [red if: the check needs a space after the word]', refusedNow);
+
   // Mutant: RESET let through.
   it.each([j('RESET', 'ROLE'), j('RESET', 'SESSION', 'AUTHORIZATION'), j('RESET', 'ALL'), j('reset', 'statement_timeout')])(
     'a RESET is refused: %j  [red if: RESET is not in the grammar]', refusedNow);
