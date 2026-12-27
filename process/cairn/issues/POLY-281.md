@@ -4,13 +4,13 @@ title: Tracker and hooks for single-session loops
 status: backlog
 milestone: POLY-S
 parent: null
-blocked_by: [POLY-280]
+blocked_by: [POLY-280, POLY-292, POLY-293]
 assignee: null
 labels: [workflow, skills]
 priority: P2
 pr: null
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 cairn's guards assume teammates. Change or retire them for a loop with one writer.
