@@ -117,7 +117,7 @@
    "-c",
    "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
   ],
-  "must_match": "an ordinary statement goes through unchanged: \"select 1; select reset_at from t\""
+  "must_match": "an ordinary statement goes through unchanged: \"select 1; select 2 /\\* c \\*/ reset_at"
  },
  {
   "name": "the object form skips the SET check",

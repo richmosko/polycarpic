@@ -185,7 +185,7 @@ describe('a SET or RESET is refused, whatever it sets (POLY-294)', () => {
 
   // Mutant: a check so wide it refuses a statement that only holds the words, or reads past the first word.
   it.each(["update t set role = $1 where k = $2", 'select role, reset_at from t', "insert into t (v) values ('reset role')", 'select transaction_read_only from t', 'select settings from t', 'select 1 from resets',
-    'setval_report', 'select 1; select reset_at from t', '/* c */ update t set v = 1', 'select 1 -- c\n reset_at from t'])(
+    'setval_report', 'select 1; select 2 /* c */ reset_at from t', '/* c */ update t set v = 1', 'select 1 -- c\n reset_at from t'])(
     'an ordinary statement goes through unchanged: %j  [red if: the SET check refuses what it need not]', async (sql) => {
       const { query, pool } = inRequest();
       await pool.query(sql, []);
