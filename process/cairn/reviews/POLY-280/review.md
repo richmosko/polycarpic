@@ -8,7 +8,7 @@ Reviewer: a fresh `Plan` agent started with `model: "fable"`, briefed from `.cla
 |---|---|
 | Nothing enforced "two conditions come first": POLY-292 and POLY-293 blocked nothing but POLY-283, and the entry did not say what a high change on a security surface gets before POLY-293 lands | POLY-281, POLY-282, POLY-283 and POLY-286 are blocked by both. DECISIONS states the interim rule: until POLY-293 lands, such a change also gets a `seceng` agent's read on Fable before the merge word |
 
-## Notes, all fixed
+## Notes
 
 | Note | Fix |
 |---|---|
@@ -17,6 +17,10 @@ Reviewer: a fresh `Plan` agent started with `model: "fable"`, briefed from `.cla
 | "three red CI runs": the table sums to two | pilot.md and POLY-292 say both red runs |
 | "less than half the time" is false for POLY-255 (47 minutes against 43) | Stated per issue |
 | POLY-255's one blocking finding was missing from the findings table | Added |
+| The Why gave only the favourable rows | The entry now states POLY-259's cost and time against the Standard median, and the red runs |
+| POLY-259's row (2 reads, 8 notes) did not match its review.md | 3 reads, 11 rows |
+| The table differs from the pilot record comments | pilot.md says how each column is counted |
+| Secrets and imports are not in the second reviewer's scope | Kept, and put to the Principal as a scope question |
 | Criterion 2 has no baseline side | pilot.md says the baseline counted no findings per loop; the criterion's proof line says so |
 
 ## Checked and found sound by the reviewer

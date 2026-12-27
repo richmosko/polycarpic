@@ -6,7 +6,7 @@ Measured 2026-12-27 (UTC) by the lead, who also ran every pilot loop. Baseline: 
 
 Three pilot runs with `/work-issue`: one session, no teammate, a fresh read-only reviewer where the risk script asked for one. The second run split into two pull requests. POLY-291 was not a pilot issue but ran in the same flow and is listed for its numbers.
 
-Sources: `gh pr view <n> --json createdAt,mergedAt,commits`, `gh run list --branch <head> --workflow ci.yml`, `cairn loop-stats <ID>`, and the pilot record on each issue. "To PR" runs from the first commit to the PR opening.
+Sources: `gh pr view <n> --json createdAt,mergedAt,commits`, `gh run list --branch <head> --workflow ci.yml`, `cairn loop-stats <ID>`, and the pilot record on each issue. "To PR" runs from the first commit to the PR opening. The table counts differently from the pilot record comments on the issues, which were written at each merge: CI runs here include cancelled runs and every run on the branch; commits include merge commits; "asked" includes the merge word and box actions.
 
 | Run | Issue | PR | Risk answer | Commits | To PR (min) | CI runs (red, cancelled) | Cost | Asked of the Principal |
 |---|---|---|---|---|---|---|---|---|
@@ -41,9 +41,9 @@ Read with care:
 
 | Run | Reviewer reads | Blocking | Notes (fixed, kept) | Planted faults caught |
 |---|---|---|---|---|
-| POLY-255 | 1 | 1, fixed: INFRA claimed a status signal that exists for `auth` only; caps also changed after the review | see `reviews/POLY-255/review.md` | all |
+| POLY-255 | 1 | 1, fixed: INFRA claimed a status signal that exists for `auth` only; caps also changed after the only read, so a high change merged with values the reviewer had not read | 6 | all |
 | POLY-263 | 2 | 0 | see `reviews/POLY-263/review.md` | all |
-| POLY-259 | 2 | 0 | 8 (6, 2) | 10 of 10, after one equivalent plant was replaced and one survivor got a new test |
+| POLY-259 | 3 (one before the function, two after) | 0 | 11 rows in `reviews/POLY-259/review.md` | 10 of 10, after one equivalent plant was replaced and one survivor got a new test |
 | POLY-251 | 2, on Fable | 0 | 8 (4, 4) | 13 of 13; three were faults the reviewer said the first tests would let through |
 | POLY-291 | 2, on Fable | 1, fixed | 7 (7, 0) | 7 of 7 |
 
