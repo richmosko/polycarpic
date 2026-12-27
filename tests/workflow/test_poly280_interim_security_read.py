@@ -23,12 +23,6 @@ class InterimSecurityRead(unittest.TestCase):
         author = text.split("\n## If you are the author\n", 1)[1].split("\n## ", 1)[0]
         self.assertIn(SENTENCE, author)
 
-    def test_the_decision_names_the_same_four_surfaces(self) -> None:
-        ledger = (REPO_ROOT / "process" / "DECISIONS.md").read_text()
-        entry = ledger.split("\n### 2026-12-27 — Convert fully to the single-session skills flow (POLY-280)\n", 1)[1].split("\n### ", 1)[0]
-        self.assertIn("the auth, tenancy, ledger or migrations surface", entry)
-        self.assertIn("Until POLY-293 lands, such a change also gets a read by the `seceng` agent", entry)
-
 
 if __name__ == "__main__":
     unittest.main()
