@@ -75,14 +75,15 @@ class SecuritySkill(unittest.TestCase):
                 self.assertIn(sentence, text)
 
     def test_the_search_for_controls_at_a_path_finds_a_known_control(self) -> None:
-        """The skill's awk line, run on the real document, with the blank filled by a name one control is known to live at."""
+        # the skill's awk line, run on the real document, the blank filled by a name one control is known to live at
         import subprocess
         line = [l for l in SKILL.read_text().splitlines() if l.strip().startswith("`awk ")]
         self.assertEqual(len(line), 1)
         cmd = line[0].strip().strip("`").replace("<folder or file name>", "routing")
         out = subprocess.run(cmd, shell=True, cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
-        self.assertRegex(out, r"(?m)^C-\d+ line \d+$")
-        self.assertNotIn("\n line", "\n" + out, "a hit printed with no control id")
+        self.assertTrue(out.strip(), "no hit")
+        for hit in out.strip().splitlines():
+            self.assertRegex(hit, r"^C-\d+ line \d+$")
 
     def test_the_skill_carries_the_answer_shape_itself(self) -> None:
         text = SKILL.read_text()
