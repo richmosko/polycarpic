@@ -37,13 +37,17 @@ Open for the Principal, not part of this change: whether the second reviewer's s
 
 ## Third read: `268bf9363..7fbd96a5c`
 
-No blocking finding. Three notes, fixed in the commit after it, which the reviewer has not read:
+No blocking finding. Three notes, fixed in `7fbd96a5c..63ce285e7`:
 
 | Note | Outcome |
 |---|---|
 | The interim sentence had no test | `tests/workflow/test_poly280_interim_security_read.py` holds it whole; planted (sentence removed): caught |
 | "read-only" is by instruction only (`seceng` has edit tools and `model: opus`); no brief named; whether a spawn-time model beats the agent file is not measured | The sentence names the brief and the instruction, and has the model the read ran on recorded in `review.md`. The measurement stays open |
 | No POLY-293 criterion removes the sentence | Added |
+
+## Fourth read: `7fbd96a5c..63ce285e7`
+
+No blocking finding. Reviewed sha: `63ce285e7`; after it, only this record. Found sound: the pass-through entry's reason in `tests/workflow/test_cairn_test_boundary.py` is true (the new test opens the skill file only; no guard pattern or list changed), and the held sentence equals the skill's line word for word. One note: this record still called the fixes unread; corrected here.
 
 ## Checked and found sound by the reviewer
 
