@@ -538,6 +538,8 @@ class LedgerReaderGuardTests(unittest.TestCase):
         "test_poly236_report_rule_text.py": "scans agent, role and workflow instruction text only",
         # POLY-277: ledger paths appear as strings handed to risk.py to classify; no ledger file is opened
         "test_poly277_risk.py": "tracker and STATE paths are classifier inputs only; git reads are in fixture repos",
+        # POLY-280: the decision ledger's path appears inside a skill sentence the test holds whole; only the skill file is opened
+        "test_poly280_interim_security_read.py": "a ledger path is part of a held skill sentence; reads risk-review/SKILL.md only",
     }
 
     def _ledger_tests(self):
