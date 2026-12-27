@@ -40,7 +40,7 @@ class SecuritySkill(unittest.TestCase):
                 section = text.split(f"\n### {s}\n", 1)
                 self.assertEqual(len(section), 2, f"no section for {s}")
                 body = section[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
-                self.assertGreaterEqual(len(re.findall(r"^\d+\. ", body, re.M)), 3, f"{s} has fewer than three questions")
+                self.assertEqual(len(re.findall(r"^\d+\. ", body, re.M)), 5, f"{s} does not have five questions")
 
     def test_every_section_of_the_security_doc_the_skill_points_at_exists(self) -> None:
         doc = (REPO_ROOT / "docs" / "SECURITY" / "index.html").read_text()
@@ -59,6 +59,31 @@ class SecuritySkill(unittest.TestCase):
             self.assertIn(blank, brief)
         self.assertIn("Edit nothing, commit nothing, push nothing, run no tests.", brief)
 
+    def test_the_skill_holds_its_hard_rules(self) -> None:
+        text = SKILL.read_text()
+        for sentence in (
+            "You change nothing and run nothing.",
+            "A changed path with no control is not automatically safe: say that it has none.",
+            "A change that makes an accepted risk larger, or adds a risk nobody accepted, is a blocking finding.",
+            "A new or changed R-n row in the range is always a finding:",
+            "New surface with no entry is a finding.",
+            "A promise the code does not keep is a blocking finding.",
+            "In your own answer, never write a `NAME=value` secret shape, real or from a fixture:",
+            "An accepted risk is never widened under an earlier signature.",
+        ):
+            with self.subTest(sentence):
+                self.assertIn(sentence, text)
+
+    def test_the_search_for_controls_at_a_path_finds_a_known_control(self) -> None:
+        """The skill's awk line, run on the real document, with the blank filled by a name one control is known to live at."""
+        import subprocess
+        line = [l for l in SKILL.read_text().splitlines() if l.strip().startswith("`awk ")]
+        self.assertEqual(len(line), 1)
+        cmd = line[0].strip().strip("`").replace("<folder or file name>", "routing")
+        out = subprocess.run(cmd, shell=True, cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertRegex(out, r"(?m)^C-\d+ line \d+$")
+        self.assertNotIn("\n line", "\n" + out, "a hit printed with no control id")
+
     def test_the_skill_carries_the_answer_shape_itself(self) -> None:
         text = SKILL.read_text()
         for line in ("BLOCKING  ", "NOTE      ", "Controls read: ", "Accepted risks: ", "Not checked: "):
@@ -68,10 +93,20 @@ class SecuritySkill(unittest.TestCase):
 class TheRule(unittest.TestCase):
     def test_risk_review_starts_the_second_reviewer_for_a_high_change_on_a_security_surface(self) -> None:
         self.assertIn(
-            "When the answer is `high` and names the auth, tenancy, ledger, migrations, secrets or imports surface, start a second "
-            "reviewer in the same message: the same agent type on the same model, given only "
+            "When the answer is `high` and names the auth, tenancy, ledger, migrations, secrets or imports surface, or lists a path "
+            "under `docs/SECURITY/`, start a second reviewer in the same message: the same agent type, on Fable whatever model the "
+            "session or an earlier reviewer ran on, given only "
             "`.claude/skills/security-read/assets/security-brief.md` with its blanks filled. It reads the change against SECURITY, "
             "not against the checklists here. Neither reviewer is shown the other's answer.", author_steps())
+
+    def test_the_first_reviewer_has_no_edit_tools_so_neither_has_the_second(self) -> None:
+        self.assertIn("Start one reviewer in a fresh context: the `Plan` agent type, which has no edit tools.", author_steps())
+
+    def test_after_a_fix_every_reviewer_reads_again_and_a_stale_read_does_not_count(self) -> None:
+        self.assertIn(
+            "A fix is a new sha, and every reviewer that read the change reads the range from the sha it last read, whichever of "
+            "them raised the finding. A read counts at the merge question only when its sha is the head, or "
+            "`python3 -I .claude/skills/work-issue/scripts/risk.py --base <that sha>` prints `low`.", author_steps())
 
     def test_both_reads_are_recorded(self) -> None:
         self.assertIn(

@@ -1,6 +1,6 @@
 # Box operations, CI and the tooling that gates merges
 
-**Paths:** `infra/` (ops, deploy, compose, caddy, backup, postgres, ci, lint, hetzner, operator, `provision*.sh`, `restore.sh`, `drill.sh`), `.github/workflows/`, `Dockerfile`, `bin/polycarpic`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, any `package.json`, `renovate.json`, `.claude/hooks/`, `.claude/settings.json`, `.githooks/`, and the three skills that make up the merge gate (`work-issue`, `risk-review`, `testing`).
+**Paths:** `infra/` (ops, deploy, compose, caddy, backup, postgres, ci, lint, hetzner, operator, `provision*.sh`, `restore.sh`, `drill.sh`), `.github/workflows/`, `Dockerfile`, `bin/polycarpic`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, any `package.json`, `renovate.json`, `.claude/hooks/`, `.claude/settings.json`, `.githooks/`, and the four skills that make up the merge gate (`work-issue`, `risk-review`, `testing`).
 
 **Questions**
 1. Does anything run as root on bytes or paths another process can write: a temp file, a symlinked parent, the caller's working directory?

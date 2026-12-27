@@ -16,27 +16,29 @@ SECURITY states what is true now. The parts you use, by their anchors:
 | Anchor | What it holds |
 |---|---|
 | `#boundaries` | the trust boundaries (TB-n): where data crosses from one level of trust to another |
-| `#threats` | the threat model, one table per boundary: what an attacker at that boundary tries |
+| `#threats` | the threat model: one table per area (most are named for their boundaries), one row per threat (T-n) with the controls that answer it |
 | `#authnz` | sign-in, sessions, second step, and the authorization model (`#matrix`: who may do what) |
 | `#data` | data classes and how each is handled |
 | `#secrets` | every secret, where it lives, how it is sealed (`#sealing`) and rotated |
-| `#controls` | the controls catalog: one row per control (C-n) with what it promises, the threats it answers and a "Lives at" line naming its code and its test |
+| `#controls` | the controls catalog: one row per control (C-n) with what it promises, the threats it answers, a "Lives at" line naming its code and a "Tested by" line naming its test |
 | `#cicd-sec` | what the build and release pipeline must hold |
 | `#risks` | the accepted risks (R-n): what the Principal has agreed to live with, and why |
 
 The file is one long HTML page. Do not read it whole. Search it:
 
-- the controls at a path: `grep -n 'Lives at' docs/SECURITY/index.html | grep '<folder or file name>'`
-- one control or risk by id: `grep -n '<td>C-13</td>' docs/SECURITY/index.html`, then read that row
+- the controls at a path (a control's "Lives at" line is often many lines below its id, so this prints the id with each hit):
+  `awk '/id="controls"/{on=1} on && /<td>C-[0-9]+<\/td>/{match($0,/C-[0-9]+/); id=substr($0,RSTART,RLENGTH)} /Lives at/ && /<folder or file name>/{print id, "line", NR}' docs/SECURITY/index.html`
+- one control or risk by id: `grep -n '<td>C-13</td>' docs/SECURITY/index.html`. An id is also cited in tables earlier in the page: the catalog's own row is the hit after the line of `id="controls"`, and an accepted risk's own row is the hit after `id="risks"` (`grep -n 'id="controls"\|id="risks"' docs/SECURITY/index.html` gives both lines).
+- the threats a control answers, and the other controls beside it: `grep -n '<td>T-[0-9]*</td>' docs/SECURITY/index.html | grep 'C-13\b'`
 - a term the change introduces (a role, a table, a secret's name): grep for it, and read every hit
 
 ## Method
 
 1. Read the range: `git diff <base>...<head>` and `git log <base>..<head>`. Name every sha in your answer.
 2. **Find the controls.** For each changed path outside tests and records, list the controls whose "Lives at" names that file or its folder, and the controls the diff's own comments and tests cite. A changed path with no control is not automatically safe: say that it has none.
-3. **Judge each control.** Read the control's row, then the diff. Three answers only: *kept* (the promise still holds, and you can name the test that would fail if it did not), *weakened* (state the input or state that now gets through), *cannot tell* (say what you would need).
+3. **Judge each control.** Read the control's row, with its "Tested by" line and the threat rows that cite it, then the diff. Three answers only: *kept* (the promise still holds, and you can name the test that would fail if it did not), *weakened* (state the input or state that now gets through), *cannot tell* (say what you would need).
 4. **Ask the attacker's questions** for each surface the brief names (below). Answer each from the diff. "Not touched" is an answer; silence is not.
-5. **Read the accepted risks.** For each R-n that names what the change touches: is the risk the same size as before? A change that makes an accepted risk larger, or adds a risk nobody accepted, is a blocking finding. You do not accept it and neither does the author: it is a question for the Principal.
+5. **Read the accepted risks.** For each R-n that names what the change touches: is the risk the same size as before? A change that makes an accepted risk larger, or adds a risk nobody accepted, is a blocking finding. You do not accept it and neither does the author: it is a question for the Principal. A new or changed R-n row in the range is always a finding: its rationale must hold the Principal's own reason, and the diff cannot show you that they gave it, so name the row and ask the author where the acceptance is recorded.
 6. **Look for what is new.** A new role, grant, definer function, secret, outbound connection, parser, or a place where data crosses a boundary needs an entry in the document: a control, or a threat-model row. New surface with no entry is a finding.
 7. **Read the document's own diff**, if the change edits SECURITY. Does each changed sentence match the code in the same range? A promise the code does not keep is a blocking finding. The document carries no history: text saying what changed, when, or who ruled is a note.
 
