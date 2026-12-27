@@ -853,7 +853,7 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
     suite_seconds_added = run_stats["suite_seconds_added"]
 
     card: Dict[str, Any] = {
-        "issue": issue_id, "base": base,
+        "issue": issue_id, "base": base, "range": "its merge into " + base if merged is not None else f"{base}..HEAD",
         "since": since.isoformat(), "until": until.isoformat(),
         "commits": len(commits), "chore_commits": chore,
         "comments": comments, "ruling_sections": rulings,
@@ -878,7 +878,7 @@ ROW_ORDER = ["commits", "chore_commits", "comments", "ruling_sections", "issue_k
 
 def format_scorecard(card: Dict[str, Any]) -> str:
     out = [f"## Loop scorecard — {card['issue']}", "",
-           f"Window {card['since'][:16]}Z → {card['until'][:16]}Z, commits `{card['base']}..HEAD`. "
+           f"Window {card['since'][:16]}Z → {card['until'][:16]}Z, commits `{card.get('range') or card['base'] + '..HEAD'}`. "
            "A cap exceeded needs a one-line justification in the PR.", "",
            "| metric | value | cap | status |", "|---|---|---|---|"]
     # PT-111 gate-1 ruling: a blocked attempt (guard-refused or wrong-path)

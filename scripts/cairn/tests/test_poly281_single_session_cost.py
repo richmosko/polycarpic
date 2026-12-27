@@ -178,6 +178,10 @@ class TheScorecardOfAMergedIssue(unittest.TestCase):
         self.assertEqual(card["commits"], 3)
         self.assertEqual(card["since"][:16], "2026-12-20T10:00")
         self.assertEqual(card["until"][:16], "2026-12-20T13:00")
+        self.assertIn("commits `its merge into main`", loop_stats.format_scorecard(card))
+
+    def test_an_open_loops_card_still_names_its_range(self):
+        self.assertIn("commits `main..HEAD`", loop_stats.format_scorecard(self.card("POLY-902")))
 
     def test_an_issue_with_no_merge_and_another_branch_checked_out_reads_as_before(self):
         card = self.card("POLY-902")

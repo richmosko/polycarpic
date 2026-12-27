@@ -370,5 +370,17 @@
    "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
   ],
   "must_match": "test_the_guards_table_names_the_check_that_does_not_run .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a merged issue's card says main..HEAD",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "\"range\": \"its merge into \" + base if merged is not None else f\"{base}..HEAD\",",
+  "replace": "\"range\": f\"{base}..HEAD\",",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_its_commits_and_window_come_from_its_merge .*(FAIL|ERROR)"
  }
 ]
