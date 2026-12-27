@@ -268,6 +268,13 @@ class TheLiveReceiverAcrossAMerge(unittest.TestCase):
             conn.request("POST", "/v1/metrics", body=json.dumps(_payload(points)), headers={"Content-Type": "application/json"})
             self.assertLess(conn.getresponse().status, 300)
 
+        def wait_for(total):
+            deadline = time.time() + 5
+            while time.time() < deadline:
+                if out.is_file() and sum(json.loads(l)["input"] for l in out.read_text(encoding="utf-8").splitlines() if l.strip()) >= total:
+                    return
+                time.sleep(0.02)
+
         try:
             deadline = time.time() + 5
             while True:
@@ -279,14 +286,13 @@ class TheLiveReceiverAcrossAMerge(unittest.TestCase):
                         self.fail(f"the receiver never listened: {proc.stderr.read() if proc.poll() is not None else ''}")
                     time.sleep(0.05)
             post({"s-lead": 1000})          # first export: on the loop's branch
+            # the receiver answers before it has handled the export, so wait for the first flush to land:
+            # the branch must not change under an export that is still being read
+            wait_for(1000)
             git(root, "checkout", "-q", "main")
             git(root, "merge", "-q", "--no-ff", "-m", "Merge pull request #1 from o/feature/poly-901-loop", "feature/poly-901-loop")
             post({"s-lead": 1500})          # next export: the branch changed, so this one flushes
-            deadline = time.time() + 5
-            while time.time() < deadline:
-                if out.is_file() and sum(json.loads(l)["input"] for l in out.read_text(encoding="utf-8").splitlines() if l.strip()) >= 2500:
-                    break
-                time.sleep(0.05)
+            wait_for(2500)
         finally:
             proc.kill()  # the rows under test are on disk already; a graceful stop would flush again
             proc.wait(timeout=5)
