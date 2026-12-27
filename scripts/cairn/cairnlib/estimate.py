@@ -726,6 +726,8 @@ def cmd_loop_stats(args: argparse.Namespace) -> int:
     tdir = Path(args.transcripts_dir) if args.transcripts_dir else _default_transcripts_dir(root)
     since = loop_stats.parse_ts(args.since) if args.since else None
     until = loop_stats.parse_ts(args.until) if args.until else None
+    if not getattr(args, "no_flush", False):
+        _flush_receiver_and_wait(root, data_dir / TOKEN_USAGE_REL)  # POLY-281: the card reads what is on disk
     try:
         card = loop_stats.scorecard(root, data_dir, args.id, base=args.base, since=since, until=until, transcripts_dir=tdir)
     except subprocess.CalledProcessError as e:

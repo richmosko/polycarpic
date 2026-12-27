@@ -545,7 +545,9 @@ class ReceiverState:
         # group_time_bounds instead (PT-89), not on these two directly.
         self.pending_min_ns: Optional[int] = None
         self.pending_max_ns: Optional[int] = None
-        self.last_issue_bucket: Optional[str] = None
+        # POLY-281: what the checkout resolved to (no milestone table) at the previous flush, or at the first
+        # export since start; see flush_bucket
+        self.branch_bucket: Optional[str] = None
         self.last_flush_monotonic: float = time.monotonic()
         self.lock = threading.RLock()
         # session_id -> resolved role (amendment B). Cached for the
@@ -630,6 +632,15 @@ def _current_branch(repo_root: Path) -> Optional[str]:
 def _loop_keying(repo_root: Path, prefix: str) -> Tuple[str, List[str]]:
     """POLY-265: `(prefix, open loop ids)` read from the tracker at flush time."""
     return prefix, open_loop_ids(repo_root / "process" / "cairn", prefix)
+
+
+def flush_bucket(issue_now: str, bucket_at_last_flush: Optional[str]) -> str:
+    """POLY-281: the issue one flush is credited to. What accrued since the previous flush was spent on the
+    branch checked out then, so when the checkout has changed since (the `git checkout main` after a merge),
+    this flush goes to the branch that was left, and the next one to the branch now."""
+    if bucket_at_last_flush is not None and bucket_at_last_flush != issue_now:
+        return bucket_at_last_flush
+    return issue_now
 
 
 def resolve_issue(
@@ -1003,7 +1014,6 @@ def flush(
         state.pending_min_ns = None
         state.pending_max_ns = None
         state.group_time_bounds = {}
-        state.last_issue_bucket = issue
         state.last_flush_monotonic = time.monotonic()
         return new_lines
 
@@ -2034,7 +2044,15 @@ def serve(
         # milestone), never per datapoint -- shared by the issue
         # resolution and the line-sort below rather than computed twice.
         milestone_windows_table = cairn.milestone_windows(branch_repo_root)
-        issue = resolve_issue(branch, prefix, hint, milestone_windows_table=milestone_windows_table)
+        issue_now = resolve_issue(branch, prefix, hint, milestone_windows_table=milestone_windows_table)
+        # POLY-281: `branch_bucket` is kept in the form `_on_export` can afford (no milestone table), so a
+        # left `main` is resolved to its milestone here, with this flush's table.
+        plain_now = resolve_issue(branch, prefix, hint)
+        left = state.branch_bucket
+        left_full = None
+        if left is not None and left != plain_now:
+            left_full = left if left != "main" else resolve_issue(None, prefix, hint, milestone_windows_table=milestone_windows_table)
+        issue = flush_bucket(issue_now, left_full)
         lines_written = 0
         try:
             lines_written = len(flush(state, out_path, issue, _now_iso(), roster=roster, transcripts_dir=transcripts_dir, milestone_windows_table=milestone_windows_table, loop_keying=_loop_keying(branch_repo_root, prefix)))
@@ -2052,6 +2070,7 @@ def serve(
         # exports -- expected <= ~5). Set here, unconditionally, AFTER the
         # call, regardless of what it returned or refused.
         state.last_flush_monotonic = time.monotonic()
+        state.branch_bucket = plain_now
         # Addendum §3: the liveness probe also runs "at each flush" -- an
         # independent backstop to the on-`end` reap, for the scenario
         # where EVERY session that ever registered crashed without ever
@@ -2084,7 +2103,10 @@ def serve(
         hint = _issue_hint_from_datapoints(state.series_meta.values())
         issue_now = resolve_issue(branch, prefix, hint)
         elapsed = time.monotonic() - state.last_flush_monotonic
-        if (state.last_issue_bucket is not None and issue_now != state.last_issue_bucket) or elapsed >= flush_interval:
+        # POLY-281: compared with `branch_bucket`, which is in the same form as `issue_now` (no milestone table)
+        # and is set by every flush. Before the first flush it is None, so the first export flushes at once,
+        # on the branch it arrived on.
+        if issue_now != state.branch_bucket or elapsed >= flush_interval:
             _do_flush()
 
     handler_cls = make_handler(state, transcripts_dir, on_export=_on_export)

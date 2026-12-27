@@ -39,6 +39,8 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 
 ## Gotchas
 
+- A server can answer a request before it has handled it. A test that changes state right after the answer races the handler: wait for the effect (the row on disk), then change state.
+- Read the line that says OK or FAILED, never only the count line. A test file was committed red after only its count line was read.
 - A docstring on a Python workflow test takes the place of the test's name on the result line of `-v` output, so a plant whose `must_match` names the test reads as a survivor. Use a comment.
 - A refusal test asserts the error code and the message, and has a passing case beside it. "It fails" also passes on a broken guard.
 - A refusal fixture must pass every other guard, or removing its own guard changes nothing.

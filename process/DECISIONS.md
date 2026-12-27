@@ -1657,6 +1657,6 @@ Add new decisions ABOVE this comment, newest first.
 - Stop and keep the roster for everything.
 **Accepted without evidence:** no Full-size loop, design-first page or multi-specialist work ran in the pilot; no second role read a pilot change; nobody looked at a screen; every session ran on Fable; the domain skills do not exist yet; and no fault after merge is known only because the oldest pilot merge is under a day old and two of the changes are not confirmed on staging.
 **Approved by:** Richard Mosko
-**Scope of the second read:** first written as auth, tenancy, ledger and migrations; the Principal added secrets and imports the same day ("yes, cover secrets and imports too"). It holds for the interim `seceng` read and for POLY-293.
+**Scope of the second read:** first written as auth, tenancy, ledger and migrations; the Principal added secrets and imports the same day ("yes, cover secrets and imports too"). It holds for the interim `seceng` read and for POLY-293. On 2026-12-27, with POLY-293 (PR #295), the Principal kept one more trigger the reviewer had proposed: a `high` change that lists a path under `docs/SECURITY/` also gets the security read, because that document is where a risk acceptance is written ("merge it", to the question naming the trigger).
 **Supersedes:** the roster's phase and tier rules, as each conversion issue lands; the merge rules of 2026-12-25 (POLY-276) stand.
 
