@@ -68,7 +68,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 
 1. Tick each criterion with its proof: `- [x] <text, unchanged> — <file>: <test name>`. A criterion that cannot be met yet stays `- [ ]` with ` — deferred to <ID>` and a comment saying why.
 2. If a doc's `index.html` changed, render its PDF in CI (`/export-doc`) and commit the PDF alone.
-3. `pnpm pre-pr` on the committed head, then `git push origin HEAD`.
+3. `pnpm pre-pr` on the committed head, then `git push origin HEAD`. A change under `scripts/cairn/dashboard/` has three more checks first: `references/closing.md`.
 4. `gh pr create --head <branch>` with the body from `assets/pr-body.md`.
 5. **The closing commit, before the CI run that counts:** `scripts/cairn/cairn set <ID> status=done pr=<url>`, a comment with the PR link, and `## Active Feature` in STATE set to `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` with one `- **Next:**` line. `scripts/cairn/cairn check` must print `ok`. Commit, push.
 6. Wait for the checks on that head: `gh pr checks <n> --watch --interval 60`, in the background. A red run: read the failing step, fix, push. The same test red twice is a class of fault, not bad luck.
@@ -95,7 +95,9 @@ Always a merge commit, never a squash. `BEHIND` means `main` moved: merge `main`
 1. `git checkout main`, `git pull --ff-only origin main`.
 2. Watch the push `build` run on the merge sha to its end before saying anything about staging: `gh run list --branch main --event push`.
 3. If the change touched `infra/ops/` or `infra/deploy/`, the box needs `infra/ops/install.sh`: say so, and run it only with the Principal's go-ahead and `ssh-add`.
-4. If the change touched the receiver's engine (`scripts/cairn/otel_receiver.py`, `scripts/cairn/cairnlib/`), restart it as `/merge-pr` step 3 describes.
+4. `bash .claude/skills/work-issue/scripts/metrics_sync.sh <the merged branch>` pushes this machine's timings and token records to the `metrics` branch. A `refused` answer is fixed now: until it runs, the records exist on this machine only.
+5. If the change touched the receiver's engine (`scripts/cairn/otel_receiver.py`, `scripts/cairn/backfill_tokens.py`, `scripts/cairn/cairn.py`, `scripts/cairn/worktree_root.py`, `scripts/cairn/cairnlib/`), restart it: `references/closing.md`.
+6. A milestone's last issue, a release, or a pull request that is parked: `references/closing.md`.
 
 ## 8. Capture
 
@@ -104,11 +106,15 @@ Before the session ends, for each mistake you had to correct and each rule you f
 - **First time:** add one line to the Gotchas of the skill that should have prevented it. No such skill: note it on the issue as a gap.
 - **Second time** (the line is already there and was missed again): it becomes a script or a CI check before this issue closes. If no check can catch it, mark the line `(prose only)`.
 
-Record on the issue, for the pilot's comparison: minutes to an open PR, cost (`scripts/cairn/cairn loop-stats <ID>`), commits, CI runs, and how many times the Principal was asked something.
+Record the loop on the pull request, after the merge and the metrics sync: `scripts/cairn/cairn loop-stats <ID> | gh pr comment <n> --body-file -`, with one line above it for minutes to an open PR, CI runs, and how many times the Principal was asked something. `main` is protected, so a record written to the issue file after the merge has no branch to ride.
 
 ## What always needs the Principal
 
 A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings file change, handed over as one command. A merge of a pull request the script calls high. A forced or destructive git action.
+
+## The tracker's guards
+
+What each push, commit and tracker guard does with one writer, and the one check that does not run for the session's own commits: `references/guards.md`.
 
 ## Gotchas
 
