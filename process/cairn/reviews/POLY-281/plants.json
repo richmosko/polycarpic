@@ -1,0 +1,386 @@
+[
+ {
+  "name": "a session title is read as a teammate name",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "    if agent_setting is None and agent_name in titles:\n        agent_name = None\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_a_title_the_session_was_given_is_no_agent_name .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a named reviewer with an agent type loses its name",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "if agent_setting is None and agent_name in titles:",
+  "replace": "if agent_name in titles:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_a_name_with_an_agent_type_is_kept_whatever_the_title .*(FAIL|ERROR)"
+ },
+ {
+  "name": "any agent name on a titled session is dropped",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "if agent_setting is None and agent_name in titles:",
+  "replace": "if agent_setting is None and titles:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_a_name_that_is_not_the_title_is_kept .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a reviewer named for a loop is not credited to it",
+  "file": "scripts/cairn/cairnlib/loopkey.py",
+  "find": "if outside_roster and m and m.group(2).isascii() and f\"{prefix}-{int(m.group(2))}\" in open_set:",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_a_reviewer_named_for_an_open_loop_is_credited_to_it .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a reviewer is credited to a loop that is not open",
+  "file": "scripts/cairn/cairnlib/loopkey.py",
+  "find": "and f\"{prefix}-{int(m.group(2))}\" in open_set:",
+  "replace": "and True:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_any_other_name_outside_the_roster_follows_the_leads_rules .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a name outside the roster falls back to the flush branch",
+  "file": "scripts/cairn/cairnlib/loopkey.py",
+  "find": "    if not agent_name or outside_roster:",
+  "replace": "    if not agent_name:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_any_other_name_outside_the_roster_follows_the_leads_rules .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a roster stem with a bad suffix is treated as the lead",
+  "file": "scripts/cairn/cairnlib/loopkey.py",
+  "find": "agent_name == stem or agent_name.startswith(stem + \"-\") for stem in roster",
+  "replace": "agent_name == stem for stem in roster",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_a_roster_name_is_judged_as_before .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the closing commit ends the loop",
+  "file": "scripts/cairn/cairnlib/loopkey.py",
+  "find": "_OPEN_STATUSES + (\"done\",)",
+  "replace": "_OPEN_STATUSES",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_closing_commit_does_not_end_the_loop .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a merged branch still counts as a loop",
+  "file": "scripts/cairn/cairnlib/loopkey.py",
+  "find": "        if _merged_into_main(repo_root, ref.strip()):\n            continue\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_merge_ends_it .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a flush after a branch change goes to the branch now",
+  "file": "scripts/cairn/otel_receiver.py",
+  "find": "    if bucket_at_last_flush is not None and bucket_at_last_flush != issue_now:\n        return bucket_at_last_flush\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_what_accrued_is_credited_to_the_branch_that_was_left .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the receiver does not use the rule",
+  "file": "scripts/cairn/otel_receiver.py",
+  "find": "issue = flush_bucket(issue_now, left_full)",
+  "replace": "issue = issue_now",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_loops_tail_is_credited_to_the_loop_not_to_main .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the receiver does not record the branch at its first export",
+  "file": "scripts/cairn/otel_receiver.py",
+  "find": "        if state.branch_bucket is None:\n            state.branch_bucket = issue_now  #",
+  "replace": "        if False:\n            state.branch_bucket = issue_now  #",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_loops_tail_is_credited_to_the_loop_not_to_main .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a branch change does not flush until the interval",
+  "file": "scripts/cairn/otel_receiver.py",
+  "find": "if issue_now != state.branch_bucket or elapsed >= flush_interval:",
+  "replace": "if elapsed >= flush_interval:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_loops_tail_is_credited_to_the_loop_not_to_main .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a merged issue is read from main..HEAD",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "    merged = merged_range(repo_root, issue_id, base)\n",
+  "replace": "    merged = None\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_its_commits_and_window_come_from_its_merge .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the merge of POLY-9011 is taken for POLY-901",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "(?![0-9.])\")\n    try:\n        head",
+  "replace": "\")\n    try:\n        head",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_its_commits_and_window_come_from_its_merge .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the window of a merged issue runs to now",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "        if until is None:\n            until = parse_ts(merged_at)\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_its_commits_and_window_come_from_its_merge .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the merge is looked up while the loop's own branch is checked out",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "        if branch_re.match(head.lower()):\n            return None\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_on_its_own_unmerged_branch_the_range_is_the_branch .*(FAIL|ERROR)"
+ },
+ {
+  "name": "loop-stats reads the file without a flush",
+  "file": "scripts/cairn/cairnlib/estimate.py",
+  "find": "    if not getattr(args, \"no_flush\", False):\n        _flush_receiver_and_wait(root, data_dir / TOKEN_USAGE_REL)  # POLY-281",
+  "replace": "    if False:\n        _flush_receiver_and_wait(root, data_dir / TOKEN_USAGE_REL)  # POLY-281",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_receiver_is_flushed_before_the_card_is_read .*(FAIL|ERROR)"
+ },
+ {
+  "name": "--no-flush flushes anyway",
+  "file": "scripts/cairn/cairnlib/estimate.py",
+  "find": "    if not getattr(args, \"no_flush\", False):\n        _flush_receiver_and_wait(root, data_dir / TOKEN_USAGE_REL)  # POLY-281",
+  "replace": "    if True:\n        _flush_receiver_and_wait(root, data_dir / TOKEN_USAGE_REL)  # POLY-281",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_no_flush_skips_it .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the push guard refuses an author who holds no issue",
+  "file": "scripts/cairn/cairnlib/hooks_push.py",
+  "find": "                if email.endswith(AGENT_EMAIL_SUFFIX):",
+  "replace": "                if True:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_later_pushes_pass_for_any_path_with_no_sub_issue_and_no_paths .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the push guard lets a roster agent with no issue through",
+  "file": "scripts/cairn/cairnlib/hooks_push.py",
+  "find": "                if email.endswith(AGENT_EMAIL_SUFFIX):",
+  "replace": "                if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_an_agent_identity_with_no_issue_is_still_refused_on_the_same_branch .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a failed metrics push reports synced",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "git -C \"$m\" push -q origin HEAD:metrics >/dev/null 2>&1 || { echo \"refused: could not push the metrics branch\"; exit 1; }",
+  "replace": "git -C \"$m\" push -q origin HEAD:metrics >/dev/null 2>&1",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_a_push_that_fails_is_refused_not_reported_as_synced .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the sync runs in a folder that is no worktree",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "if [ ! -f \"$m/.git\" ]; then",
+  "replace": "if false; then",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_a_folder_that_is_no_worktree_is_refused_and_says_what_to_run .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the sync commits nothing",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "git -C \"$m\" commit -q -m \"metrics: work-issue sync\" -- test-runs.jsonl token-usage.jsonl >/dev/null 2>&1 || true\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_new_lines_reach_the_metrics_branch_on_origin .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the sync pushes without pulling",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "git -C \"$m\" pull -q --no-rebase origin metrics >/dev/null 2>&1 || { echo \"refused: could not pull the metrics branch; read git -C process/cairn/metrics status\"; exit 1; }\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_lines_pushed_from_elsewhere_are_kept_beside_ours .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the metrics sync is no longer a step",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "4. `bash .claude/skills/work-issue/scripts/metrics_sync.sh <the merged branch>` pushes",
+  "replace": "4. Optionally, `bash .claude/skills/work-issue/scripts/metrics_sync.sh <the merged branch>` pushes",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_the_metrics_sync_is_a_step_after_the_merge .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the restart list loses an engine file",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "`scripts/cairn/backfill_tokens.py`, `scripts/cairn/cairn.py`, `scripts/cairn/worktree_root.py`, `scripts/cairn/cairnlib/`), restart it",
+  "replace": "`scripts/cairn/cairn.py`, `scripts/cairn/worktree_root.py`, `scripts/cairn/cairnlib/`), restart it",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_the_receiver_restart_names_every_engine_file_and_no_other_skill .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the restart need not end on a current engine",
+  "file": ".claude/skills/work-issue/references/closing.md",
+  "find": "`--status` must print `engine: current`.",
+  "replace": "Check `--status`.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_the_restart_is_written_out_and_must_end_on_a_current_engine .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the dashboard checks lose the type check",
+  "file": ".claude/skills/work-issue/references/closing.md",
+  "find": "( cd scripts/cairn/dashboard && node ./node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.app.json )\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_the_dashboard_checks_are_named_before_the_push .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the loop record goes back to the issue file",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "`scripts/cairn/cairn loop-stats <ID> | gh pr comment <n> --body-file -`",
+  "replace": "`scripts/cairn/cairn loop-stats <ID>` on the issue",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_the_loop_record_goes_on_the_pull_request .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a release may be tagged unasked",
+  "file": ".claude/skills/work-issue/references/closing.md",
+  "find": "Ask the Principal first; never tag unasked.",
+  "replace": "Tag it.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_a_release_is_never_tagged_unasked .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the table hides the check that does not run",
+  "file": ".claude/skills/work-issue/references/guards.md",
+  "find": "Runs only for a judged author, so not for the session. Unchecked here:",
+  "replace": "Runs as before.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_the_guards_table_names_the_check_that_does_not_run .*(FAIL|ERROR)"
+ }
+]
