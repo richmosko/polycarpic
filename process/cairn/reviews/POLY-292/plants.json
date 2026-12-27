@@ -1,0 +1,206 @@
+[
+ {
+  "name": "a red shard passes",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    if all(j.get(\"conclusion\") == \"success\" for j in db):",
+  "replace": "    if any(j.get(\"conclusion\") == \"success\" for j in db):",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_one_red_shard_refuses_and_names_it .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a running shard is not looked at",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    if running:\n        return False, \"still running: \" + \", \".join(running)\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_shard_still_running_refuses .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a run with no db job passes",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "        return False, \"the run has no db job\"",
+  "replace": "        return True, \"the run has no db job\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_run_with_no_db_job_refuses .*(FAIL|ERROR)"
+ },
+ {
+  "name": "skipped db passes whatever the filter job says",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "        if len(filt) == 1 and filt[0].get(\"status\") == \"completed\" and filt[0].get(\"conclusion\") == \"success\":",
+  "replace": "        if True:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_db_skipped_by_the_change_filter_passes_only_when_the_filter_job_is_green .*(FAIL|ERROR)"
+ },
+ {
+  "name": "some shards skipped count as skipped",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    if all(j.get(\"conclusion\") == \"skipped\" for j in db):",
+  "replace": "    if any(j.get(\"conclusion\") == \"skipped\" for j in db):",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_some_shards_skipped_beside_green_ones_refuses .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a run on another commit counts",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    runs = [r for r in json.loads(out or \"[]\") if r.get(\"headSha\") == sha]",
+  "replace": "    runs = json.loads(out or \"[]\")",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_green_run_on_an_earlier_commit_does_not_count .*(FAIL|ERROR)"
+ },
+ {
+  "name": "an unpushed head is accepted",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    if pushed != head:",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_head_that_is_not_pushed_refuses_before_asking_github .*(FAIL|ERROR)"
+ },
+ {
+  "name": "uncommitted tracked changes are accepted",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    if git(\"status\", \"--porcelain\", \"--untracked-files=no\"):",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_an_uncommitted_change_to_a_tracked_file_refuses .*(FAIL|ERROR)"
+ },
+ {
+  "name": "tests/db is not a gated folder",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "FOLDERS = (\"packages/\", \"tests/db/\")",
+  "replace": "FOLDERS = (\"packages/\",)",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_change_under_packages_or_tests_db_needs_the_database_jobs .*(FAIL|ERROR)"
+ },
+ {
+  "name": "every path is gated",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    return any(p.startswith(FOLDERS) for p in paths)",
+  "replace": "    return bool(paths)",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_other_paths_do_not .*(FAIL|ERROR)"
+ },
+ {
+  "name": "no run means pass",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "            return \"refused\", f\"no CI run for {head[:9]}: run again with --dispatch\"",
+  "replace": "            return \"pass\", \"no run\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_no_run_for_the_head_refuses .*(FAIL|ERROR)"
+ },
+ {
+  "name": "dispatch sends no base",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "        run([\"gh\", \"workflow\", \"run\", WORKFLOW, \"--ref\", branch, \"-f\", f\"base={base}\"])",
+  "replace": "        run([\"gh\", \"workflow\", \"run\", WORKFLOW, \"--ref\", branch])",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_dispatch_starts_ci_on_the_branch_from_the_merge_base_and_passes_when_green .*(FAIL|ERROR)"
+ },
+ {
+  "name": "dispatch always starts a run",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    if not runs:\n        if not dispatch:",
+  "replace": "    if True:\n        if not dispatch:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_dispatch_does_not_start_a_second_run_when_one_exists_for_the_head .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a run that never appears passes",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "            return \"refused\", f\"the dispatched run for {head[:9]} never appeared\"",
+  "replace": "            return \"pass\", \"x\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_dispatch_refuses_when_no_run_ever_appears .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a failing gh is a pass",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "        print(f\"error\\n{e}\")\n        return 2",
+  "replace": "        print(\"pass\")\n        return 0",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_failing_gh_is_an_error_not_a_pass .*(FAIL|ERROR)"
+ },
+ {
+  "name": "refused exits 0",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "    return 0 if answer in (\"pass\", \"not-needed\") else 1",
+  "replace": "    return 0",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_a_red_shard_refuses .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the skill sentence is removed",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "Before the review, push and run `python3 -I .claude/skills/work-issue/scripts/db_gate.py --dispatch`",
+  "replace": "Run `db_gate.py`",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate 2>&1"
+  ],
+  "must_match": "test_work_issue_runs_the_script_before_the_review .*(FAIL|ERROR)"
+ }
+]
