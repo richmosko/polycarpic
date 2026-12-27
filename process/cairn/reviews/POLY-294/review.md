@@ -26,6 +26,26 @@ Risk script: `high`, surfaces auth, gate (`docs/SECURITY/`) and tests. Two revie
 
 Controls it read: A-31 weakened against its new text (the two findings), C-87 kept, C-86 kept, C-11 and the session-SET lint kept. Accepted risks R-2 and R-24 unchanged.
 
+## Second reads: `7aff3b54e..f546ebe79`
+
+**General reviewer:** no blocking finding. Its blocking finding is fixed, and it found its seven first-read findings recorded truthfully.
+
+| Finding | Outcome |
+|---|---|
+| NOTE. The family titles still said "the role forms / transaction settings are not in the grammar" though one pattern refuses them all | Fixed: the titles name the one pattern |
+| NOTE. "BetterAuth sends none" could not be confirmed from `node_modules` | Checked by the author: no SET or RESET statement text in the JavaScript of `better-auth` 1.7.18, its `@better-auth` packages or the Postgres path of `kysely` 0.29.8 (710 files; the one hit is Kysely's MySQL driver). The whole database suite, which runs BetterAuth's flows through the pool, is the run that proves it |
+| NOTE. The PDFs are not in the range | Rendered in CI and committed before the last run |
+
+**Security reviewer, against SECURITY 1.80.0:** no blocking finding. Both first-read blockers closed; A-31 and ARCH §3.1c match the code. Controls: A-31 kept, C-87 kept (now names `routing-pool.ts`), C-86 and C-11 kept. R-2 and R-24 unchanged.
+
+| Finding | Outcome |
+|---|---|
+| NOTE. Its first blocker also named the `U&"…"` name form, which this record listed only under the general reviewer | Said here: both reviewers found it; closed and tested |
+| NOTE. The `U&` role case sat in the list titled for transaction control | Moved to the role list |
+| NOTE. The reviewed sha was a placeholder | Filled below |
+
+Not checked by either: nothing was run; the plants were read by name (the author ran them: 16 of 16); the lint on the no-space form; ARCH beyond its paragraph.
+
 ## A test expectation that changed
 
 `packages/auth/src/routing-pool.test.ts` (POLY-251) listed `set local statement_timeout = 5`, bare and behind a comment, among ordinary statements that pass. It pinned that the hidden-command check was not too wide; nothing in `packages/auth` or `apps/auth` sends a SET through the pool. Those three texts are now refused, and are listed under "a transaction-local SET is refused too".

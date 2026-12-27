@@ -18,10 +18,10 @@ Found by the security reviewer's trial read of POLY-251's merged range (`process
 **Effort:** S.
 
 ## Acceptance criteria
-- [ ] C-87's "Tested by" names the text that still proves extended mode on the routing-pool handle (`SELECT 1; SELECT 2`), and says a text with a later transaction command is refused by the pool itself.
-- [ ] A-31 states the pool's closed grammar and the hidden-command refusal, or points at ARCH §3.1c for it.
-- [ ] Decide, and record, whether the pool should also refuse the setting forms of transaction control and `SET ROLE` / `SET SESSION AUTHORIZATION` (first-word visible today, not in the list).
-- [ ] The refusal's message no longer carries the start of the refused text, or a reason it may is recorded.
+- [x] C-87's "Tested by" names the text that still proves extended mode on the routing-pool handle (`SELECT 1; SELECT 2`), and says a text with a later transaction command is refused by the pool itself. — docs/SECURITY/index.html C-87 "Tested by"; the proof it names is tests/db/identity-marker.test.ts: (i)(b) the routing-pool handle inside withSession
+- [x] A-31 states the pool's closed grammar and the hidden-command refusal, or points at ARCH §3.1c for it. — docs/SECURITY/index.html A-31 (Connection); docs/ARCH/index.html §3.1c
+- [x] Decide, and record, whether the pool should also refuse the setting forms of transaction control and `SET ROLE` / `SET SESSION AUTHORIZATION` (first-word visible today, not in the list). — decided: refused, every SET and RESET (plan and review on this issue; SECURITY A-31). packages/auth/src/routing-pool.test.ts: a SET or RESET is refused, whatever it sets (POLY-294); tests/db/auth-routing-pool.test.ts: no SET or RESET reaches Postgres through the pool inside a transaction of ours (POLY-294)
+- [x] The refusal's message no longer carries the start of the refused text, or a reason it may is recorded. — packages/auth/src/routing-pool.test.ts: the refusal does not carry the refused text (POLY-294)
 
 ## Comments
 

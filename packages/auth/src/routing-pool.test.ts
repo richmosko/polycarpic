@@ -138,18 +138,16 @@ describe('a SET or RESET is refused, whatever it sets (POLY-294)', () => {
   };
 
   // Each list below is one family of what a SET can do. Mutant for all of them: SET dropped from the refused first words.
-  it.each([j(S, 'ROLE', 'poly_app'), j(S, 'SESSION', 'ROLE', 'poly_app'), j(L, 'ROLE', 'poly_app'), j(L, 'role', '=', "'poly_app'"), j(L, 'role', 'TO', 'poly_app'), j('set', 'local', 'Role', 'none')])(
-    'a role change is refused: %j  [red if: the role forms are not in the grammar]', refusedNow);
+  it.each([j(S, 'ROLE', 'poly_app'), j(S, 'SESSION', 'ROLE', 'poly_app'), j(L, 'ROLE', 'poly_app'), j(L, 'role', '=', "'poly_app'"), j(L, 'role', 'TO', 'poly_app'), j('set', 'local', 'Role', 'none'), j(L, 'U&"\\0072ole"', '=', "'poly_app'")])(
+    'a role change is refused: %j  [red if: SET is not a refused first word]', refusedNow);
 
-  // Mutant: the session-authorization arm dropped, in its two-word or its one-word spelling.
   it.each([j(S, 'SESSION', 'AUTHORIZATION', 'poly_app'), j(L, 'SESSION', 'AUTHORIZATION', 'poly_app'), j(L, 'session_authorization', '=', "'poly_app'"), j(L, 'SESSION', 'AUTHORIZATION', 'DEFAULT')])(
-    'a session-authorization change is refused: %j  [red if: the session-authorization forms are not in the grammar]', refusedNow);
+    'a session-authorization change is refused: %j  [red if: SET is not a refused first word]', refusedNow);
 
-  // Mutant: the transaction-setting arm dropped.
   it.each([j(L, 'transaction_read_only', '=', 'on'), j(L, 'transaction_isolation', 'TO', "'serializable'"), j(L, 'transaction_deferrable', '=', 'on'), j(L, 'default_transaction_read_only', '=', 'on'), j(L, 'DEFAULT_TRANSACTION_ISOLATION', '=', "'serializable'"),
     // the command forms after LOCAL, and a name spelled as a Unicode-escaped identifier
-    j(L, 'TRANSACTION', 'READ', 'ONLY'), j(L, 'TRANSACTION', 'ISOLATION', 'LEVEL', 'SERIALIZABLE'), j(L, 'SESSION', 'CHARACTERISTICS', 'AS', 'TRANSACTION', 'READ', 'ONLY'), j(L, 'U&"transaction_read_only"', '=', 'on'), j(L, 'U&"\\0072ole"', '=', "'poly_app'")])(
-    'the setting form of transaction control is refused: %j  [red if: the transaction settings are not in the grammar]', refusedNow);
+    j(L, 'TRANSACTION', 'READ', 'ONLY'), j(L, 'TRANSACTION', 'ISOLATION', 'LEVEL', 'SERIALIZABLE'), j(L, 'SESSION', 'CHARACTERISTICS', 'AS', 'TRANSACTION', 'READ', 'ONLY'), j(L, 'U&"transaction_read_only"', '=', 'on')])(
+    'the setting form of transaction control is refused: %j  [red if: SET is not a refused first word]', refusedNow);
 
   // Mutant: a SET without LOCAL let through.
   it.each([j(S, 'search_path', '=', 'pg_temp'), j(S, 'statement_timeout', '=', '5'), j(S, 'SESSION', 'statement_timeout', '=', '5'), j(S, 'TIME', 'ZONE', "'UTC'"), j('set', 'search_path', 'to', 'pg_temp')])(
