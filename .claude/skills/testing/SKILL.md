@@ -39,6 +39,7 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 
 ## Gotchas
 
+- A docstring on a Python workflow test takes the place of the test's name on the result line of `-v` output, so a plant whose `must_match` names the test reads as a survivor. Use a comment.
 - A refusal test asserts the error code and the message, and has a passing case beside it. "It fails" also passes on a broken guard.
 - A refusal fixture must pass every other guard, or removing its own guard changes nothing.
 - A check that something is absent is green on an empty page. It needs a planted fault.
