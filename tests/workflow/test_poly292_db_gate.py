@@ -230,7 +230,7 @@ class CommandLine(unittest.TestCase):
     def test_dispatch_starts_ci_on_the_branch_from_the_merge_base_and_passes_when_green(self) -> None:
         base = self.git("rev-parse", "main")
         sha = self.change("packages/a/x.ts")
-        self.runs(sha, run_id=9, name="runs-after-dispatch.json")
+        self.runs(sha, run_id=9, status="in_progress", name="runs-after-dispatch.json")  # so the script waits for it
         self.jobs(9, GREEN)
         r = self.gate("--dispatch")
         self.assertEqual((r.returncode, self.first(r)), (0, "pass"), r.stdout + r.stderr)
