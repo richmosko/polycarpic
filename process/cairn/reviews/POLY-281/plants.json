@@ -38,7 +38,7 @@
  {
   "name": "a reviewer named for a loop is not credited to it",
   "file": "scripts/cairn/cairnlib/loopkey.py",
-  "find": "if outside_roster and m and m.group(2).isascii() and f\"{prefix}-{int(m.group(2))}\" in open_set:",
+  "find": "if outside_roster and m and f\"{prefix}-{int(m.group(2))}\" in open_set:",
   "replace": "if False:",
   "test": [
    "sh",
@@ -264,18 +264,6 @@
   "must_match": "test_a_folder_that_is_no_worktree_is_refused_and_says_what_to_run .*(FAIL|ERROR)"
  },
  {
-  "name": "the sync commits nothing",
-  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
-  "find": "git -C \"$m\" commit -q -m \"metrics: work-issue sync\" -- test-runs.jsonl token-usage.jsonl >/dev/null 2>&1 || true\n",
-  "replace": "",
-  "test": [
-   "sh",
-   "-c",
-   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
-  ],
-  "must_match": "test_new_lines_reach_the_metrics_branch_on_origin .*(FAIL|ERROR)"
- },
- {
   "name": "the sync pushes without pulling",
   "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
   "find": "git -C \"$m\" pull -q --no-rebase origin metrics >/dev/null 2>&1 || { echo \"refused: could not pull the metrics branch; read git -C process/cairn/metrics status\"; exit 1; }\n",
@@ -382,5 +370,113 @@
    "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
   ],
   "must_match": "test_its_commits_and_window_come_from_its_merge .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a failed metrics commit reports synced",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "    || { echo \"refused: could not commit the new records; read git -C process/cairn/metrics status\"; exit 1; }",
+  "replace": "    || true",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_a_commit_that_fails_is_refused_not_reported_as_synced .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the sync commits nothing",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "if [ -n \"$(git -C \"$m\" status --porcelain -- test-runs.jsonl token-usage.jsonl 2>/dev/null)\" ]; then",
+  "replace": "if false; then",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_new_lines_reach_the_metrics_branch_on_origin .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a left main goes to a bare main bucket",
+  "file": "scripts/cairn/otel_receiver.py",
+  "find": "left_full = left if left != \"main\" else resolve_issue(None, prefix, hint, milestone_windows_table=milestone_windows_table)",
+  "replace": "left_full = left",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_what_was_spent_on_main_before_a_branch_goes_to_the_milestone .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the branch is recorded in its milestone form",
+  "file": "scripts/cairn/otel_receiver.py",
+  "find": "        state.branch_bucket = plain_now\n",
+  "replace": "        state.branch_bucket = issue_now\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_staying_on_main_does_not_flush_at_every_export .*(FAIL|ERROR)"
+ },
+ {
+  "name": "merges off main's own line are searched",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "\"log\", \"--merges\", \"--first-parent\", \"--format",
+  "replace": "\"log\", \"--merges\", \"--format",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_a_merge_of_main_into_the_branch_is_not_taken_for_the_issues_merge .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the oldest merge of the issue wins",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "    for line in log.splitlines():\n        sha, when, subject",
+  "replace": "    for line in reversed(log.splitlines()):\n        sha, when, subject",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_newest_merge_of_the_issue_wins .*(FAIL|ERROR)"
+ },
+ {
+  "name": "an until that was asked for is overridden",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "        if until is None:\n            until = parse_ts(merged_at)\n",
+  "replace": "        until = parse_ts(merged_at)\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_an_until_that_was_asked_for_is_kept .*(FAIL|ERROR)"
+ },
+ {
+  "name": "the card hides where the window ends",
+  "file": "scripts/cairn/loop_stats.py",
+  "find": "    if str(card.get(\"range\") or \"\").startswith(\"its merge\"):",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn/tests && python3 -m unittest -v test_poly281_single_session_cost test_poly281_single_session_guards test_loopkey 2>&1"
+  ],
+  "must_match": "test_the_card_says_where_the_window_ends_and_what_that_leaves_out .*(FAIL|ERROR)"
+ },
+ {
+  "name": "a dropped branch is left as an open loop",
+  "file": ".claude/skills/work-issue/references/closing.md",
+  "find": "A feature branch that is not merged counts as an open loop for as long as it exists, whatever its issue's status:",
+  "replace": "Leave the branch:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly281_work_issue_closing 2>&1"
+  ],
+  "must_match": "test_a_dropped_pull_request_does_not_leave_a_loop_open .*(FAIL|ERROR)"
  }
 ]

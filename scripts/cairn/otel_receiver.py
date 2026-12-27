@@ -545,7 +545,6 @@ class ReceiverState:
         # group_time_bounds instead (PT-89), not on these two directly.
         self.pending_min_ns: Optional[int] = None
         self.pending_max_ns: Optional[int] = None
-        self.last_issue_bucket: Optional[str] = None
         # POLY-281: what the checkout resolved to (no milestone table) at the previous flush, or at the first
         # export since start; see flush_bucket
         self.branch_bucket: Optional[str] = None
@@ -1015,7 +1014,6 @@ def flush(
         state.pending_min_ns = None
         state.pending_max_ns = None
         state.group_time_bounds = {}
-        state.last_issue_bucket = issue
         state.last_flush_monotonic = time.monotonic()
         return new_lines
 

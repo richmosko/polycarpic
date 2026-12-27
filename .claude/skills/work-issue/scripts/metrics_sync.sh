@@ -17,7 +17,11 @@ fi
 if [ -n "${1:-}" ] && [ -f "$top/scripts/cairn/ingest_ci_runs.py" ]; then
   python3 "$top/scripts/cairn/ingest_ci_runs.py" --branch "$1" >/dev/null 2>&1 || echo "warning: CI timings of $1 not ingested" >&2
 fi
-git -C "$m" commit -q -m "metrics: work-issue sync" -- test-runs.jsonl token-usage.jsonl >/dev/null 2>&1 || true
+if [ -n "$(git -C "$m" status --porcelain -- test-runs.jsonl token-usage.jsonl 2>/dev/null)" ]; then
+  git -C "$m" add -- test-runs.jsonl token-usage.jsonl >/dev/null 2>&1 \
+    && git -C "$m" commit -q -m "metrics: work-issue sync" -- test-runs.jsonl token-usage.jsonl >/dev/null 2>&1 \
+    || { echo "refused: could not commit the new records; read git -C process/cairn/metrics status"; exit 1; }
+fi
 git -C "$m" pull -q --no-rebase origin metrics >/dev/null 2>&1 || { echo "refused: could not pull the metrics branch; read git -C process/cairn/metrics status"; exit 1; }
 git -C "$m" push -q origin HEAD:metrics >/dev/null 2>&1 || { echo "refused: could not push the metrics branch"; exit 1; }
 echo "synced $(git -C "$m" rev-parse --short HEAD)"

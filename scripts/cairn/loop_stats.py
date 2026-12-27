@@ -881,6 +881,9 @@ def format_scorecard(card: Dict[str, Any]) -> str:
            f"Window {card['since'][:16]}Z → {card['until'][:16]}Z, commits `{card.get('range') or card['base'] + '..HEAD'}`. "
            "A cap exceeded needs a one-line justification in the PR.", "",
            "| metric | value | cap | status |", "|---|---|---|---|"]
+    if str(card.get("range") or "").startswith("its merge"):
+        # POLY-281: the receiver credits what was spent between the merge and the next checkout to the loop
+        out[2] += " The window ends at the merge: cost includes the steps after it, step and tool counts do not."
     # PT-111 gate-1 ruling: a blocked attempt (guard-refused or wrong-path)
     # is shown but never counted against the full_suite_runs cap, and gets
     # no cap of its own -- rename the executed-count row only when there is

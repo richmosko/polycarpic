@@ -80,6 +80,23 @@ class MetricsSync(unittest.TestCase):
         self.assertIn('"theirs"', merged)
         self.assertIn('"ours"', merged)
 
+    def test_a_commit_that_fails_is_refused_not_reported_as_synced(self) -> None:
+        m = self.with_metrics_worktree()
+        with open(m / "token-usage.jsonl", "a") as f:
+            f.write('{"n": 1}\n')
+        git_dir = Path(git(m, "rev-parse", "--absolute-git-dir").strip())
+        (git_dir / "index.lock").write_text("")   # another writer holds the index
+        r = sync(self.repo)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertTrue(r.stdout.startswith("refused: could not commit"), r.stdout)
+        self.assertNotIn('{"n": 1}', git(self.origin, "show", "metrics:token-usage.jsonl"))
+
+    def test_with_nothing_new_it_still_syncs(self) -> None:
+        self.with_metrics_worktree()
+        r = sync(self.repo)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(r.stdout.startswith("synced "), r.stdout)
+
     def test_a_folder_that_is_no_worktree_is_refused_and_says_what_to_run(self) -> None:
         (self.repo / "process" / "cairn" / "metrics").mkdir(parents=True)
         r = sync(self.repo)
@@ -144,6 +161,16 @@ class SkillText(unittest.TestCase):
 
     def test_the_loop_record_goes_on_the_pull_request(self) -> None:
         self.assertIn("`scripts/cairn/cairn loop-stats <ID> | gh pr comment <n> --body-file -`", self.skill)
+
+    def test_a_dropped_pull_request_does_not_leave_a_loop_open(self) -> None:
+        self.assertIn("A feature branch that is not merged counts as an open loop for as long as it exists, whatever its "
+                      "issue's status:", self.closing)
+        self.assertIn("both need their word", self.closing)
+
+    def test_every_path_the_closing_file_names_is_whole(self) -> None:
+        for rel in re.findall(r"`((?:scripts|\.claude)/[A-Za-z0-9_./-]+\.(?:sh|py))`", self.closing):
+            with self.subTest(rel):
+                self.assertTrue((REPO_ROOT / rel).is_file(), rel)
 
     def test_a_release_is_never_tagged_unasked(self) -> None:
         self.assertIn("Ask the Principal first; never tag unasked.", self.closing)

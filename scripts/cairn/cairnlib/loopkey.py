@@ -144,7 +144,7 @@ def attribute_session(
     m = _SUFFIX_RE.match(agent_name) if agent_name else None
     # a roster stem followed by anything (a suffix too long to be a loop, say) is still a teammate's name
     outside_roster = bool(agent_name) and not any(agent_name == stem or agent_name.startswith(stem + "-") for stem in roster)
-    if outside_roster and m and m.group(2).isascii() and f"{prefix}-{int(m.group(2))}" in open_set:
+    if outside_roster and m and f"{prefix}-{int(m.group(2))}" in open_set:
         # POLY-281: a built-in reviewer the session named for its loop (`reviewer-293`)
         return f"{prefix}-{int(m.group(2))}", "agent-suffix"
     if not agent_name or outside_roster:

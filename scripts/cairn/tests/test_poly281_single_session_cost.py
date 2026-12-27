@@ -180,6 +180,41 @@ class TheScorecardOfAMergedIssue(unittest.TestCase):
         self.assertEqual(card["until"][:16], "2026-12-20T13:00")
         self.assertIn("commits `its merge into main`", loop_stats.format_scorecard(card))
 
+    def test_the_card_says_where_the_window_ends_and_what_that_leaves_out(self):
+        text = loop_stats.format_scorecard(self.card("POLY-901"))
+        self.assertIn("The window ends at the merge: cost includes the steps after it, step and tool counts do not.", text)
+        self.assertNotIn("The window ends at the merge", loop_stats.format_scorecard(self.card("POLY-902")))
+
+    def test_an_until_that_was_asked_for_is_kept(self):
+        asked = datetime.datetime(2026, 12, 20, 12, 30, tzinfo=datetime.timezone.utc)
+        card = loop_stats.scorecard(self.root, self.data_dir, "POLY-901", until=asked, transcripts_dir=self.root / "none")
+        self.assertEqual(card["until"][:16], "2026-12-20T12:30")
+
+    def test_the_newest_merge_of_the_issue_wins(self):
+        git(self.root, "checkout", "-q", "-b", "feature/poly-901-again")
+        (self.root / "again.txt").write_text("x", encoding="utf-8")
+        git(self.root, "add", "-A")
+        self.commit("fix(POLY-901): again", "2026-12-23T10:00:00+00:00")
+        git(self.root, "checkout", "-q", "main")
+        self.merge("feature/poly-901-again", "Merge pull request #9 from o/feature/poly-901-again", "2026-12-23T11:00:00+00:00")
+        card = self.card("POLY-901")
+        self.assertEqual(card["commits"], 1)
+        self.assertEqual(card["until"][:16], "2026-12-23T11:00")
+
+    def test_a_merge_of_main_into_the_branch_is_not_taken_for_the_issues_merge(self):
+        # the branch was brought up to date with `main` (its subject names the branch), then merged under a
+        # subject that does not: no merge on main's own line names it, so the card reads as before
+        seed = git(self.root, "rev-list", "--max-parents=0", "main").strip()
+        git(self.root, "checkout", "-q", "-b", "feature/poly-903-behind", seed)
+        (self.root / "b.txt").write_text("x", encoding="utf-8")
+        git(self.root, "add", "-A")
+        self.commit("feat(POLY-903): work", "2026-12-24T10:00:00+00:00")
+        self.merge("main", "Merge branch 'main' into feature/poly-903-behind", "2026-12-24T11:00:00+00:00")
+        git(self.root, "checkout", "-q", "main")
+        self.merge("feature/poly-903-behind", "Land the work", "2026-12-24T12:00:00+00:00")
+        self.assertIsNone(loop_stats.merged_range(self.root, "POLY-903"))
+        self.assertEqual(self.card("POLY-903")["commits"], 0)
+
     def test_an_open_loops_card_still_names_its_range(self):
         self.assertIn("commits `main..HEAD`", loop_stats.format_scorecard(self.card("POLY-902")))
 
@@ -228,81 +263,124 @@ class LoopStatsAsksForAFlushFirst(unittest.TestCase):
         self.assertEqual(self.run_cmd(no_flush=True), ["card"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
+class LiveReceiver(unittest.TestCase):
+    """A running receiver in a fixture repository. `post` sends one export and `wait_for` waits until the token
+    file holds that many input tokens: the receiver answers before it has handled an export, so a test waits
+    for the effect before it changes the branch."""
 
-class TheLiveReceiverAcrossAMerge(unittest.TestCase):
-    """The wiring, not the rule: a running receiver, tokens spent on the loop's branch, the branch merged and
-    `main` checked out, then the next export. The loop is no longer open, so the rows go to the flush issue."""
-
-    def test_the_loops_tail_is_credited_to_the_loop_not_to_main(self):
-        import http.client
+    def start(self, with_milestone: bool = False):
         import os
         import socket
         import sys
         import time
-        from test_loopkey import SCRIPT_PATH, _payload, _transcript
+        from test_loopkey import SCRIPT_PATH, _transcript
 
-        root = helpers.make_empty_tmp_dir(self)
+        self.root = root = helpers.make_empty_tmp_dir(self)
         git(root, "init", "-q", "-b", "main")
         git(root, "config", "user.email", "t@example.com")
         git(root, "config", "user.name", "t")
-        data_dir = make_data_dir(root)
+        self.data_dir = data_dir = make_data_dir(root)
         for iid in ("POLY-901", "POLY-902"):
             write_issue(data_dir, iid, "backlog")
+        if with_milestone:
+            (data_dir / "milestones").mkdir(exist_ok=True)
+            (data_dir / "milestones" / "POLY-M9.md").write_text(
+                "---\nid: POLY-M9\ntitle: A milestone\nstatus: in-progress\nmajor: null\n---\n\nBody.\n", encoding="utf-8")
         git(root, "add", "-A")
         git(root, "commit", "-q", "-m", "seed")
-        git(root, "checkout", "-q", "-b", "feature/poly-901-loop")
-        write_issue(data_dir, "POLY-901", "done")
-        git(root, "commit", "-q", "-am", "closing commit")
         transcripts = root / "transcripts"
         transcripts.mkdir()
         _transcript(transcripts / "s-lead.jsonl", "s-lead", None)
-        out = root / "out" / "token-usage.jsonl"
-        out.parent.mkdir()
-        port = 47000 + (os.getpid() % 1000)
-        proc = subprocess.Popen(
-            [sys.executable, str(SCRIPT_PATH), "--port", str(port), "--out-file", str(out), "--repo-root", str(root),
+        self.out = root / "out" / "token-usage.jsonl"
+        self.out.parent.mkdir()
+        with socket.socket() as s:  # a port nobody holds, so parallel test files cannot collide
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        self.proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT_PATH), "--port", str(self.port), "--out-file", str(self.out), "--repo-root", str(root),
              "--transcripts-dir", str(transcripts), "--flush-interval", "3600"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(self.stop)
+        deadline = time.time() + 5
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                return
+            except OSError:
+                if time.time() > deadline:
+                    self.fail("the receiver never listened")
+                time.sleep(0.05)
 
-        def post(points):
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            conn.request("POST", "/v1/metrics", body=json.dumps(_payload(points)), headers={"Content-Type": "application/json"})
-            self.assertLess(conn.getresponse().status, 300)
+    def stop(self):
+        self.proc.kill()  # the rows under test are on disk already; a graceful stop would flush again
+        self.proc.wait(timeout=5)
+        self.proc.stdout.close()
+        self.proc.stderr.close()
 
-        def wait_for(total):
-            deadline = time.time() + 5
-            while time.time() < deadline:
-                if out.is_file() and sum(json.loads(l)["input"] for l in out.read_text(encoding="utf-8").splitlines() if l.strip()) >= total:
-                    return
-                time.sleep(0.02)
+    def post(self, points):
+        import http.client
+        from test_loopkey import _payload
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("POST", "/v1/metrics", body=json.dumps(_payload(points)), headers={"Content-Type": "application/json"})
+        self.assertLess(conn.getresponse().status, 300)
 
-        try:
-            deadline = time.time() + 5
-            while True:
-                try:
-                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-                    break
-                except OSError:
-                    if time.time() > deadline:
-                        self.fail(f"the receiver never listened: {proc.stderr.read() if proc.poll() is not None else ''}")
-                    time.sleep(0.05)
-            post({"s-lead": 1000})          # first export: on the loop's branch
-            # the receiver answers before it has handled the export, so wait for the first flush to land:
-            # the branch must not change under an export that is still being read
-            wait_for(1000)
-            git(root, "checkout", "-q", "main")
-            git(root, "merge", "-q", "--no-ff", "-m", "Merge pull request #1 from o/feature/poly-901-loop", "feature/poly-901-loop")
-            post({"s-lead": 1500})          # next export: the branch changed, so this one flushes
-            wait_for(2500)
-        finally:
-            proc.kill()  # the rows under test are on disk already; a graceful stop would flush again
-            proc.wait(timeout=5)
-            proc.stdout.close()
-            proc.stderr.close()
-        self.assertTrue(out.is_file(), "the branch change caused no flush")
-        rows = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()]
+    def rows(self):
+        if not self.out.is_file():
+            return []
+        return [json.loads(l) for l in self.out.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    def wait_for(self, total, timeout=5.0):
+        import time
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if sum(r["input"] for r in self.rows()) >= total:
+                return True
+            time.sleep(0.02)
+        return False
+
+
+class TheLiveReceiverAcrossAMerge(LiveReceiver):
+    def test_the_loops_tail_is_credited_to_the_loop_not_to_main(self):
+        # tokens spent on the loop's branch, the branch merged and `main` checked out, then the next export:
+        # the loop is no longer open, so the rows go to the flush issue
+        self.start()
+        git(self.root, "checkout", "-q", "-b", "feature/poly-901-loop")
+        write_issue(self.data_dir, "POLY-901", "done")
+        git(self.root, "commit", "-q", "-am", "closing commit")
+        self.post({"s-lead": 1000})
+        self.assertTrue(self.wait_for(1000))
+        git(self.root, "checkout", "-q", "main")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "Merge pull request #1 from o/feature/poly-901-loop", "feature/poly-901-loop")
+        self.post({"s-lead": 1500})
+        self.assertTrue(self.wait_for(2500), "the branch change caused no flush")
+        rows = self.rows()
         self.assertEqual({(r["issue"], r["role"]) for r in rows}, {("POLY-901", "team-lead")}, rows)
         self.assertEqual(sum(r["input"] for r in rows), 2500, rows)
+
+
+class TheLiveReceiverOnMainInsideAMilestone(LiveReceiver):
+    def test_what_was_spent_on_main_before_a_branch_goes_to_the_milestone(self):
+        import time
+        self.start(with_milestone=True)
+        self.post({"s-lead": 1000})                     # the first export flushes at once, on main
+        self.assertTrue(self.wait_for(1000))
+        self.post({"s-lead": 500})                      # still on main: no flush
+        time.sleep(0.3)
+        git(self.root, "checkout", "-q", "-b", "feature/poly-902-next")   # POLY-902 is backlog: no loop is open
+        self.post({"s-lead": 200})                      # the branch changed: what accrued goes to the branch left
+        self.assertTrue(self.wait_for(1700), self.rows())
+        self.assertEqual({r["issue"] for r in self.rows()}, {"milestone:POLY-M9"}, self.rows())
+
+    def test_staying_on_main_does_not_flush_at_every_export(self):
+        self.start(with_milestone=True)
+        self.post({"s-lead": 1000})
+        self.assertTrue(self.wait_for(1000))
+        self.post({"s-lead": 1500})
+        self.post({"s-lead": 1700})
+        self.assertFalse(self.wait_for(1001, timeout=0.6), self.rows())
+        self.assertEqual(len(self.rows()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

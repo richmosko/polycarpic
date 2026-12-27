@@ -26,8 +26,6 @@ python3 scripts/cairn/otel_receiver.py --status
 
 `--status` must print `engine: current`. `engine: stale` at any later time means a merge skipped this.
 
-If `git pull --ff-only` is refused over `process/cairn/metrics/token-usage.jsonl`, the receiver appended to it meanwhile: run `scripts/metrics_sync.sh`, then pull again.
-
 ## The issue was the last open one of its milestone
 
 `scripts/cairn/cairn ls --milestone <m>` shows no other open issue. In the closing commit, with the `done` flip:
@@ -52,4 +50,6 @@ The Principal curates and publishes the draft. `## Releases` in `process/STATE.m
 
 ## The pull request is parked or dropped
 
-`scripts/cairn/cairn set <ID> status=in-progress`, restore `## Active Feature` in STATE, commit on the branch. A fix after the `done` flip is pushed on top: `done` reaches `main` only with the merge.
+Parked: `scripts/cairn/cairn set <ID> status=in-progress`, restore `## Active Feature` in STATE, commit on the branch. A fix after the `done` flip is pushed on top: `done` reaches `main` only with the merge.
+
+Dropped: close the pull request and ask the Principal to let the branch go, on origin and here (`git push origin --delete <branch>`, `git branch -D <branch>`; both need their word). A feature branch that is not merged counts as an open loop for as long as it exists, whatever its issue's status: with a second one open, every later loop's own cost is filed under `lead-shared` and belongs to no loop's total.
