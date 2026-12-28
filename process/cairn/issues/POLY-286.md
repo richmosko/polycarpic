@@ -1,16 +1,16 @@
 ---
 id: POLY-286
 title: Doc versioning and PDF rule per PR
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-280, POLY-292, POLY-293]
-assignee: null
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
 created: 2026-12-25
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 Today a doc version bump and a PDF render ride most PRs; each costs a render run, a commit and a restart of CI. Decide whether a doc changes only when a boundary, invariant or control changes, and whether PDFs render at milestone close. Trimming the docs themselves is a separate, larger piece (L) and is filed only if the decision calls for it.
@@ -21,3 +21,30 @@ Today a doc version bump and a PDF render ride most PRs; each costs a render run
 - [ ] DECISIONS records the versioning rule and when PDFs render.
 - [ ] WORKFLOW and the finish skills follow the rule.
 - [ ] If the docs are to be trimmed, one issue per doc is filed, SECURITY first.
+
+## Comments
+
+### @team-lead — 2026-12-27
+
+Plan (`/work-issue`, one session). The rule is the Principal's: two questions go to them before anything is written into DECISIONS.
+
+**Measured on `main` at f6ca5a6fb:**
+- Of the last 60 merges, 32 changed a doc's `index.html`, and the same 32 changed a PDF.
+- 281 commits in the history touch a doc PDF. The five PDFs are 0.7 to 16 MB each (34 MB together), and the repository's pack is 1.45 GiB.
+- Each PDF change costs a `pdf` run (waited for), a fetch, a commit of its own, and one more full CI run on the pull request (about 14 minutes).
+- Nothing checks that a committed PDF matches its `index.html`; `pdf.yml` renders on every push that touches a render input.
+
+**Question 1, PDFs.** Options: (A) no PDF on a pull request; render and commit at milestone close and on request; (B) PDFs leave the repository, rendered on request only; (C) as today. Recommended: A.
+
+**Question 2, versioning.** Options: (A) a pull request edits a doc only when a boundary, an invariant, a control or an accepted risk changes, or when the doc would otherwise state something false; each such edit bumps the minor, as today; (B) as today (any substantive edit). Recommended: A.
+
+**Criteria and proof:**
+1. DECISIONS records both rules: a text test pins the entry's two sentences.
+2. WORKFLOW (Doc header section), `work-issue` step 5, `finish-feature` 1b, `finish-doc-update` step 2 and `export-doc` follow them: text tests.
+3. Doc trimming: filed only if the decision calls for it.
+
+**Files:** `process/DECISIONS.md`, `process/WORKFLOW.md`, `.claude/skills/{work-issue,finish-feature,finish-doc-update,export-doc,merge-pr}/SKILL.md`, a workflow text test, tracker and STATE.
+
+**Expected risk:** `high` (gate: DECISIONS, WORKFLOW, `.claude/`). One reviewer on Fable; the Principal's word at the merge.
+
+**Estimate:** 60 minutes, $8.

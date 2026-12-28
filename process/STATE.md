@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-296 (Merge gate as a script) merged 2026-12-28 via PR [#298](https://github.com/richmosko/polycarpic/pull/298) — no doc version changed._
-
-- **Next:** product or infra issues under `/work-issue`, with domain skills written as gaps show (POLY-282); POLY-295 (DB gate base) is the small follow-up in POLY-S; POLY-283 waits for POLY-282; POLY-257 waits for the Principal's names.
+- **Feature:** Doc versioning and PDF rule per PR
+- **Issue:** POLY-286 (cairn), under `/work-issue`
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-286-doc-version-pdf-rule`
+- **Started:** 2026-12-28
+- **Goal:** decide when a design doc changes and when its PDF renders, and make WORKFLOW and the finish skills follow it.
+- **Status:** In Progress, waiting for the Principal's two decisions
 
 ## Releases
 
