@@ -10,7 +10,7 @@ labels: [ledger]
 priority: P3
 pr: null
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-28
 ---
 
 From POLY-189, the items the Principal's cut list of 2026-12-17 leaves for when convenient. None changes what a user can do. No milestone yet.
@@ -30,3 +30,19 @@ From POLY-189, the items the Principal's cut list of 2026-12-17 leaves for when 
 
 ## Acceptance criteria
 - [ ] Each item above is done, or dropped with a reason.
+
+## Comments
+
+### @team-lead — 2026-12-28
+
+Read for the overnight run of 2026-12-28. The batch is not one unattended loop: of its twelve items only one is code that needs nobody's eye. Sorted:
+
+- **Done as POLY-300:** the amount parsers (four copies now, with the correction's).
+- **Need a migration (a database function or constraint changes):** the `crypto_wallet` key rename (also a one-way door: the Principal's decision), the exporter-name strip, the invisible characters in account names.
+- **Need the Principal's eye on a screen or a sentence:** the `busy` wording on eight screens, the Posted row cut off at phone width.
+- **Need a measurement first:** `app.has_role` once per statement (with POLY-200), search's one read per entity.
+- **Tests only, CI-only on this Mac:** the scratch server's log pin in `restore-lib.sh`; the permission-matrix deny cell.
+- **Code, wider than a tidy-up:** one owner for the rule-then-bank-category order (`rules.ts`, `list.ts`).
+- **Drop, with the issue's own reason:** the two-entity deadlock; no such writer exists.
+
+Nothing but the first is started. The issue stays open.
