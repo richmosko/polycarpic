@@ -1,6 +1,6 @@
 ---
 name: finish-doc-update
-description: Closes a doc-only update — commits the doc edits, regenerates the affected docs' PDF artifacts, pushes the `phase/*` branch, and opens a PR. Mirrors /finish-feature but lighter: no tracker issue update, no QA handshake. After this, run /merge-pr (or merge via GitHub UI) to land the changes on main.
+description: Closes a doc-only update — commits the doc edits, pushes the `phase/*` branch, and opens a PR. Mirrors /finish-feature but lighter: no tracker issue update, no QA handshake. After this, run /merge-pr (or merge via GitHub UI) to land the changes on main.
 ---
 
 # finish-doc-update
@@ -30,27 +30,11 @@ Add the standard Claude trailer per global git instructions:
 Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 ```
 
-### 2. Regenerate PDF artifacts
+### 2. No PDF step
 
-Doc PDFs live at `docs/<DOC>/<DOC>.pdf` and are committed to the repo so they render **inline on GitHub** (which won't render the raw `index.html`) and travel with the PR. Regenerate the ones this branch affects — no more, no less.
+Doc PDFs are rendered on request and never committed. `docs/*/*.pdf` is ignored by git; `/export-doc` makes one when the Principal asks to read or share a doc (DECISIONS 2026-12-28, POLY-286).
 
-1. **Determine affected docs** from the branch diff:
-   ```bash
-   git diff --name-only main...HEAD
-   ```
-   - Any `docs/_assets/**` or `docs/DESIGN/tokens.css` changed → **all four** docs (`PRD ARCH SECURITY DESIGN`): shared styling/tokens/fonts affect every doc's rendering.
-   - Otherwise → only the docs whose own `docs/<DOC>/index.html` changed.
-   - If neither a doc `index.html` nor a shared asset changed (e.g. only `process/*` or `CLAUDE.md`), **skip this step** — there's nothing to render. Note that in the PR body.
-
-2. **Generate in CI and fetch** — follow `/export-doc`: push the branch, wait for the `pdf` run, then `scripts/pdf-fetch.sh <run-id> <DOC ...>`.
-   - **If the run fails**, don't silently drop it. Read the failed step, and either fix it or proceed with the PR and clearly note the PDFs weren't regenerated. **Never fabricate a successful render.**
-
-3. **Commit the PDFs** as their own commit (keeps the binary churn separate from the source diff):
-   ```bash
-   git add docs/*/*.pdf
-   git commit -m "docs(<phase>): regenerate PDF artifacts"
-   ```
-   Skip the commit if `git status` shows no PDF changes.
+A pull request edits a design doc only when it changes a boundary, an invariant, a control or an accepted risk, or when the doc would otherwise state something false after the merge. Such an edit bumps the doc's minor version and its Last updated date in the same commit.
 
 ### 3. Push and open PR
 
@@ -65,7 +49,6 @@ No `-u`: it writes the shared `.git/config`. Then `gh pr create --head <branch>`
 - **Body:** include
   - A `## Summary` section (2–3 bullets — what changed and why)
   - A line: `**Type:** doc-only update (no tracker issue, no QA validation required)`
-  - A line noting the PDF artifacts: which docs were regenerated (or that PDF regen was skipped/failed, per Step 2)
   - The standard Claude footer
 
 Use a HEREDOC for the body.

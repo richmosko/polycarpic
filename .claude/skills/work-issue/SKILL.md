@@ -67,7 +67,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 ## 5. Pull request
 
 1. Tick each criterion with its proof: `- [x] <text, unchanged> — <file>: <test name>`. A criterion that cannot be met yet stays `- [ ]` with ` — deferred to <ID>` and a comment saying why.
-2. If a doc's `index.html` changed, render its PDF in CI (`/export-doc`) and commit the PDF alone.
+2. Docs: A pull request edits a design doc only when it changes a boundary, an invariant, a control or an accepted risk, or when the doc would otherwise state something false after the merge. Such an edit bumps the doc's minor version and its Last updated date in the same commit. No PDF is rendered or committed for a pull request (DECISIONS 2026-12-28, POLY-286).
 3. `pnpm pre-pr` on the committed head, then `git push origin HEAD`. A change under `scripts/cairn/dashboard/` has three more checks first: `references/closing.md`.
 4. `gh pr create --head <branch>` with the body from `assets/pr-body.md`.
 5. **The closing commit, before the CI run that counts:** `scripts/cairn/cairn set <ID> status=done pr=<url>`, a comment with the PR link, and `## Active Feature` in STATE set to `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` with one `- **Next:**` line. `scripts/cairn/cairn check` must print `ok`. Commit, push.
@@ -128,7 +128,7 @@ What each push, commit and tracker guard does with one writer, and the one check
 - The closing commit goes in before the last CI run. A commit pushed after the Principal's yes restarts every check.
 - Ledger dates run UTC: take the date for STATE and DECISIONS from `date -u`.
 - A design doc states what is, never what changed or when. Put history in the issue.
-- Doc PDFs are rendered by CI and fetched with `scripts/pdf-fetch.sh <run-id> <DOC>...`, never rendered on this Mac.
+- A doc PDF is made only when the Principal asks (`/export-doc`): rendered by CI, fetched with `scripts/pdf-fetch.sh <run-id> <DOC>...`, never rendered on this Mac, never committed.
 - A replace that runs to the next heading can delete the rest of a section. Print how many lines a replace removes before writing STATE.md.
 - zsh does not split an unquoted variable into words, and a `grep` that finds nothing ends an `&&` chain: run checks as separate commands.
 - In the main checkout, a vitest path filter also sweeps `.claude/worktrees/`: add `--exclude '.claude/**'`.

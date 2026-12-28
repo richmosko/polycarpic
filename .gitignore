@@ -79,3 +79,6 @@ docs/*/comments.md
 
 # written by build.yml or infra/ci/image.sh (POLY-100): never committed
 infra/release/images.env
+
+# Doc PDFs are rendered on request (/export-doc) and never committed (DECISIONS 2026-12-28, POLY-286).
+docs/*/*.pdf

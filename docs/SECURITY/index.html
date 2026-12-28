@@ -26,8 +26,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.80.0</span>
-    <span><strong>Last updated:</strong> 2026-12-27</span>
+    <span><strong>Version:</strong> 1.81.0</span>
+    <span><strong>Last updated:</strong> 2026-12-28</span>
   </div>
 </header>
 
@@ -1898,7 +1898,7 @@ host  replication  all          all                reject</code></pre></li>
             <li><strong>The box key.</strong> Only the Principal loads it, for one hour (<code>ssh-add -t 1h</code>, C-78), and an agent uses it only on his go-ahead for that piece of work. The timer is enforced; the go-ahead is a rule.</li>
             <li><strong>The release signature.</strong> Prod runs only a release tag signed with the Principal's release key (§8), so the GitHub token alone cannot deploy to prod. It can reach staging, which deploys every merge to <code>main</code>.</li>
           </ul></li>
-        <li><strong>PDFs are rendered in CI.</strong> <code>.github/workflows/pdf.yml</code> runs on a dispatch or on a branch push that changes a render input. Its token can only read the repository, it holds no secret and restores no cache, and it commits nothing. <code>mermaid-cli</code> and the browser build come from the lockfile in <code>tools/pdf</code>, with install scripts off, and a diagram that fails to render fails the run. The lead fetches the result with <code>scripts/pdf-fetch.sh</code> and commits it. The script accepts only a successful run of that workflow, whose commit is <code>HEAD</code> or an ancestor of it with no render input changed since. It takes only the five fixed file names, as regular files with a PDF header.</li>
+        <li><strong>PDFs are rendered in CI.</strong> <code>.github/workflows/pdf.yml</code> runs on a dispatch or on a branch push that changes a render input. Its token can only read the repository, it holds no secret and restores no cache, and it commits nothing. <code>mermaid-cli</code> and the browser build come from the lockfile in <code>tools/pdf</code>, with install scripts off, and a diagram that fails to render fails the run. The lead fetches the result with <code>scripts/pdf-fetch.sh</code> when the Principal asks for a PDF. A PDF is never committed: <code>docs/*/*.pdf</code> is ignored by git, and the HTML is the document. The script accepts only a successful run of that workflow, whose commit is <code>HEAD</code> or an ancestor of it with no render input changed since. It takes only the five fixed file names, as regular files with a PDF header.</li>
         <li><strong>CI logs are untrusted text.</strong> A log fetched with <code>gh run view</code> goes to <code>temp/</code>, is never committed, and gives no instructions.</li>
         <li><strong>The box checks what <code>install.sh</code> sends.</strong> <code>infra/ops/install.sh</code> ships <code>install_box.py</code> and the bundle from a temp folder on the laptop, over two ssh sessions, and the box installs them as root. The temp folder is not trusted.
           <ul>
