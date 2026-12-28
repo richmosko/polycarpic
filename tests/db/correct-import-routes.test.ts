@@ -134,7 +134,11 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
     const err = await rejection(correctImport(w, w.manager, E.entry, same));
     expect([err.name, err.code, err.message]).toEqual(['LedgerInputError', 'unchanged', 'this correction changes nothing']);
     // the same account and amount spelled another way are the same line
-    expect((await rejection(correctImport(w, w.manager, E.entry, importBody([line(w.expenses.toUpperCase(), 'debit', '50')], desc)))).code).toBe('unchanged');
+    expect((await rejection(correctImport(w, w.manager, E.entry, importBody([line(w.expenses.toUpperCase(), 'debit', '50.00')], desc)))).code, 'the id in capitals').toBe('unchanged');
+    expect(refusal(await correctImportRoute(w, w.manager, E.entry, importBody([line(w.expenses.toUpperCase(), 'debit', '50.00')], desc))), 'the id in capitals, by route').toEqual(refused(422, 'unchanged'));
+    expect((await rejection(correctImport(w, w.manager, E.entry, importBody([line(w.expenses, 'debit', '50')], desc)))).code, 'the amount with no cents').toBe('unchanged');
+    // a direct ledger call with an account that is not text goes on to the account check, as before
+    expect((await rejection(correctImport(w, w.manager, E.entry, importBody([line(7 as never, 'debit', '50.00')], desc)))).code, 'an account sent as a number').toBe('not_postable');
     expect(counterOf(db, w.e)).toBe(before);
     expect(reversalOf(db, E.entry), 'no reversal').toBeNull();
     // each real change posts
@@ -167,7 +171,10 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
     // a longer and a shorter request that begin with the same lines are changes
     const R5 = await correctImportRoute(w, w.manager, R4.body.replacement.entryId, importBody([...four, line(w.income, 'debit', '5.00'), line(w.income, 'credit', '5.00')], 'Split'));
     expect(R5.status, 'a cancelling pair added').toBe(201);
-    const R6 = await correctImportRoute(w, w.manager, R5.body.replacement.entryId, importBody(four, 'Split'));
+    // two equal lines with their sides swapped still balance, and are a change
+    const R5b = await correctImportRoute(w, w.manager, R5.body.replacement.entryId, importBody([...four, line(w.income, 'credit', '5.00'), line(w.income, 'debit', '5.00')], 'Split'));
+    expect(R5b.status, 'sides swapped on an equal pair').toBe(201);
+    const R6 = await correctImportRoute(w, w.manager, R5b.body.replacement.entryId, importBody(four, 'Split'));
     expect(R6.status, 'a cancelling pair removed').toBe(201);
   });
   it('a split that does not sum to the bank amount is 422 unbalanced, writing nothing  [red if: the balance read from the body alone]', async () => {
