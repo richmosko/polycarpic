@@ -49,7 +49,7 @@
 
   type Leg = { side: Side; amount: string; path: string; number: string | null; taxTag: string | null; bank: boolean };
 
-  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
+  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : 'A former member');
   const id = $derived(journalId(row.journalNumber));
   const glHref = $derived(entryLink(entityId, row.entryId, row.journalNumber));
   const bankPaths = $derived(new Set(row.bankLines.map((l) => l.path)));

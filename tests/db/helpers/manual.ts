@@ -40,7 +40,7 @@ export type EntryAccount = {
   normalSide: 'debit' | 'credit';
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 };
-export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
+export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' };
 /** Addendum 2: normalSide (the column) and inactive (inactive_at IS NOT NULL at read time) on every line, a viewer's too. */
 export type TrailLine = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: 'debit' | 'credit'; inactive: boolean };
 export type TrailEntry = { journalNumber: string; role: 'original' | 'reversal'; postingDate: string; postedBy: PostedBy; postedAt: string; lines: TrailLine[] };

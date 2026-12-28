@@ -61,7 +61,7 @@
   } = $props();
   /** The badge on an imported row whose entry replaced an earlier one: Ungrouped when the original went to more than one entry. */
   const badgeOf = (r: PostedRow) => (wasCombined(r.trail) ? 'Combined' : wasUngrouped(depthOne(r.trail).find((t) => t.role === 'original')) ? 'Ungrouped' : 'Corrected');
-  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
+  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : 'A former member');
   const ICON = { entry: 'pen-line', opening: 'flag', adjustment: 'scale' } as const;
   const isManual = (r: PostedRow | ManualRow): r is ManualRow => (r as { kind?: string }).kind === 'manual';
   const keyOf = (r: PostedRow | ManualRow) => (isManual(r) ? r.entryId : r.rawTransactionId);

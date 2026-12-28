@@ -35,15 +35,13 @@ export const ROLE_LABEL: Record<Role, string> = { viewer: 'Viewer', manager: 'Ma
 
 export const CHOOSE_TYPE = 'Choose a type.';
 export const ONLY_YOU = 'Only you. Invite someone, or create a Person, Trust, Business, Household or Holding to share.';
-export const VIEWER_NOTE = 'Owners and managers see the full members list.';
 export const CO_OWNER_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';
 /** A refusal or a fault with no words of its own (DESIGN 5.15, the set-up dialog's own line). */
 export const FAILED = 'That didn’t work, and nothing was changed. Try again in a minute.';
 export const nameTaken = (name: string) => `You already have an entity named ${name}. Choose another name.`;
 
-/** The line under a card's members: the viewer's, or "Only you" while the user's own Person is all they have. */
+/** The line under a card's members: "Only you" while the user's own Person is all they have. */
 export function cardNote(entity: EntitySummary, members: readonly EntityMember[], entityCount: number): string | null {
-  if (entity.role === 'viewer') return VIEWER_NOTE;
   if (entity.ownPerson && entityCount === 1 && members.length === 1) return ONLY_YOU;
   return null;
 }

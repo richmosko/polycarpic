@@ -427,12 +427,12 @@ test.describe('Posted: the adjustment reads as one (#posted, #adjust-popover, #v
   });
   test.describe('a viewer', () => {
     test.use(state('viewer'));
-    // SC9: the viewer reads the row and the popover, sees "A manager" as the poster (never a name), and has no Correct entry.
-    test('sees the row with "A manager" as the poster and a popover with no Correct entry and no actor id [red if: a name or a control leaks]', async ({ page }) => {
+    // SC9, POLY-198: the viewer reads the row and the popover, sees the poster's name as a manager does, and has no Correct entry.
+    test('sees the row with the poster\'s name and a popover with no Correct entry [red if: the poster is nameless, or a control leaks]', async ({ page }) => {
       await openPosted(page);
       const row = page.getByRole('row').filter({ hasText: 'Balance adjustment · Primary Checking' }).filter({ hasText: 'Bank fee of Aug 30' }).first();
-      await expect(row).toContainText('A manager');
-      await expect(row).not.toContainText('Rhea');
+      await expect(row).toContainText('Rhea Owner');
+      await expect(row).not.toContainText('A manager');
       await row.locator('.je-link').click();
       const pop = page;
       await expect(pop.getByText('Reason', { exact: true }).first()).toBeVisible();

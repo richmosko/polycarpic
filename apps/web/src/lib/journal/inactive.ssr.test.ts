@@ -23,7 +23,7 @@ describe('the popover of an entry with a leg on an inactive account', () => {
   it('puts "(inactive)" straight after the account name, inside the account cell  [red if: it sits apart from the name]', async () => {
     const { default: ManualPopover } = await import('./ManualPopover.svelte');
     const leg = (inactive: boolean) => ({ accountId: 'a', side: 'credit' as const, amount: '75.00', memo: null, path: 'Income › Consulting income', number: '4250', normalSide: 'credit' as const, inactive });
-    const row = { source: 'manual', journalNumber: '1', postedDate: '2026-12-11', postedAt: '2026-12-11T10:00:00.000Z', postedBy: { kind: 'manager' }, description: 'x', corrected: false, lines: [leg(true), leg(false)], trail: [] } as never;
+    const row = { source: 'manual', journalNumber: '1', postedDate: '2026-12-11', postedAt: '2026-12-11T10:00:00.000Z', postedBy: { kind: 'former' }, description: 'x', corrected: false, lines: [leg(true), leg(false)], trail: [] } as never;
     const html = render(ManualPopover, { props: { row, open: true, canPost: false, oncorrect: () => {} } }).body;
     expect(html).toContain('class="leg-acct"');
     expect(html).toMatch(/Consulting income<\/span><\/span>\s*(<!--.*?-->)*\s*<span class="leg-inactive[^"]*"[^>]*>\(inactive\)/s);    expect(html.match(/\(inactive\)/g)).toHaveLength(1);

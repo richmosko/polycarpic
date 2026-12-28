@@ -387,7 +387,7 @@ export const ROUTES: readonly ApiRoute[] = [
     summary: 'The members of an entity the caller may see',
     request: { params: entityParams },
     responses: {
-      200: ok('The members; a viewer sees only their own row', member.array()),
+      200: ok('The seated members, the same for every member of the entity', member.array()),
       401: unauthenticated,
       403: gated,
       404: refusal('not_found: the caller is not a member, or there is no such entity'),

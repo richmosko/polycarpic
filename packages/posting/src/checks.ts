@@ -117,7 +117,7 @@ export interface ReviewRow {
   held: { feedStart: string } | { feedEnd: string } | { noRange: true } | null;
 }
 
-export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
+export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' };
 
 /** One leg of a hand entry as the popover draws it (POLY-211 ruling §2.3). */
 export interface ManualLineDTO {
@@ -150,7 +150,7 @@ export interface ManualTrailEntry {
   /** On an `original`: every entry that replaces it (POLY-222 §3.5). Two or more reads "Ungrouped", else "Corrected". No actor. */
   replacedBy: { entryId: string; journalNumber: string; rawTransactionId: string | null }[];
 }
-/** A live hand entry on the Posted list: a manual entry or an opening balance. A viewer's `postedBy` is `{ kind: 'manager' }` and no actor id appears. */
+/** A live hand entry on the Posted list: a manual entry or an opening balance. No actor id appears, for any role. */
 export interface ManualRow {
   kind: 'manual';
   entryId: string;
@@ -212,7 +212,7 @@ export interface PostedRow {
   entryId: string;
   /** The entry replaced an earlier one: `trail` is not empty. */
   corrected: boolean;
-  /** Each replaced original and its reversal, newest correction first. A viewer's `postedBy` is `{ kind: 'manager' }`. */
+  /** Each replaced original and its reversal, newest correction first. Every member reads the same `postedBy`. */
   trail: ManualTrailEntry[];
   /** The entry's locked bank lines, read from the journal (never from sibling rows), in line order. */
   bankLines: { path: string; side: 'debit' | 'credit'; amount: string; memo: string | null }[];

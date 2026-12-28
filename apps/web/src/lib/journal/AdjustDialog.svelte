@@ -209,7 +209,7 @@
           </div>
           <Dialog.Description class="je-modal-subtitle">
             {#if original}
-              Reconciliation adjustment · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} · <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>
+              Reconciliation adjustment · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : 'A former member'} · <span class="cl-jid">Corrects {jid}<button class="icon-btn ci-info" type="button" aria-label="About correcting {jid}" aria-expanded={about} aria-controls="ci-about" onclick={() => (about = !about)}><span class="icon icon-sm"><Icon name="info" class="" /></span></button></span>
             {:else}
               <span class="combo-num mono">{target.account.number}</span> {target.account.name} · {target.custodialName}{mask ? ` ${mask}` : ''}{target.institution ? `, ${target.institution}` : ''} ·
               <span class="lk-term">a reconciliation adjustment</span>

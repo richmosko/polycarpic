@@ -469,7 +469,6 @@ const side = z.enum(['debit', 'credit']);
 const ledgerPostedBy = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('member'), name: z.string() }),
   z.strictObject({ kind: z.literal('former') }),
-  z.strictObject({ kind: z.literal('manager') }),
 ]);
 const entryStatus = z.enum(['posted', 'corrected', 'reversed', 'reversal']);
 const glJournalNumber = z.string().regex(/^[1-9][0-9]{0,18}$/);
@@ -707,7 +706,7 @@ export const journalError = z.strictObject({
   code: z.enum(ERROR_CODES),
   line: z.int().min(1).max(MANUAL_MAX_LINES).optional(),
   journalNumber: journalNumber.optional(),
-  by: z.union([z.strictObject({ kind: z.literal('member'), name: z.string() }), z.strictObject({ kind: z.literal('former') }), z.strictObject({ kind: z.literal('manager') })]).optional(),
+  by: z.union([z.strictObject({ kind: z.literal('member'), name: z.string() }), z.strictObject({ kind: z.literal('former') })]).optional(),
   at: z.string().optional(),
   /** `before_feed` and `in_feed_range`: the first day of the account's feed, a date the manager already reads on the card (POLY-216 SC11). */
   feedStart: z.iso.date().optional(),

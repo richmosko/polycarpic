@@ -70,7 +70,7 @@ export function statusOf(s: LedgerEntryStatus): { label: string; kind: 'posted' 
 export const isMutedStatus = (s: LedgerEntryStatus): boolean => s === 'reversed' || s === 'reversal';
 
 /** Who posted, as the caller may see it (D54): a viewer reads "Manager". */
-export const postedByText = (by: LedgerPostedBy): string => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'Manager');
+export const postedByText = (by: LedgerPostedBy): string => (by.kind === 'member' ? by.name : 'A former member');
 
 /** One block of an opened entry: its label and its legs, struck when it is a reversed original. */
 export interface EntryBlock {

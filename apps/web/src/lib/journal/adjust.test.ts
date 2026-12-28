@@ -157,7 +157,7 @@ describe('design check V2, V3', () => {
   });
   it('V2: Correct adjustment carries no feed dates; the server’s before_feed answer applies the date rule', () => {
     const row = {
-      entryId: 'e', journalNumber: '1', postedDate: '2026-03-01', description: 'Why', source: 'adjustment', amount: '5.00', currency: 'USD', postedAt: '', postedBy: { kind: 'manager' }, corrected: false, trail: [],
+      entryId: 'e', journalNumber: '1', postedDate: '2026-03-01', description: 'Why', source: 'adjustment', amount: '5.00', currency: 'USD', postedAt: '', postedBy: { kind: 'former' }, corrected: false, trail: [],
       custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking', feedStart: '2026-02-20' }, signedAmount: '-5.00',
       lines: [
         { accountId: 'a', side: 'credit', amount: '5.00', memo: null, path: 'Assets › Bank Y checking', number: '1100-001', normalSide: 'debit', inactive: false },

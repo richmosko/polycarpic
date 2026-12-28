@@ -47,7 +47,7 @@ const posted = (v: unknown): Posted | undefined => {
 function by(v: unknown): PostedBy | undefined {
   const r = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   if (r.kind === 'member' && typeof r.name === 'string') return { kind: 'member', name: r.name };
-  return r.kind === 'former' || r.kind === 'manager' ? { kind: r.kind } : undefined;
+  return r.kind === 'former' ? { kind: 'former' } : undefined;
 }
 
 async function send(path: string, body: unknown, fetcher: typeof fetch): Promise<JournalAnswer> {

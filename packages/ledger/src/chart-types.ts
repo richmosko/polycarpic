@@ -180,8 +180,8 @@ export interface ChartTree {
 
 // ---- General Ledger reads (POLY-206 test seam): the register, the journal list and one entry ------------------------------------------------
 
-/** D54: who posted, as the caller may see it. A viewer gets `{ kind: 'manager' }`; a manager a current member's name, or `former`. Never an actor id. */
-export type LedgerPostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
+/** Who posted, as every member sees it (POLY-198): a seated member's name, or `former`. Never an actor id. */
+export type LedgerPostedBy = { kind: 'member'; name: string } | { kind: 'former' };
 
 /** Page sizes of the register and the journal list (G8); the first is the default. */
 export const LEDGER_PAGE_SIZES = [25, 50, 100] as const;

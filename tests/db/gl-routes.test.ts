@@ -151,19 +151,22 @@ describe('G4 (D54): who posted', () => {
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (/^actor_?id$/i.test(k) || k === 'actor_id') out.push(`${path}.${k}`); scan(x, `${path}.${k}`, out); }
     return out;
   };
-  it('a viewer: no body of the four carries the posting manager\'s name or an actorId/actor_id key; list, entry and trail say {kind:"manager"} [red if: TrailEntry is serialised without byOf, or byOf ignores the viewer]', async () => {
+  it('POLY-198: a viewer: no body of the four carries the posting manager\'s id or an actorId/actor_id key; list, entry and trail name the poster exactly as a manager reads them [red if: TrailEntry is serialised without byOf, the viewer gets a nameless poster, or an id rides with the name]', async () => {
     const bodies = await Promise.all([get(A.viewer, chartPath(A.e)), get(A.viewer, registerPath(A.e, aAccount)), get(A.viewer, `${journalPath(A.e)}${Q}`), get(A.viewer, entryPath(A.e, aFixed))]);
     for (const a of bodies) {
       expect(a.status, a.text).toBe(200);
-      expect(a.text.includes(A.manager.name), 'manager name').toBe(false);
       expect(a.text.includes(A.manager.id), 'manager id').toBe(false);
       expect(scan(a.body)).toEqual([]);
     }
     const [, , list, entry] = bodies.map((x) => x.body);
-    for (const row of list.rows) expect(row.postedBy, row.journalNumber).toEqual({ kind: 'manager' });
-    expect(entry.postedBy).toEqual({ kind: 'manager' });
+    const asManager = await Promise.all([get(A.manager, `${journalPath(A.e)}${Q}`), get(A.manager, entryPath(A.e, aFixed))]);
+    const [mList, mEntry] = asManager.map((x) => x.body);
+    expect(list.rows.map((r: any) => [r.journalNumber, r.postedBy])).toEqual(mList.rows.map((r: any) => [r.journalNumber, r.postedBy]));
+    expect(list.rows.some((r: any) => r.postedBy.kind === 'member' && r.postedBy.name === A.manager.name), 'a row names the manager').toBe(true);
+    expect(entry.postedBy).toEqual(mEntry.postedBy);
     expect(entry.trail.length).toBeGreaterThan(0);
-    for (const t of entry.trail) expect(t.postedBy).toEqual({ kind: 'manager' });
+    expect(entry.trail.map((t: any) => t.postedBy)).toEqual(mEntry.trail.map((t: any) => t.postedBy));
+    for (const by of [entry.postedBy, ...entry.trail.map((t: any) => t.postedBy), ...list.rows.map((r: any) => r.postedBy)]) expect(['member', 'former']).toContain(by.kind);
   });
   it('the register carries no who-posted field at all [red if: register rows gain postedBy or an actor]', async () => {
     const r = (await get(A.manager, registerPath(A.e, aAccount))).body;

@@ -369,22 +369,23 @@ describe('the Posted tab (D54, addendum 7)', () => {
     expect(postedOf(review, b).lines.map((l: any) => [l.side, l.amount])).toEqual([['debit', '11.00']]);
     expect(review.posted.map((x: any) => x.postedDate)).toEqual(['2026-01-12', '2026-01-10', '2026-01-10']);
   });
-  it('a viewer is told "a manager": no name and no actor id anywhere in the answer; a departed poster reads as former (ruling §8 G, H) [red if: the name is hidden only on screen]', async () => {
+  it('POLY-198: a viewer reads the poster\'s name as a manager does, and no actor id anywhere in the answer; a departed poster reads as former to both, with no name left [red if: the viewer still gets a nameless poster, or an id rides with the name]', async () => {
     const w = await world(db);
     const r = raw(w);
     expect((await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(w.expenses, '84.20')] })).status).toBe(200);
     expect(postedOf(await load(w, 'owner'), r).postedBy).toEqual({ kind: 'member', name: w.manager.name });
     const viewer = await load(w, 'viewer');
-    expect(postedOf(viewer, r).postedBy).toEqual({ kind: 'manager' });
+    expect(postedOf(viewer, r).postedBy).toEqual({ kind: 'member', name: w.manager.name });
     const wire = JSON.stringify(viewer);
-    expect(wire).not.toContain(w.manager.name);
     expect(wire).not.toContain(w.manager.id);
     expect(wire).not.toMatch(/actor_?id/i);
     must(`DELETE FROM public.membership WHERE entity_id = '${w.e}' AND user_id = '${w.manager.id}'`, db);
     const after = await load(w, 'owner');
     expect(postedOf(after, r).postedBy).toEqual({ kind: 'former' });
     expect(JSON.stringify(after)).not.toContain(w.manager.name);
-    expect(postedOf(await load(w, 'viewer'), r).postedBy).toEqual({ kind: 'manager' });
+    const viewerAfter = await load(w, 'viewer');
+    expect(postedOf(viewerAfter, r).postedBy).toEqual({ kind: 'former' });
+    expect(JSON.stringify(viewerAfter)).not.toContain(w.manager.name);
   });
 });
 
@@ -436,8 +437,8 @@ describe('the `posted` parameter (P1)', () => {
     expect(postedOf(asked, oldest)).toMatchObject({ payee: 'Oldest', postedBy: { kind: 'member', name: w.manager.name }, journalNumber: '1' });
     expect(postedOf(asked, oldest).postedAt).toMatch(ISO);
   });
-  it('a viewer gets that row with no name', async () => {
-    expect(postedOf(await load(w, 'viewer', { posted: oldest.id }), oldest).postedBy).toEqual({ kind: 'manager' });
+  it('POLY-198: a viewer gets that row with the poster\'s name [red if: the viewer gets a nameless poster]', async () => {
+    expect(postedOf(await load(w, 'viewer', { posted: oldest.id }), oldest).postedBy).toEqual({ kind: 'member', name: w.manager.name });
   });
   it('every miss answers exactly as without the parameter: malformed, unknown, another entity\'s (member there or not), unposted [red if: RLS alone filters, or a miss is an error]', async () => {
     const plain = await load(w, 'manager');

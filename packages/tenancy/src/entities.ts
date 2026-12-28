@@ -127,7 +127,7 @@ export async function listMyEntities(tx: Tx): Promise<EntitySummary[]> {
   }));
 }
 
-/** The members the caller may see (app.my_entity_members), of one entity when `entityId` (a uuid) is given: owners and managers see an entity's members, a viewer only themselves. */
+/** The members the caller may see (app.my_entity_members), of one entity when `entityId` (a uuid) is given: every seated member of an entity, a viewer included, sees its seated members (POLY-198). */
 export async function myEntityMembers(tx: Tx, entityId?: string): Promise<EntityMember[]> {
   const r = await tx.execute<{ entity_id: string; user_id: string; name: string; role: Role; founder: boolean; me: boolean }>(
     entityId === undefined

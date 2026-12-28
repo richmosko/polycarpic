@@ -84,7 +84,7 @@ describe('who sees which rows (C1, S3)', () => {
     expect((await of(h.owner, h.entity)).length).toBe(5);
     must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL, self_user_id = NULL WHERE id = '${h.entity}'; COMMIT;`, db);
     expect(await of(h.owner, h.entity)).toEqual([]);
-    expect((await of(h.owner, kept.entity)).length).toBe(1);
+    expect((await of(h.owner, kept.entity)).map((r) => r.user_id).sort()).toEqual([kept.owner, h.owner].sort()); // POLY-198: a viewer there, so both seats
   });
 
   it('with no marker it returns nothing [red if: the definer lists anything for a transaction with no user]', async () => {
@@ -94,7 +94,7 @@ describe('who sees which rows (C1, S3)', () => {
     try { expect((await c.query(CALL)).rows).toEqual([]); } finally { await c.end(); }
   });
 
-  it('S3: for a manager, an owner, a non-member and a user of several entities, the rows are the ones RLS returns to poly_app for the same marker; a viewer gets every seated member from the definer and their own row alone from the table [red if: the visibility test drifts from membership_select for a manager, or the table\'s own policy is opened to a viewer]', async () => {
+  it('S3: on an entity where the caller is a manager or an owner, the rows are the ones RLS returns to poly_app for the same marker; where the caller is a viewer the definer gives every seated member and the table their own row alone; a non-member gets nothing from either [red if: the visibility test drifts from membership_select for a manager, or the table\'s own policy is opened to a viewer]', async () => {
     const h = household();
     const second = business(db);
     seat(db, second.entity, h.mMia, 'viewer');
@@ -104,14 +104,17 @@ describe('who sees which rows (C1, S3)', () => {
         definer: (await q(`SELECT entity_id, user_id, role FROM app.my_entity_members() ORDER BY 1, 2`)).rows,
         rls: (await q(`SELECT entity_id, user_id, role FROM public.membership ORDER BY 1, 2`)).rows,
       }));
-      if (who === 'viewer') {
-        expect(both.rls, who).toEqual([{ entity_id: h.entity, user_id: h.vAnn, role: 'viewer' }]);
-        expect(both.definer.length, who).toBe(5);
-        expect(both.definer.every((r) => r.entity_id === h.entity), who).toBe(true);
-        continue;
+      // Where the caller is only a viewer: Ann on the household, Mia on the second Business.
+      const viewerOn = who === 'viewer' ? h.entity : who === 'manager' ? second.entity : null;
+      const seats = viewerOn === h.entity ? 5 : 2;
+      const on = (rows: any[], e: string | null, same: boolean) => rows.filter((r) => (r.entity_id === e) === same);
+      expect(on(both.definer, viewerOn, false), who).toEqual(on(both.rls, viewerOn, false));
+      if (viewerOn) {
+        expect(on(both.rls, viewerOn, true), who).toEqual([{ entity_id: viewerOn, user_id: user, role: 'viewer' }]);
+        expect(on(both.definer, viewerOn, true).length, who).toBe(seats);
       }
-      expect(both.definer, who).toEqual(both.rls);
       if (who !== 'nonMember') expect(both.rls.length, who).toBeGreaterThan(0);
+      else expect(both.definer, who).toEqual([]);
     }
   });
 

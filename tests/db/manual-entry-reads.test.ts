@@ -253,21 +253,21 @@ describe('the Posted list merges hand entries (§2.3)', () => {
     }
     expect(manualOf(await load(x, 'manager', { entry: old.entryId })).some((m) => m.entryId === old.entryId)).toBe(true);
   });
-  it('a viewer sees rows with postedBy {kind:"manager"} and no actor id or member user id anywhere in the page data; entryAccounts is []; a manager\'s carries accounts', async () => {
+  it('POLY-198: a viewer sees each row and trail entry with the postedBy a manager sees, a member\'s name among them, and no user id or outsider\'s name anywhere in the page data; entryAccounts is []; a manager\'s carries accounts [red if: the viewer gets a nameless poster, or an id rides with a name]', async () => {
     const x = await world(db);
     await posted(x, pair(x.expenses, x.income));
     const orig = await posted(x, pair(x.expenses, x.income));
     await correctRoute(x, x.manager, orig.entryId, { kind: 'entry', postingDate: '2026-01-02', description: 'z', lines: pair(x.expenses, x.income) });
     const v = await load(x, 'viewer');
     const text = JSON.stringify(v);
-    for (const u of [x.owner, x.manager, x.viewer, x.outsider]) {
-      expect(text, u.id).not.toContain(u.id);
-      expect(text, u.name).not.toContain(u.name);
-    }
-    for (const m of manualOf(v)) {
-      expect(m.postedBy).toEqual({ kind: 'manager' });
-      for (const t of m.trail) expect(t.postedBy).toEqual({ kind: 'manager' });
-    }
+    for (const u of [x.owner, x.manager, x.viewer, x.outsider]) expect(text, u.id).not.toContain(u.id);
+    expect(text, x.outsider.name).not.toContain(x.outsider.name);
+    const who = (r: any) => manualOf(r).map((m) => [m.entryId, m.postedBy, m.trail.map((t) => t.postedBy)]);
+    const seen = who(v);
+    expect(seen).toEqual(who(await load(x, 'manager')));
+    expect(seen.length).toBeGreaterThan(0);
+    expect(JSON.stringify(seen)).toContain('"kind":"member"');
+    expect(JSON.stringify(seen)).not.toContain('"kind":"manager"');
     expect(v.entryAccounts).toEqual([]);
     expect(v.canPost).toBe(false);
     const m = await load(x, 'manager');

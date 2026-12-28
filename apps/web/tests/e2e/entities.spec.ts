@@ -26,7 +26,7 @@ function watchMemberWrites(page: Page): string[] {
 
 const state = (who: string) => ({ storageState: `tests/e2e/.auth/ent-${who}.json` });
 const MULTI_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';
-const VIEWER_NOTE = 'Owners and managers see the full members list.';
+const OLD_VIEWER_NOTE = 'Owners and managers see the full members list.';
 // POLY-174 (wording.md §1): "Invite someone, or" is back now that Invite member exists.
 const ONLY_YOU = 'Only you. Invite someone, or create a Person, Trust, Business, Household or Holding to share.';
 
@@ -283,27 +283,28 @@ test.describe('a manager', () => {
     await expect(memberRow(trust, 'You')).toContainText('Manager');
     await expect(memberRow(trust, 'Mona Owner')).toContainText('Founder');
     await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
-    await expect(trust).not.toContainText(VIEWER_NOTE);
+    await expect(trust).not.toContainText(OLD_VIEWER_NOTE);
   });
 });
 
 test.describe('a viewer', () => {
   test.use(state('alexr'));
-  test('sees their own row only, the viewer note, no row menu and nobody else\'s name (criteria 2, 3)  [red if: another member is shown, or named anywhere in the page\'s data]', async ({ page }) => {
+  test('POLY-198: sees every seated member with name and role, no viewer note, no row menu, and nothing else about them in the page\'s data  [red if: the viewer is filtered to their own row, gets a menu, or an address reaches the page]', async ({ page }) => {
     await open(page);
     const trust = card(page, 'Family Trust');
-    await expect(trust.getByTestId('member-row')).toHaveCount(1);
+    await expect(trust.getByTestId('member-row')).toHaveCount(3);
     await expect(memberRow(trust, 'You')).toContainText('Viewer');
-    await expect(trust).toContainText(VIEWER_NOTE);
+    await expect(memberRow(trust, 'Mona Owner')).toContainText('Owner');
+    await expect(memberRow(trust, 'Mona Owner')).toContainText('Founder');
+    await expect(memberRow(trust, 'Jo Lee')).toContainText('Manager');
+    await expect(trust).not.toContainText(OLD_VIEWER_NOTE);
     await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
     // POLY-174: scoped to the card they only view. On their own Person they are the owner and Invite member is right.
     await expectNoPart2(trust, 'viewer');
     await expect(card(page, 'Alex Rivera (Person)').getByRole('button', { name: 'Invite member', exact: true })).toBeVisible();
     const data = await (await page.request.get(`${base}/entities/__data.json`)).text();
-    for (const other of ['Mona Owner', 'Jo Lee']) {
-      expect(data, other).not.toContain(other);
-      await expect(page.locator('body')).not.toContainText(other);
-    }
+    for (const other of ['Mona Owner', 'Jo Lee']) expect(data, other).toContain(other);
+    expect(data, 'no address of another member').not.toMatch(/(mona|jolee)[^"\s]*@/i);
   });
 });
 
