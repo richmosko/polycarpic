@@ -186,11 +186,15 @@ class CommandLine(unittest.TestCase):
         self.write(rel, "y")
         sha = self.commit("change")
         if push:
-            self.git("push", "-q", "origin", "feature/x")
+            self.git("push", "-q", "-f", "origin", "feature/x")  # forced: a test that starts the branch again pushes over it
         return sha
 
-    def runs(self, sha: str, run_id: int = 7, status: str = "completed", name: str = "runs.json", more: list[dict] | None = None) -> None:
+    def runs(self, sha: str, run_id: int = 7, status: str = "completed", name: str = "runs.json", more: list[dict] | None = None, event: str | None = "pull_request", title: str | None = "a pull request") -> None:
         one = {"databaseId": run_id, "status": status, "headSha": sha, "createdAt": f"2026-12-27T00:00:{run_id:02d}Z"}
+        if event is not None:
+            one["event"] = event
+        if title is not None:
+            one["displayTitle"] = title
         (self.fake / name).write_text(json.dumps((more or []) + [one]))
 
     def jobs(self, run_id: int, jobs: list[dict]) -> None:
@@ -358,6 +362,75 @@ class CommandLine(unittest.TestCase):
         r = self.gate("--dispatch")
         self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
         self.assertEqual(len([l for l in self.calls().splitlines() if l.startswith("workflow run")]), 1)
+
+    # POLY-295: a dispatched run shows its base in its name, and only this branch's merge base (or a full run) counts
+    def dispatched(self, title: str | None, event: str | None = "workflow_dispatch") -> tuple[subprocess.CompletedProcess, str, str]:
+        base = self.git("rev-parse", "main")
+        sha = self.change("packages/ledger/x.ts")
+        self.runs(sha, event=event, title=None if title is None else title.replace("BASE", base).replace("HEAD", sha))
+        self.jobs(7, GREEN)
+        return self.gate(), base, sha
+
+    def test_a_dispatched_run_named_for_this_branchs_merge_base_passes(self) -> None:
+        r, _, _ = self.dispatched("ci (base BASE)")
+        self.assertEqual((r.returncode, self.first(r)), (0, "pass"), r.stdout + r.stderr)
+
+    def test_a_dispatched_full_run_passes(self) -> None:
+        r, _, _ = self.dispatched("ci (base full)")
+        self.assertEqual((r.returncode, self.first(r)), (0, "pass"), r.stdout + r.stderr)
+
+    def test_a_dispatched_run_from_another_base_refuses_and_names_both(self) -> None:
+        # the kept limit of POLY-292: base = head selects nothing, or one area, and the shards still read green
+        r, base, sha = self.dispatched("ci (base HEAD)")
+        self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
+        self.assertIn(f"filtered from base {sha[:9]}", r.stdout)
+        self.assertIn(f"merge base {base[:9]}", r.stdout)
+
+    def test_a_dispatched_run_that_does_not_show_its_base_refuses(self) -> None:
+        for title in ("ci", "", None, "ci (base )", "ci (base BASE) x", "x ci (base BASE)", "ci (base BASE)\nci (base full)"):
+            with self.subTest(title):
+                (self.fake / "calls.log").unlink(missing_ok=True)
+                self.git("checkout", "-q", "-B", "feature/x", "main")
+                r, _, _ = self.dispatched(title)
+                self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
+                self.assertIn("does not show its base", r.stdout)
+
+    def test_a_run_of_another_event_or_of_none_refuses(self) -> None:
+        for event in ("push", "schedule", "", None):
+            with self.subTest(event):
+                self.git("checkout", "-q", "-B", "feature/x", "main")
+                r, _, _ = self.dispatched("ci (base BASE)", event=event)
+                self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
+                self.assertIn("neither a pull request's run nor a dispatched one", r.stdout)
+
+    def test_a_pull_request_run_passes_whatever_its_title(self) -> None:
+        r, _, _ = self.dispatched("ci (base HEAD)", event="pull_request")
+        self.assertEqual((r.returncode, self.first(r)), (0, "pass"), r.stdout + r.stderr)
+
+    def test_dispatch_replaces_a_run_from_another_base_once(self) -> None:
+        r, base, sha = self.dispatched("ci (base HEAD)")
+        self.assertNotIn("workflow run", self.calls())
+        old = {"databaseId": 7, "status": "completed", "headSha": sha, "createdAt": "2026-12-27T00:00:07Z", "event": "workflow_dispatch", "displayTitle": f"ci (base {sha})"}
+        self.runs(sha, run_id=9, name="runs-after-dispatch.json", more=[old], event="workflow_dispatch", title=f"ci (base {base})")
+        self.jobs(9, GREEN)
+        r = self.gate("--dispatch")
+        self.assertEqual((r.returncode, self.first(r)), (0, "pass"), r.stdout + r.stderr)
+        self.assertEqual([l for l in self.calls().splitlines() if l.startswith("workflow run")], [f"workflow run ci.yml --ref feature/x -f base={base}"])
+        self.assertNotIn("run view 7", self.calls())  # a run from another base is not read at all
+
+    def test_dispatch_gives_up_when_the_replacement_is_from_another_base_too(self) -> None:
+        r, base, sha = self.dispatched("ci (base HEAD)")
+        old = {"databaseId": 7, "status": "completed", "headSha": sha, "createdAt": "2026-12-27T00:00:07Z", "event": "workflow_dispatch", "displayTitle": f"ci (base {sha})"}
+        self.runs(sha, run_id=9, name="runs-after-dispatch.json", more=[old], event="workflow_dispatch", title=f"ci (base {sha})")
+        self.jobs(9, GREEN)
+        r = self.gate("--dispatch")
+        self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
+        self.assertEqual(len([l for l in self.calls().splitlines() if l.startswith("workflow run")]), 1)
+
+    def test_ci_names_a_dispatched_run_for_its_base(self) -> None:
+        text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("\nrun-name: ${{ github.event_name == 'workflow_dispatch' && format('ci (base {0})', inputs.base || 'full') || '' }}\n", text)
+        self.assertEqual(load().run_title("abc"), "ci (base abc)")
 
     def test_an_uncommitted_edit_to_the_change_filter_refuses_before_the_filter_is_asked(self) -> None:
         self.change("packages/ledger/x.ts")
