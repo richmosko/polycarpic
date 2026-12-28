@@ -393,7 +393,7 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
   ],
-  "must_match": "(FAIL|ERROR): test_a_line_in_the_block_that_is_not_one_of_the_fixed_lines_is_refused "
+  "must_match": "(FAIL|ERROR): test_text_after_a_sha_on_its_line_is_refused "
  },
  {
   "name": "a reviewer named twice passes",

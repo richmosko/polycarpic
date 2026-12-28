@@ -379,12 +379,17 @@ class TheReviewRecord(Fixture):
                 self.refused("## Reviewed shas")
 
     def test_a_line_in_the_block_that_is_not_one_of_the_fixed_lines_is_refused(self) -> None:
-        for extra in ("- general: see above", "- architect: `WORK`", "reviewed at WORK", "- general: `WORK` and later"):
+        for extra in ("- general: see above", "- architect: `WORK`", "reviewed at WORK"):
             with self.subTest(extra):
                 self.git("checkout", "-q", "-B", BRANCH, "main")
                 self.ready("reviewed", review=block("- general: `WORK`", extra, "- blocking open: none"))
                 self.git("push", "-q", "-f", "origin", BRANCH)
-                self.refused("Reviewed shas")
+                self.refused("none of its fixed lines")
+
+    def test_text_after_a_sha_on_its_line_is_refused(self) -> None:
+        # the only general line, so the twice-named refusal cannot stand in for this one
+        self.ready("reviewed", review=block("- general: `WORK` and a later one, see below", "- blocking open: none"))
+        self.refused("none of its fixed lines")
 
     def test_a_reviewer_named_twice_is_refused(self) -> None:
         self.ready("reviewed", review=block("- general: `WORK`", "- general: `WORK`", "- blocking open: none"))
