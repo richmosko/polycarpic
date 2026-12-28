@@ -1,16 +1,16 @@
 ---
 id: POLY-290
 title: Unchanged correction refused
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/300
 created: 2026-12-26
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 
@@ -42,3 +42,9 @@ Started under `/work-issue`. Branch: `feature/poly-290-unchanged-correction-refu
 - No migration and no database guard: the ledger function is the only writer of a correction, and an unchanged pair of entries posts nothing wrong.
 
 **Estimate:** 60 minutes, $12.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/300. Closes when it merges.
+
+Capture: a plants file's test command is a list (`["sh","-c","…"]`), not a string; a first run with strings proved nothing (exit 2). A database route test reads the built web bundle, so a plant in `packages/` or `apps/web/src` needs the build in its test command. Gap for POLY-282: no ledger or backend domain skill told me either.
