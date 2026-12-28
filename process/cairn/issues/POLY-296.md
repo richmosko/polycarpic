@@ -1,14 +1,14 @@
 ---
 id: POLY-296
 title: Merge gate as a script
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/298
 created: 2026-12-26
 updated: 2026-12-27
 ---
@@ -48,3 +48,9 @@ Plan (`/work-issue`, one session).
 - POLY-295 is not on this branch: it changes `ci.yml` and would share this branch's review and decision.
 
 **Estimate:** 90 minutes, $15.
+
+### @team-lead — 2026-12-27
+
+PR opened: https://github.com/richmosko/polycarpic/pull/298. Closes when it merges.
+
+Capture: a guard whose test also trips a neighbouring guard is not isolated (the "text after a sha" plant survived); the reviewer found one constructible wrong answer the plants could not, since no test fed a tab in a path. Limit kept: a read goes stale when `main` is merged into the branch, unless all of it is low. Not exercised: that `--match-head-commit` refuses a moved head.

@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Merge gate as a script
-- **Issue:** POLY-296 (cairn), under `/work-issue`
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-296-merge-gate-script`
-- **Started:** 2026-12-28
-- **Goal:** one script answers merge, ask or refused for a pull request, in place of the prose checks in `/work-issue` step 6.
-- **Status:** In Progress
+_None. POLY-296 (Merge gate as a script) merged 2026-12-28 via PR [#298](https://github.com/richmosko/polycarpic/pull/298) — no doc version changed._
+
+- **Next:** product or infra issues under `/work-issue`, with domain skills written as gaps show (POLY-282); POLY-295 (DB gate base) is the small follow-up in POLY-S; POLY-283 waits for POLY-282; POLY-257 waits for the Principal's names.
 
 ## Releases
 
