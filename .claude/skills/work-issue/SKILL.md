@@ -85,11 +85,12 @@ It reads the facts live: the pull request is open and `CLEAN`, this checkout is 
 
 | First line | What you do |
 |---|---|
-| `merge` | `gh pr merge <n> --merge --delete-branch`, then tell the Principal in one message: what merged, the sha, minutes and cost, and the reviewer's findings where one read. |
-| `ask` | The risk is high. Ask the Principal, in a closing paragraph of its own that names the pull request. Give each reviewer's result, the general one and the security one where one read, what was not checked, and anything that has to happen on the box. Merge only on their word. Push nothing between their yes and the merge: run the gate again after the yes, and merge only if it still prints `ask` for the head you asked about. |
+| `merge` | `gh pr merge <n> --merge --delete-branch --match-head-commit <the head the gate printed>`, then tell the Principal in one message: what merged, the sha, minutes and cost, and the reviewer's findings where one read. |
+| `ask` | The risk is high. Ask the Principal, in a closing paragraph of its own that names the pull request. Give each reviewer's result, the general one and the security one where one read, what was not checked, and anything that has to happen on the box. Merge only on their word. Push nothing between their yes and the merge: run the gate again after the yes, and merge only if it still prints `ask` for the head you asked about, with the same `--match-head-commit`. |
 | `refused` | Nothing merges. Each line after the first is a fact that does not hold: fix it, wait for green, run the gate again. A reviewer whose read is older than a change that is not low reads again first. |
 
 - Anything else is `refused`: exit 1 or 2, a traceback, or no first line. The gate never merges and no flag turns `ask` into `merge`.
+- Merging `main` into the branch after a read makes that read older than everything the merge brought in: unless all of it is low, the reviewer reads again.
 - You do not rule a refusal out yourself. A fact the gate reads wrongly is a pull request to `merge_gate.py`.
 
 Always a merge commit, never a squash. `BEHIND` means `main` moved: merge `main` into the branch and wait for one more run.

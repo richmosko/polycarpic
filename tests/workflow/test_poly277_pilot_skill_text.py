@@ -87,7 +87,7 @@ class PilotSkillFiles(unittest.TestCase):
         merge = text.split("\n## 6. Merge\n", 1)[1].split("\n## 7.", 1)[0]
         self.assertIn("scripts/merge_gate.py <n>", merge)
         self.assertRegex(merge, r"\| `ask` \| The risk is high\. Ask the Principal")
-        self.assertRegex(merge, r"\| `merge` \| `gh pr merge <n> --merge --delete-branch`")
+        self.assertRegex(merge, r"\| `merge` \| `gh pr merge <n> --merge --delete-branch --match-head-commit ")
         self.assertIn("never a squash", merge)
 
     def test_the_scripts_start_and_print_their_usage(self) -> None:

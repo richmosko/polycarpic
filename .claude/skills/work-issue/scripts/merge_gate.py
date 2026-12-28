@@ -20,6 +20,8 @@ The facts:
   - the branch names an issue (`feature/<id>-...`), whose file on origin reads `status: done` and names this pull request;
   - `process/STATE.md` changed only inside its Active Feature block, which reads closed for this issue and pull request;
   - `risk.py` ran on that head and exited 0;
+  - a read made before `main` was merged into the branch is older than what that merge brought in, so it counts only
+    when all of that is low: otherwise the reviewer reads again;
   - unless it answered low: `process/cairn/reviews/<ID>/review.md` holds one `## Reviewed shas` block, with one line
     per reviewer and no blocking finding open, and each sha is the head or everything since it is low. The security
     line is required when the risk answer is high and names a security surface or a path under `docs/SECURITY/`.
@@ -113,7 +115,7 @@ def issue_of(branch: str) -> str:
     return m.group(1).upper()
 
 
-def issue_problem(text: str | None, issue: str, number: str) -> str | None:
+def issue_problem(text: str | None, issue: str, number: str, url: str) -> str | None:
     if text is None:
         return f"origin holds no file for the issue {issue}"
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
@@ -121,7 +123,7 @@ def issue_problem(text: str | None, issue: str, number: str) -> str | None:
     if "status: done" not in front:
         return f"the origin copy of {issue} does not read `status: done`: the closing commit is missing"
     pr = [l.split(":", 1)[1].strip().strip("'\"") for l in front if l.startswith("pr:")]
-    if len(pr) != 1 or not pr[0].endswith(f"/pull/{number}"):
+    if len(pr) != 1 or pr[0] != url or not url.endswith(f"/pull/{number}"):
         return f"the origin copy of {issue} does not name this pull request (pull/{number})"
     return None
 
@@ -145,8 +147,8 @@ def state_problem(old: str | None, new: str | None, issue: str, number: str) -> 
         return f"{STATE} changed outside the Active Feature block: that file is printed into every session at its start"
     fixed = lambda block: [l for l in block if l.strip() and not l.startswith(STATE_FREE)]  # noqa: E731
     closed = [l for l in new_in if l.startswith(f"_None. {issue} (") and f"/pull/{number})" in l]
-    if len(closed) != 1 or len([l for l in new_in if l.startswith(STATE_FREE[0])]) != 1:
-        return f"the Active Feature block of {STATE} does not read `_None. {issue} (…) merged … pull/{number}`"
+    if len(closed) != 1 or len([l for l in new_in if l.startswith(STATE_FREE[0])]) != 1 or len([l for l in new_in if l.startswith(STATE_FREE[1])]) > 1:
+        return f"the Active Feature block of {STATE} does not read `_None. {issue} (…) merged … pull/{number}` once, with at most one Next line"
     open_lines = ("- **Feature:**", "- **Issue:**", "- **Milestone:**", "- **Branch:**", "- **Started:**", "- **Goal:**", "- **Status:**")
     if fixed(new_in) != [l for l in fixed(old_in) if not l.startswith(open_lines)]:
         return f"the Active Feature block of {STATE} holds a line that is neither the closing line, the Next line, nor its standing text"
@@ -166,8 +168,10 @@ def risk(top: str, head: str, base: str | None, runner=subprocess.run) -> tuple[
 
 def needs_security(lines: list[str]) -> bool:
     for line in lines:
-        parts = line.split("\t")
-        if len(parts) == 3 and parts[0] == "high" and (parts[1] in SECURITY_SURFACES or parts[2].lower().startswith("docs/security/")):
+        parts = line.split("\t", 2)  # a path may hold a tab: everything after the second is the path
+        if len(parts) != 3:
+            return True  # a line that cannot be read is not read as harmless
+        if parts[0] == "high" and (parts[1] in SECURITY_SURFACES or parts[2].lower().startswith("docs/security/")):
             return True
     return False
 
@@ -215,7 +219,7 @@ def read_note(top: str, head: str, who: str, sha: str) -> str:
 def decide(number: str) -> tuple[str, list[str]]:
     pr = pr_facts(number)
     head, branch = pr["headRefOid"], pr["headRefName"]
-    notes = [f"pull request {number}, head {head[:9]}"]
+    notes = [f"pull request {number}, head {head}"]
     problems: list[str] = []
     if pr["state"] != "OPEN":
         return "refused", notes + [f"the pull request is not open ({pr['state'] or 'no state'})"]
@@ -243,7 +247,7 @@ def decide(number: str) -> tuple[str, list[str]]:
         issue = issue_of(branch)
     except Refused as e:
         return "refused", notes + problems + [str(e)]
-    why = issue_problem(shown(top, f"refs/remotes/origin/{branch}", f"process/cairn/issues/{issue}.md"), issue, number)
+    why = issue_problem(shown(top, f"refs/remotes/origin/{branch}", f"process/cairn/issues/{issue}.md"), issue, number, pr["url"])
     if why:
         problems.append(why)
     base = git(top, "merge-base", "refs/remotes/origin/main", head)
