@@ -384,15 +384,15 @@ test.describe('the selector, hostile addresses', () => {
 
 test.describe('a viewer, the cluster', () => {
   test.use(state('alexr'));
-  test('a viewer of a 4-member entity sees one circle and no chip (S13)  [red if: another member initial or the count reaches a viewer]', async ({ page }) => {
+  test('POLY-198: a viewer of a 4-member entity sees the cluster an owner sees, 3 circles and a "+1" chip, and no address in the page\'s data  [red if: the viewer is cut to their own circle, or an address reaches the page]', async ({ page }) => {
     const { crowdTrust } = seed<SeededEntities>('entities.json');
     await page.goto(`${base}/dashboard?entity=${crowdTrust}`);
     await page.waitForLoadState('networkidle');
     await expect(switcher(page)).toContainText('Zulu Crowd');
-    await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(1);
-    await expect(cluster(page).getByTestId('cluster-more')).toHaveCount(0);
+    await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(3);
+    await expect(cluster(page).getByTestId('cluster-more')).toHaveText('+1');
     const data = await (await page.request.get(`${base}/dashboard/__data.json?entity=${crowdTrust}`)).text();
-    for (const other of ['Mona Owner', 'Jo Lee', 'Kai Mosko']) expect(data, other).not.toContain(other);
+    expect(data, 'no address of another member').not.toMatch(/(mona|jolee|kai)[^"\s]*@/i);
     await switcher(page).click();
     await expect(page.getByRole('menu').getByRole('menuitemradio', { name: /Zulu Crowd/ }), 'A3.1: the own role in the row').toContainText('· Viewer');
   });
