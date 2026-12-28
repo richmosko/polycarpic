@@ -1,14 +1,14 @@
 ---
 id: POLY-286
 title: Doc versioning and PDF rule per PR
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-280, POLY-292, POLY-293]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/299
 created: 2026-12-25
 updated: 2026-12-27
 ---
@@ -57,3 +57,9 @@ The Principal's two answers, given in the session on 2026-12-28 after the plan w
 The lead told the Principal that neither option trims the docs; no trim issue is filed (criterion 3).
 
 Plan corrected: criterion 1 has no text test. A test that reads the real `process/DECISIONS.md` must join CI's ledger-test list (`infra/ci/anchor.mjs`, pinned in `tests/ci/anchor.test.ts`), which is more machinery than one entry warrants; the entry is the record, and the tested WORKFLOW and skill texts cite it by date.
+
+### @team-lead — 2026-12-27
+
+PR opened: https://github.com/richmosko/polycarpic/pull/299. Closes when it merges.
+
+Capture: a change that removes a rule's artifact must grep the design docs for sentences that describe it (C-99 said the PDF is committed; the security reviewer found it). A decision of the Principal is recorded on the issue when it is given, before the DECISIONS entry is written.
