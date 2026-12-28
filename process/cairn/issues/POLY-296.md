@@ -18,10 +18,10 @@ From POLY-277's reviews, carried on POLY-281 and split out of it. `/work-issue` 
 **Effort:** M.
 
 ## Acceptance criteria
-- [ ] A script answers `merge`, `ask` or `refused` for a pull request number from those facts, read live; a traceback or exit 2 is a refusal.
-- [ ] `review.md` has one fixed place for each reviewer's reviewed sha, and the script reads it; two reviewers, two shas.
-- [ ] Decide whether the closing edit to `process/STATE.md` (low, and printed into every session at start) is checked: the default to judge is that the script refuses a STATE change outside the Active Feature block.
-- [ ] `/work-issue` step 6 runs the script; tests and planted faults.
+- [x] A script answers `merge`, `ask` or `refused` for a pull request number from those facts, read live; a traceback or exit 2 is a refusal. — tests/workflow/test_poly296_merge_gate.py: classes Answers, ThePullRequest, TheChecks; test_gh_failing_or_answering_nonsense_is_exit_2_and_reads_refused
+- [x] `review.md` has one fixed place for each reviewer's reviewed sha, and the script reads it; two reviewers, two shas. — tests/workflow/test_poly296_merge_gate.py: class TheReviewRecord; test_each_read_is_checked_on_its_own
+- [x] Decide whether the closing edit to `process/STATE.md` (low, and printed into every session at start) is checked: the default to judge is that the script refuses a STATE change outside the Active Feature block. — decided as the default, and the block itself is held to one closing line and at most one Next line; tests/workflow/test_poly296_merge_gate.py: test_a_state_change_outside_the_active_feature_block_is_refused, test_a_second_next_line_is_refused
+- [x] `/work-issue` step 6 runs the script; tests and planted faults. — tests/workflow/test_poly296_merge_gate.py: class SkillText; process/cairn/reviews/POLY-296/plants.json (51 of 51 caught)
 
 ## Comments
 
