@@ -2,14 +2,14 @@
  {
   "name": "the skill names a file that does not exist",
   "file": ".claude/skills/backend/SKILL.md",
-  "find": "`apps/web/src/lib/server/journal.ts`",
-  "replace": "`apps/web/src/lib/server/journals.ts`",
+  "find": "`packages/ledger/src/errors.ts`",
+  "replace": "`packages/ledger/src/errorz.ts`",
   "test": [
    "sh",
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
   ],
-  "must_match": "AssertionError: False is not true : apps/web/src/lib/server/journals\\.ts"
+  "must_match": "AssertionError: False is not true : packages/ledger/src/errorz\\.ts"
  },
  {
   "name": "a guard rule loses its issue",
