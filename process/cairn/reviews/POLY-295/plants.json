@@ -1,0 +1,110 @@
+[
+ {
+  "name": "a run of an unknown event is accepted",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "if event != \"workflow_dispatch\":",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_a_run_of_another_event_or_of_none_refuses "
+ },
+ {
+  "name": "any base in the name is accepted",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "if title in (run_title(base), run_title(FULL)):",
+  "replace": "if isinstance(title, str) and title.startswith(\"ci (base \"):",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_a_dispatched_run_from_another_base_refuses_and_names_both "
+ },
+ {
+  "name": "a name with no base is accepted",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "return \"its name does not show its base\"",
+  "replace": "return \"\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_a_dispatched_run_that_does_not_show_its_base_refuses "
+ },
+ {
+  "name": "the name is searched, not matched whole",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "re.fullmatch(r\"ci",
+  "replace": "re.search(r\"ci",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_a_dispatched_run_that_does_not_show_its_base_refuses "
+ },
+ {
+  "name": "the gate does not ask for the base",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "wrong = base_problem(newest, base)",
+  "replace": "wrong = \"\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_a_dispatched_run_from_another_base_refuses_and_names_both "
+ },
+ {
+  "name": "dispatch does not replace a run from another base",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "not (wrong or why == SKIPPED)",
+  "replace": "not (why == SKIPPED)",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_dispatch_replaces_a_run_from_another_base_once "
+ },
+ {
+  "name": "dispatch replaces a wrong-base run more than once",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": "or not dispatch or attempt == 2:",
+  "replace": "or not dispatch or attempt == 3:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_dispatch_gives_up_when_the_replacement_is_from_another_base_too "
+ },
+ {
+  "name": "the two fields are not asked of gh",
+  "file": ".claude/skills/work-issue/scripts/db_gate.py",
+  "find": ",event,displayTitle\"",
+  "replace": "\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_a_dispatched_run_named_for_this_branchs_merge_base_passes "
+ },
+ {
+  "name": "ci.yml gives a dispatched run no name",
+  "file": ".github/workflows/ci.yml",
+  "find": "\nrun-name: ${{",
+  "replace": "\n# run-name: ${{",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_ci_names_a_dispatched_run_for_its_base "
+ }
+]

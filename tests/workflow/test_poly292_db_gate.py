@@ -374,6 +374,7 @@ class CommandLine(unittest.TestCase):
     def test_a_dispatched_run_named_for_this_branchs_merge_base_passes(self) -> None:
         r, _, _ = self.dispatched("ci (base BASE)")
         self.assertEqual((r.returncode, self.first(r)), (0, "pass"), r.stdout + r.stderr)
+        self.assertIn("--json databaseId,status,headSha,createdAt,event,displayTitle", self.calls())  # the two fields are asked for
 
     def test_a_dispatched_full_run_passes(self) -> None:
         r, _, _ = self.dispatched("ci (base full)")
@@ -383,7 +384,7 @@ class CommandLine(unittest.TestCase):
         # the kept limit of POLY-292: base = head selects nothing, or one area, and the shards still read green
         r, base, sha = self.dispatched("ci (base HEAD)")
         self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
-        self.assertIn(f"filtered from base {sha[:9]}", r.stdout)
+        self.assertIn(f"it was filtered from base {sha[:9]}", r.stdout)
         self.assertIn(f"merge base {base[:9]}", r.stdout)
 
     def test_a_dispatched_run_that_does_not_show_its_base_refuses(self) -> None:
@@ -393,7 +394,7 @@ class CommandLine(unittest.TestCase):
                 self.git("checkout", "-q", "-B", "feature/x", "main")
                 r, _, _ = self.dispatched(title)
                 self.assertEqual((r.returncode, self.first(r)), (1, "refused"), r.stdout + r.stderr)
-                self.assertIn("does not show its base", r.stdout)
+                self.assertIn("its name does not show its base", r.stdout)
 
     def test_a_run_of_another_event_or_of_none_refuses(self) -> None:
         for event in ("push", "schedule", "", None):
