@@ -155,7 +155,9 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
     expect(counterOf(db, w.e)).toBe(before);
     const R2 = await correctImportRoute(w, w.manager, R, importBody([line(w.expenses, 'debit', '30.00'), line(w.suspense, 'debit', '20.00')], 'Split'));
     expect(R2.status, 'a memo removed').toBe(201);
-    const R3 = await correctImportRoute(w, w.manager, R2.body.replacement.entryId, importBody([line(w.suspense, 'debit', '20.00'), line(w.expenses, 'debit', '30.00')], 'Split'));
+    const moved = await correctImportRoute(w, w.manager, R2.body.replacement.entryId, importBody([line(w.expenses, 'debit', '20.00'), line(w.suspense, 'debit', '30.00')], 'Split'));
+    expect(moved.status, 'amounts moved between lines').toBe(201);
+    const R3 = await correctImportRoute(w, w.manager, moved.body.replacement.entryId, importBody([line(w.suspense, 'debit', '30.00'), line(w.expenses, 'debit', '20.00')], 'Split'));
     expect(R3.status, 'another order').toBe(201);
     // a credit line of the same amount is not the debit line: 40 in and 10 back is not 30 and 20
     const R4 = await correctImportRoute(w, w.manager, R3.body.replacement.entryId, importBody([line(w.suspense, 'debit', '60.00'), line(w.expenses, 'credit', '10.00')], 'Split'));

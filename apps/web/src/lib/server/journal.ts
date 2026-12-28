@@ -29,6 +29,8 @@ export async function answerJournalRefusal(e: unknown, handle: string, entityId:
       return refuse(422, 'future_date');
     case 'not_correctable':
       return refuse(422, 'not_correctable');
+    case 'unchanged':
+      return refuse(422, 'unchanged');
     case 'inactive_account':
     case 'not_postable':
       return reply(422, e.group === undefined ? { code: e.code, line: e.line } : { code: e.code, group: e.group });

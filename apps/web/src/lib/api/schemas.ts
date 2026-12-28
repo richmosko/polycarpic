@@ -295,6 +295,8 @@ export const ERROR_CODES = [
   'already_corrected',
   'opening_exists',
   'not_correctable',
+  // POLY-290: a correction of an imported entry that names what the entry already has
+  'unchanged',
   'not_adjustable',
   'before_feed',
   'in_feed_range',
