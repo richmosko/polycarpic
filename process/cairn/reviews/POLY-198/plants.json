@@ -110,8 +110,8 @@
  {
   "name": "the members route filters a caller to their own row",
   "file": "packages/tenancy/src/entities.ts",
-  "find": "FROM app.my_entity_members() WHERE entity_id = ${entityId}::uuid`",
-  "replace": "FROM app.my_entity_members() WHERE entity_id = ${entityId}::uuid AND (user_id = app.current_user_id() OR app.has_role(entity_id, 'manager'))`",
+  "find": "sql`entity_id = ${entityId}::uuid`}`",
+  "replace": "sql`entity_id = ${entityId}::uuid AND (user_id = app.current_user_id() OR app.has_role(entity_id, 'manager'))`}`",
   "test": [
    "sh",
    "-c",
@@ -122,8 +122,8 @@
  {
   "name": "a viewer gets the other members' ids",
   "file": "packages/tenancy/src/entities.ts",
-  "find": ": sql`SELECT entity_id, CASE WHEN user_id = app.current_user_id() OR app.has_role(entity_id, 'manager') THEN user_id END AS user_id,",
-  "replace": ": sql`SELECT entity_id, user_id,",
+  "find": "sql`SELECT entity_id, CASE WHEN user_id = app.current_user_id() OR app.has_role(entity_id, 'manager') THEN user_id END AS user_id,",
+  "replace": "sql`SELECT entity_id, user_id,",
   "test": [
    "sh",
    "-c",
