@@ -20,11 +20,11 @@ The facts:
   - the branch names an issue (`feature/<id>-...`), whose file on origin reads `status: done` and names this pull request;
   - `process/STATE.md` changed only inside its Active Feature block, which reads closed for this issue and pull request;
   - `risk.py` ran on that head and exited 0;
-  - a read made before `main` was merged into the branch is older than what that merge brought in, so it counts only
-    when all of that is low: otherwise the reviewer reads again;
   - unless it answered low: `process/cairn/reviews/<ID>/review.md` holds one `## Reviewed shas` block, with one line
     per reviewer and no blocking finding open, and each sha is the head or everything since it is low. The security
     line is required when the risk answer is high and names a security surface or a path under `docs/SECURITY/`.
+    A read made before `main` was merged into the branch is older than what that merge brought in, so it counts only
+    when all of that is low: otherwise that reviewer reads again.
 """
 from __future__ import annotations
 
