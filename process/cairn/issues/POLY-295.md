@@ -18,9 +18,9 @@ Kept limit of POLY-292 (`process/cairn/reviews/POLY-292/review.md`). `db_gate.py
 **Effort:** S.
 
 ## Acceptance criteria
-- [ ] A dispatched `ci.yml` run shows its base where `gh` can read it (the run name, or an output of the `changes` job).
-- [ ] `db_gate.py` refuses a run whose base is not the branch's merge base with `origin/main`, with a test and a planted fault.
-- [ ] `risk.py` calls the `ci.yml` change high (box); the Principal's merge word.
+- [x] A dispatched `ci.yml` run shows its base where `gh` can read it (the run name, or an output of the `changes` job). — tests/workflow/test_poly292_db_gate.py: test_ci_names_a_dispatched_run_for_its_base; run 52257249155 shows it
+- [x] `db_gate.py` refuses a run whose base is not the branch's merge base with `origin/main`, with a test and a planted fault. — tests/workflow/test_poly292_db_gate.py: test_a_dispatched_run_from_another_base_refuses_and_names_both; process/cairn/reviews/POLY-295/plants.json
+- [x] `risk.py` calls the `ci.yml` change high (box); the Principal's merge word. — `risk.py` on the branch: `high box .github/workflows/ci.yml`; merged on the Principal's word
 
 ## Comments
 
