@@ -38,7 +38,7 @@ function household() {
 const row = (entity: string, user: string, name: string, role: string, founder = false): Row => ({ entity_id: entity, user_id: user, name, role, founder });
 
 describe('who sees which rows (C1, S3)', () => {
-  it('an owner and a manager get every member, ordered by role rank then name, the founder flagged [red if: the order is by name alone, founder is not founding_owner_user_id, or a manager is filtered to their own row]', async () => {
+  it('an owner, a manager and a viewer get every member, ordered by role rank then name, the founder flagged [red if: the order is by name alone, founder is not founding_owner_user_id, or a manager or a viewer is filtered to their own row]', async () => {
     const h = household();
     const want = [
       row(h.entity, h.owner, 'Oz', 'owner', true),
@@ -47,11 +47,19 @@ describe('who sees which rows (C1, S3)', () => {
     ];
     expect(await of(h.owner, h.entity)).toEqual(want);
     expect(await of(h.mMia, h.entity)).toEqual(want);
+    expect(await of(h.vAnn, h.entity)).toEqual(want);
   });
 
-  it('a viewer gets their own row only [red if: a viewer sees the other members]', async () => {
+  it('POLY-198: a viewer of one entity gets nothing of an entity they hold no seat on, and every member of each one they do [red if: the rows are scoped by role and not by the caller\'s own seats]', async () => {
     const h = household();
-    expect(await of(h.vAnn, h.entity)).toEqual([row(h.entity, h.vAnn, 'Ann', 'viewer')]);
+    const far = business(db);
+    const near = business(db);
+    seat(db, near.entity, h.vAnn, 'viewer');
+    const got = await members(h.vAnn);
+    expect(got.filter((r) => r.entity_id === far.entity)).toEqual([]);
+    expect(got.filter((r) => r.entity_id === h.entity).length).toBe(5);
+    expect(got.filter((r) => r.entity_id === near.entity).map((r) => r.user_id).sort()).toEqual([near.owner, h.vAnn].sort());
+    expect((await members(far.owner)).filter((r) => r.entity_id !== far.entity)).toEqual([]);
   });
 
   it('a second owner is not the founder [red if: founder means "is an owner"]', async () => {
@@ -86,7 +94,7 @@ describe('who sees which rows (C1, S3)', () => {
     try { expect((await c.query(CALL)).rows).toEqual([]); } finally { await c.end(); }
   });
 
-  it('S3: for a viewer, a manager, an owner, a non-member and a user of several entities, the rows are the ones RLS returns to poly_app for the same marker [red if: the visibility test drifts from membership_select]', async () => {
+  it('S3: for a manager, an owner, a non-member and a user of several entities, the rows are the ones RLS returns to poly_app for the same marker; a viewer gets every seated member from the definer and their own row alone from the table [red if: the visibility test drifts from membership_select for a manager, or the table\'s own policy is opened to a viewer]', async () => {
     const h = household();
     const second = business(db);
     seat(db, second.entity, h.mMia, 'viewer');
@@ -96,6 +104,12 @@ describe('who sees which rows (C1, S3)', () => {
         definer: (await q(`SELECT entity_id, user_id, role FROM app.my_entity_members() ORDER BY 1, 2`)).rows,
         rls: (await q(`SELECT entity_id, user_id, role FROM public.membership ORDER BY 1, 2`)).rows,
       }));
+      if (who === 'viewer') {
+        expect(both.rls, who).toEqual([{ entity_id: h.entity, user_id: h.vAnn, role: 'viewer' }]);
+        expect(both.definer.length, who).toBe(5);
+        expect(both.definer.every((r) => r.entity_id === h.entity), who).toBe(true);
+        continue;
+      }
       expect(both.definer, who).toEqual(both.rls);
       if (who !== 'nonMember') expect(both.rls.length, who).toBeGreaterThan(0);
     }
@@ -109,6 +123,7 @@ describe('who sees which rows (C1, S3)', () => {
     expect((await members(b.owner, d)).length).toBe(2);
     must(`CREATE OR REPLACE FUNCTION app.has_role(uuid, text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ SELECT false $$`, d);
     expect((await members(b.owner, d)).map((r) => r.user_id)).toEqual([b.owner]);
+    expect((await members(m, d)).map((r) => r.user_id)).toEqual([m]);
   });
 });
 

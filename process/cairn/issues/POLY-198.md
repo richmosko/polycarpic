@@ -50,3 +50,13 @@ Decisions taken:
 - No row menu, invitation or offer of another member is shown to a viewer; a member still sees their own offer.
 
 Estimate: 150 minutes, about $60.
+
+### @team-lead — 2026-12-28
+
+Ruling, the Principal, 2026-12-28: "A". Every member is told when a member is added or removed, built as its own issue (POLY-303), not in this pull request. Criterion 4, first half.
+
+### @team-lead — 2026-12-28
+
+Found while planning the red step: the nameless poster ("A manager") is not only on the Posted tab. Three readers return `{ kind: 'manager' }` to a viewer by rule D54: `packages/posting/src/list.ts` (Posted rows and trails), `packages/ledger/src/gl-reads.ts` (the General Ledger register and entry), `packages/ledger/src/custodial.ts` (who moved a feed start). Criterion 5 names the Posted tab only. Taken to the Principal as a scope question.
+
+Red: `tests/db/entity-members.test.ts`, 3 failing of 25 (the viewer sees 1 row where 5 are wanted), on the tests that replace "a viewer gets their own row only". The table's own select policy is asserted unchanged for a viewer.
