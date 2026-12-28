@@ -1,5 +1,6 @@
 // POLY-300: the one reader of a journal amount (numeric(20,4) as text) into signed ten-thousandths. Exact, and strict: a text that is not
 // such a decimal is never read as zero and never cut short. Titles end [red if: <wrong build>].
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { units, unitsOrNull } from './units.ts';
 
@@ -28,5 +29,12 @@ describe('units: a journal amount as signed ten-thousandths', () => {
   });
   it('the message does not carry the text  [red if: an amount reaches a log through the error]', () => {
     try { units('12.34567'); expect.unreachable(); } catch (e) { expect((e as Error).message).toBe('not a journal amount'); }
+  });
+  it('no other file of the ledger pads a decimal to four places by hand  [red if: a second reader comes back]', () => {
+    const dir = new URL('.', import.meta.url);
+    const own = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && f !== 'units.ts');
+    expect(own.length).toBeGreaterThan(20);
+    for (const f of own) expect(readFileSync(new URL(f, dir), 'utf8'), f).not.toMatch(/padEnd\(4,/);
+    for (const f of ['import-correct.ts', 'import-combine.ts', 'import-ungroup.ts', 'pair.ts']) expect(readFileSync(new URL(f, dir), 'utf8'), f).toContain("from './units.ts'");
   });
 });

@@ -94,5 +94,17 @@
    "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
   ],
   "must_match": "a number: expected \\[Function\\] to throw"
+ },
+ {
+  "name": "a second reader comes back in the correction",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "import { units } from './units.ts';",
+  "replace": "const units = (a: string): bigint => BigInt(a.replace('.', '').padEnd(4, '0'));",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "import-correct\\.ts: expected"
  }
 ]
