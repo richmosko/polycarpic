@@ -1,14 +1,14 @@
 ---
 id: POLY-299
 title: Backend skill, first slice
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/302
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -46,3 +46,7 @@ Started under `/work-issue`, the second of the four overnight loops. Branch: `fe
 Record for the skill's `tsx` line: during POLY-290 (2026-12-28), `pnpm exec tsx scripts/openapi.ts` run in `apps/web` exited 1 and wrote nothing; `node scripts/openapi.ts` wrote `apps/web/openapi/openapi.json`. `tsx` is installed in `packages/db` only.
 
 First read (5369e43d9): one blocking finding, that three Gotchas lines cited no issue while the test read one section only. Fixed in b0a8d983a.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/302. Waits for the Principal's word (overnight run). Merge PR #301 first.
