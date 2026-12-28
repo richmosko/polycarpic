@@ -21,6 +21,11 @@
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('href') === nav[page]);
     });
+    // The chosen row shows when the list opens: scrolled to the middle of the list.
+    cur.querySelectorAll('[data-scroll-chosen]').forEach(function (l) {
+      var r = l.querySelector('.is-chosen');
+      if (r) l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top - (l.clientHeight - r.offsetHeight) / 2;
+    });
   };
   addEventListener('DOMContentLoaded', set);
   addEventListener('hashchange', set);

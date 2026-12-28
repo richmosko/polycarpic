@@ -1239,9 +1239,9 @@ Drawn in `styled-screens/account-move.html`, every state at desktop and at phone
    - **Now under** "<parent number> <parent name>".
    - **Moves with it**: "Nothing: no accounts sit under it", or "<n> account(s)" when they all sit one level down, or "<n> accounts in <levels> levels".
 2. **Move under**: the picker (§ Chart templates, "The picker, a tree"). Its places are `moveTargets`. Placeholder "Choose where it goes…", help "Only the places it can go are listed."
-   - It opens with the account's own class open, or, for a category, its own group. The first row is the class or group itself, with "The class itself" or "The group itself" as its path.
+   - It opens with the account's own class open, or, for a category, its own group. The class or group is itself a place: its open row is chosen from its name, and in a search it carries "The class itself" or "The group itself" as its path.
    - The foot reads "Not listed: …" and names what this account leaves out. For a category: "other groups, since its tax treatment belongs to <group number>; <name> itself and <parent number> <parent name>, where it is now; inactive accounts; Uncategorized expenses, which the books keep. Search for one to see why." For an asset: "other classes; bank, brokerage and card accounts and the accounts under them; accounts the books keep, such as Suspense and Cash in Transit; contra accounts; inactive accounts; the account itself and the accounts under it. Search for one to see why."
-   - Typing gives the flat list with paths. A left-out place that matches is listed dimmed, `aria-disabled`, with its reason as a third line (`combo-opt-why`, 12px; table below).
+   - Typing gives the flat list with paths. A left-out place that matches is listed dimmed, `aria-disabled`, with its reason as a third line (`pk-hit-why`, 12px; table below).
 3. For a category, under the picker: "It stays in <group number> <group name>: its tax treatment, <treatment>, belongs to that group." For an inactive account: "It stays inactive where it goes. Inactive places are listed too, since an inactive account may sit under one."
 4. The Allocation notice, when the preview's `nature` is not null (below).
 5. **New numbers**, from the move preview.
