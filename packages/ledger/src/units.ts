@@ -1,5 +1,7 @@
-// The one reader of a journal amount. The journal and the raw rows hold numeric(20,4); the database hands it over as text, and this turns
-// that text into signed ten-thousandths, exactly. Strict: anything else is a fault to stop on, never a zero and never a cut-off decimal.
+// The reader of one stored amount for a correction, an ungroup, a combine and a pairing. The journal and the raw rows hold numeric(20,4);
+// the database hands it over as text, and this turns that text into signed ten-thousandths, exactly. Strict: anything else is a fault to
+// stop on, never a zero and never a cut-off decimal. Sums (custodial.ts, dashboard.ts, gl-reads.ts) may run past sixteen digits and keep
+// their own readers.
 
 const AMOUNT = /^(-?)([0-9]{1,16})(?:\.([0-9]{1,4}))?$/;
 

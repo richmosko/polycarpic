@@ -96,15 +96,63 @@
   "must_match": "a number: expected \\[Function\\] to throw"
  },
  {
-  "name": "a second reader comes back in the correction",
-  "file": "packages/ledger/src/import-correct.ts",
-  "find": "import { units } from './units.ts';",
-  "replace": "const units = (a: string): bigint => BigInt(a.replace('.', '').padEnd(4, '0'));",
+  "name": "the pattern matches a line, not the whole text",
+  "file": "packages/ledger/src/units.ts",
+  "find": "(?:\\.([0-9]{1,4}))?$/;",
+  "replace": "(?:\\.([0-9]{1,4}))?$/m;",
   "test": [
    "sh",
    "-c",
    "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
   ],
-  "must_match": "import-correct\\.ts: expected"
+  "must_match": "\"1\\\\n\": expected \\[Function\\] to throw"
+ },
+ {
+  "name": "a hand-written reader comes back in the ungroup",
+  "file": "packages/ledger/src/import-ungroup.ts",
+  "find": "import { units } from './units.ts';",
+  "replace": "import { units } from './units.ts';\nexport const again = (a: string): bigint => BigInt(a.replace('.', ''));",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "a reader written by hand: expected"
+ },
+ {
+  "name": "the pairing stops using the module",
+  "file": "packages/ledger/src/pair.ts",
+  "find": "import { unitsOrNull } from './units.ts';",
+  "replace": "import { unitsOrNull } from './unitz.ts';",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "pair\\.ts: expected .* to contain 'from '\\./units\\.ts''"
+ },
+ {
+  "name": "the combine reads a bad text as zero",
+  "file": "packages/ledger/src/import-combine.ts",
+  "find": "n + units(l.native), 0n);",
+  "replace": "n + (unitsOrNull(l.native) ?? 0n), 0n);",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "import-combine\\.ts stops on a bad text: expected"
+ },
+ {
+  "name": "the correction compares amounts as floats",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "units(o.native) === signed",
+  "replace": "Number(o.native) * 10000 === Number(signed)",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "a reader written by hand: expected"
  }
 ]

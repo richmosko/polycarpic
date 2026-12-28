@@ -9,7 +9,7 @@ const GOOD: [string, bigint][] = [
   ['0.0001', 1n], ['-0.0001', -1n], ['12.5', 125000n], ['12.34', 123400n], ['12.345', 123450n], ['0010.10', 101000n],
   ['9999999999999999.9999', 99999999999999999999n], ['-9999999999999999.9999', -99999999999999999999n],
 ];
-const BAD = ['', ' ', '-', '.', '1.', '.5', '1.23456', '12345678901234567', '1e3', '1,000.00', '+1', '--1', ' 1', '1 ', '1.2.3', 'NaN', 'Infinity', '0x10', '१'];
+const BAD = ['', ' ', '-', '.', '1.', '.5', '1.23456', '12345678901234567', '1e3', '1,000.00', '+1', '--1', ' 1', '1 ', '1.2.3', 'NaN', 'Infinity', '0x10', '१', '1\n', '\n1', '1\n2'];
 
 describe('units: a journal amount as signed ten-thousandths', () => {
   it('reads every decimal the journal can hold, exactly  [red if: a float on the path, or the sign lost on a value below one]', () => {
@@ -37,7 +37,9 @@ describe('units: a journal amount as signed ten-thousandths', () => {
     for (const f of ['import-correct.ts', 'import-combine.ts', 'import-ungroup.ts', 'pair.ts']) {
       const text = readFileSync(new URL(f, dir), 'utf8');
       expect(text, f).toContain("from './units.ts'");
-      expect(text, f).not.toMatch(/padEnd\(|BigInt\(/);
+      expect(text, f, 'a reader written by hand').not.toMatch(/padEnd\(|BigInt\(|Number\(|parseFloat|parseInt/);
+      // Only the pairing may take null for a bad text; a sum that reads one as zero would balance on a fault.
+      if (f !== 'pair.ts') expect(text, `${f} stops on a bad text`).not.toContain('unitsOrNull');
     }
   });
 });
