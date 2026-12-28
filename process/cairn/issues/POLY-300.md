@@ -1,14 +1,14 @@
 ---
 id: POLY-300
 title: One amount parser in the ledger
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/303
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -39,3 +39,7 @@ Started under `/work-issue`, the third of the four overnight loops. Branch: `fea
 - The issue id was moved by hand from 297 to 300: `cairn new` on `main` reused an id that the unmerged POLY-299 branch already holds.
 
 **Estimate:** 40 minutes, $10.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/303. Waits for the Principal's word (overnight run).
