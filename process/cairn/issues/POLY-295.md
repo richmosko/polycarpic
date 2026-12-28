@@ -1,14 +1,14 @@
 ---
 id: POLY-295
 title: DB gate: run shows its base
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/301
 created: 2026-12-26
 updated: 2026-12-28
 ---
@@ -47,3 +47,9 @@ Started under `/work-issue`, the first of four overnight loops the Principal gra
 - Kept limit: a branch that edits `run-name` in its own `ci.yml` could show a base it did not use. That edit is a `ci.yml` change, which `risk.py` calls high.
 
 **Estimate:** 45 minutes, $10.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/301. Waits for the Principal's word (overnight run).
+
+Capture: a push chained after `pnpm pre-pr` with `;` goes out on a red check. Chain with `&&`, or read the exit first. On this Mac pre-pr cannot exit 0 for a `.github/` change (Compose pin, local shellcheck): read that only those two steps failed before pushing.
