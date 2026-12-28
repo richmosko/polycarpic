@@ -111,7 +111,11 @@ describe('who sees which rows (C1, S3)', () => {
       expect(on(both.definer, viewerOn, false), who).toEqual(on(both.rls, viewerOn, false));
       if (viewerOn) {
         expect(on(both.rls, viewerOn, true), who).toEqual([{ entity_id: viewerOn, user_id: user, role: 'viewer' }]);
-        expect(on(both.definer, viewerOn, true).length, who).toBe(seats);
+        const seated: [string, string][] = viewerOn === h.entity
+          ? [[h.owner, 'owner'], [h.mBob, 'manager'], [h.mMia, 'manager'], [h.vAnn, 'viewer'], [h.vZoe, 'viewer']]
+          : [[second.owner, 'owner'], [h.mMia, 'viewer']];
+        expect(seated.length, who).toBe(seats);
+        expect(on(both.definer, viewerOn, true), who).toEqual(seated.map(([user_id, role]) => ({ entity_id: viewerOn, user_id, role })).sort((x, y) => x.user_id.localeCompare(y.user_id)));
       }
       if (who !== 'nonMember') expect(both.rls.length, who).toBeGreaterThan(0);
       else expect(both.definer, who).toEqual([]);

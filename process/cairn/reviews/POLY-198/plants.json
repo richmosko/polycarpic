@@ -118,5 +118,17 @@
    "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entities-api.test.ts 2>&1"
   ],
   "must_match": "POLY-198: a viewer gets every seated member"
+ },
+ {
+  "name": "a viewer gets the other members' ids",
+  "file": "packages/tenancy/src/entities.ts",
+  "find": ": sql`SELECT entity_id, CASE WHEN user_id = app.current_user_id() OR app.has_role(entity_id, 'manager') THEN user_id END AS user_id,",
+  "replace": ": sql`SELECT entity_id, user_id,",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entities-api.test.ts 2>&1"
+  ],
+  "must_match": "POLY-198: a viewer gets every seated member"
  }
 ]

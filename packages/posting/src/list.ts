@@ -270,7 +270,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       source: sourceOf(r),
       journalNumber: e.journalNumber,
       postedAt: e.createdAt,
-      // D54: a viewer's rows carry no name and no actor id.
+      // POLY-198: every member's rows carry the poster's name and no actor id.
       postedBy: by(e.actorId),
       description: e.description,
       lines: e.lines,

@@ -70,7 +70,7 @@ export function memberLine(r: PendingInvitation): Line {
 const OPEN: ReadonlySet<PendingStatus> = new Set(['sent', 'waiting_mfa']);
 /** The one offer a member's row shows: the open one, else the closed one while it is still above their role. */
 export function memberOffer(rows: readonly PendingInvitation[], member: EntityMember): PendingInvitation | null {
-  const theirs = rows.filter((r) => r.offerUserId === member.userId && RANK[r.role] > RANK[member.role]);
+  const theirs = rows.filter((r) => member.userId !== null && r.offerUserId === member.userId && RANK[r.role] > RANK[member.role]);
   return theirs.find((r) => OPEN.has(r.status)) ?? theirs[0] ?? null;
 }
 

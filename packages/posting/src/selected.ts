@@ -16,7 +16,7 @@ export interface RowResult {
   journalNumber?: string;
   gate?: Gate;
   code?: CheckCode;
-  /** `already_posted` only, to the requesting manager (G4-b). */
+  /** `already_posted` only: who posted it, as every member reads it. */
   postedBy?: PostedBy;
 }
 

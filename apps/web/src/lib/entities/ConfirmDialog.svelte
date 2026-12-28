@@ -80,8 +80,8 @@
     destructive={copy.destructive}
     comeBack={returnLine(fixed)}
     returnTo={fixed.kind === 'lower'
-      ? { key: 'entities', action: 'lower', entity: fixed.entity.id, member: fixed.member.userId, role: fixed.to }
-      : { key: 'entities', action: 'remove', entity: fixed.entity.id, member: fixed.member.userId }}
+      ? { key: 'entities', action: 'lower', entity: fixed.entity.id, member: fixed.member.userId ?? '', role: fixed.to }
+      : { key: 'entities', action: 'remove', entity: fixed.entity.id, member: fixed.member.userId ?? '' }}
     {hasApp}
     {hasPasskey}
     {hasPassword}

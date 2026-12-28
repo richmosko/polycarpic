@@ -84,7 +84,7 @@ export const entitySummary = z.strictObject({
 }) satisfies z.ZodType<EntitySummary>;
 
 export const member = z.strictObject({
-  userId: z.uuid(),
+  userId: z.uuid().nullable(),
   name: z.string(),
   role,
   founder: z.boolean(),

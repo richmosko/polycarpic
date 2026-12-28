@@ -244,8 +244,9 @@ describe('GET /api/v1/entities/{id}/members', () => {
     const t = await trio();
     const r = await getMembers(t.viewer, t.entity);
     expect(r.status, r.text).toBe(200);
-    expect(r.body).toEqual([m(t.owner, 'owner', { founder: true }), m(t.manager, 'manager'), m(t.viewer, 'viewer', { me: true })]);
+    expect(r.body).toEqual([{ ...m(t.owner, 'owner', { founder: true }), userId: null }, { ...m(t.manager, 'manager'), userId: null }, m(t.viewer, 'viewer', { me: true })]);
     expect(r.text).not.toContain('@');
+    for (const other of [t.owner, t.manager]) expect(r.text, 'no id of another member reaches a viewer').not.toContain(other.id);
   });
 
   it('S5 through the API: a name with a bidi control and a line break comes back without them [red if: the route reads the name some other way than the definer]', async () => {
@@ -283,8 +284,8 @@ describe('GET /api/v1/entities/{id}/members', () => {
     expect(next.body).toEqual([m(t.owner, 'owner', { founder: true, me: true }), m(guest, 'manager'), m(t.viewer, 'viewer')]);
     expect(first.text).not.toContain(guest.id);
     const asViewer = await getMembers(t.viewer, other);
-    expect(asViewer.body, 'a viewer of both sees the asked-for entity\'s members, and no row of the first').toEqual([m(t.owner, 'owner', { founder: true }), m(guest, 'manager'), m(t.viewer, 'viewer', { me: true })]);
-    expect(asViewer.text).not.toContain(t.manager.id);
+    expect(asViewer.body, 'a viewer of both sees the asked-for entity\'s members, and no row of the first').toEqual([{ ...m(t.owner, 'owner', { founder: true }), userId: null }, { ...m(guest, 'manager'), userId: null }, m(t.viewer, 'viewer', { me: true })]);
+    for (const other of [t.owner, t.manager, guest]) expect(asViewer.text, 'no id of another member reaches a viewer').not.toContain(other.id);
     const upper = await getMembers(t.owner, t.entity.toUpperCase());
     expect(upper.status, upper.text).toBe(200);
     expect(upper.text).toBe(first.text);

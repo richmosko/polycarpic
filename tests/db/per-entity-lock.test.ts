@@ -134,6 +134,7 @@ describe.skipIf(gate.skip)('T1: a locked viewer, manager or owner reads nothing 
       const r = await rowsAs(db, s.locked[role].id, `SELECT app.has_role($1, 'viewer') AS v, app.has_role($1, 'manager') AS m, app.has_role($1, 'owner') AS o`, [s.entity]);
       expect(r[0], role).toEqual({ v: false, m: false, o: false });
       expect(await count(s.locked[role].id, 'membership', 'entity_id', s.entity), `${role}: no membership row`).toBe(0);
+      expect(await rowsAs(db, s.locked[role].id, `SELECT user_id FROM app.my_entity_members() WHERE entity_id = $1`, [s.entity]), `POLY-198: a locked ${role} reads no member of it, their own row included`).toEqual([]);
     }
     expect((await rowsAs(db, s.twin.owner.id, `SELECT app.has_role($1, 'owner') AS o`, [s.entity]))[0].o).toBe(true);
   });

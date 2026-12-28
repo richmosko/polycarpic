@@ -43,7 +43,8 @@ export interface EntitySummary {
 
 export interface EntityMember {
   entityId: string;
-  userId: string;
+  /** Null on another member's row when the caller is a viewer (POLY-198). */
+  userId: string | null;
   name: string;
   role: Role;
   founder: boolean;
@@ -127,12 +128,12 @@ export async function listMyEntities(tx: Tx): Promise<EntitySummary[]> {
   }));
 }
 
-/** The members the caller may see (app.my_entity_members), of one entity when `entityId` (a uuid) is given: every seated member of an entity, a viewer included, sees its seated members (POLY-198). */
+/** The members the caller may see (app.my_entity_members), of one entity when `entityId` (a uuid) is given: every seated member of an entity, a viewer included, sees its seated members (POLY-198). A viewer gets the user id of their own row alone: `userId` is null on every other row they read. */
 export async function myEntityMembers(tx: Tx, entityId?: string): Promise<EntityMember[]> {
-  const r = await tx.execute<{ entity_id: string; user_id: string; name: string; role: Role; founder: boolean; me: boolean }>(
+  const r = await tx.execute<{ entity_id: string; user_id: string | null; name: string; role: Role; founder: boolean; me: boolean }>(
     entityId === undefined
-      ? sql`SELECT entity_id, user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members()`
-      : sql`SELECT entity_id, user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members() WHERE entity_id = ${entityId}::uuid`,
+      ? sql`SELECT entity_id, CASE WHEN user_id = app.current_user_id() OR app.has_role(entity_id, 'manager') THEN user_id END AS user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members()`
+      : sql`SELECT entity_id, CASE WHEN user_id = app.current_user_id() OR app.has_role(entity_id, 'manager') THEN user_id END AS user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members() WHERE entity_id = ${entityId}::uuid`,
   );
   return r.rows.map((x) => ({ entityId: x.entity_id, userId: x.user_id, name: x.name, role: x.role, founder: x.founder, me: x.me }));
 }
