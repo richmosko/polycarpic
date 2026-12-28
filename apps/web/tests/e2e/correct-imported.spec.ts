@@ -447,20 +447,22 @@ test.describe('an owner', () => {
 
 test.describe('a viewer', () => {
   test.use(state('viewer'));
-  test('§8.7: no Change category, no Correct entry, "Corrected by a manager", and the page JSON holds no actorId and no actor name at any depth  [red if: the viewer\'s trail carries who]', async ({ page }) => {
+  test('§8.7, POLY-198: no Change category, no Correct entry, the trail names who corrected, and the page JSON holds no actorId and no member\'s user id at any depth  [red if: the viewer\'s trail hides the name, or carries an id]', async ({ page }) => {
     const { corrected } = ids();
     expect(corrected.replacement, 'the fixture corrected an entry (the build exports correctImportEntry)').not.toBeNull();
     await openPosted(page);
     await expect(page.getByRole('button', { name: /Change category$/ })).toHaveCount(0);
     await rowOf(page, corrected.replacement!).getByRole('button', { name: /^JE-\d{6}$/ }).click();
-    await expect(page.getByText('Corrected by a manager')).toBeVisible();
+    await expect(page.getByText(/Corrected by (?!a manager)\S.* on /)).toBeVisible();
+    await expect(page.getByText('Corrected by a manager')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
     const data = await page.request.get(`${base}/transactions/__data.json?entity=${ids().entity}`);
     expect(data.status()).toBe(200);
     const text = await data.text();
     expect(text).not.toContain('actorId');
-    const names = await rows(`SELECT u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
-    expect(names.length, 'the fixture has an owner').toBeGreaterThan(0);
-    for (const [n] of names) expect(text, 'no manager or owner name').not.toContain(n!);
+    const members = await rows(`SELECT u.id::text, u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
+    expect(members.length, 'the fixture has an owner').toBeGreaterThan(0);
+    for (const [id] of members) expect(text, 'no manager or owner id').not.toContain(id!);
+    expect(members.some(([, n]) => text.includes(n!)), 'the poster is named').toBe(true);
   });
 });
