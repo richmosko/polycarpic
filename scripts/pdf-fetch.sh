@@ -2,7 +2,7 @@
 #
 # pdf-fetch.sh <run-id> <DOC>... — take the `pdf` artifact of one successful run of .github/workflows/pdf.yml and copy the named PDFs over
 # docs/<DOC>/<DOC>.pdf. Everything is checked before the first copy: the run, its source commit, and every file in the artifact. A refusal
-# leaves the tracked PDFs as they were (POLY-224, ruling Addendum 19).
+# leaves the PDFs on disk as they were (POLY-224, ruling Addendum 19).
 #
 # Usage:  scripts/pdf-fetch.sh 123456789 ARCH SECURITY
 set -euo pipefail

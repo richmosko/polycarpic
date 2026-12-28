@@ -48,3 +48,12 @@ Plan (`/work-issue`, one session). The rule is the Principal's: two questions go
 **Expected risk:** `high` (gate: DECISIONS, WORKFLOW, `.claude/`). One reviewer on Fable; the Principal's word at the merge.
 
 **Estimate:** 60 minutes, $8.
+
+### @team-lead — 2026-12-27
+
+The Principal's two answers, given in the session on 2026-12-28 after the plan was posted:
+- Question 1 (PDFs): **B**. PDFs leave the repository and are rendered on request only. The lead had recommended A.
+- Question 2 (doc edits): **A**. A doc is edited only when what it states changes.
+The lead told the Principal that neither option trims the docs; no trim issue is filed (criterion 3).
+
+Plan corrected: criterion 1 has no text test. A test that reads the real `process/DECISIONS.md` must join CI's ledger-test list (`infra/ci/anchor.mjs`, pinned in `tests/ci/anchor.test.ts`), which is more machinery than one entry warrants; the entry is the record, and the tested WORKFLOW and skill texts cite it by date.

@@ -70,5 +70,53 @@
    "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
   ],
   "must_match": "(FAIL|ERROR): test_export_doc_renders_on_request_and_never_commits "
+ },
+ {
+  "name": "finish-feature loses the doc-edit rule",
+  "file": ".claude/skills/finish-feature/SKILL.md",
+  "find": "A pull request edits a design doc only when it changes a boundary",
+  "replace": "A pull request edits a design doc when it changes a boundary",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_two_finish_skills_state_the_doc_edit_rule "
+ },
+ {
+  "name": "finish-doc-update loses the doc-edit rule",
+  "file": ".claude/skills/finish-doc-update/SKILL.md",
+  "find": "A pull request edits a design doc only when it changes a boundary",
+  "replace": "A pull request edits a design doc when it changes a boundary",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_two_finish_skills_state_the_doc_edit_rule "
+ },
+ {
+  "name": "finish-feature loses the PDF rule",
+  "file": ".claude/skills/finish-feature/SKILL.md",
+  "find": "Doc PDFs are rendered on request and never committed.",
+  "replace": "Doc PDFs are rendered on request.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_two_finish_skills_say_why_there_is_no_pdf_step "
+ },
+ {
+  "name": "work-issue loses the doc-edit rule",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "A pull request edits a design doc only when it changes a boundary",
+  "replace": "A pull request edits a design doc when it changes a boundary",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_work_issue_follows_both_rules "
  }
 ]

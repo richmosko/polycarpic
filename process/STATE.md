@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-286-doc-version-pdf-rule`
 - **Started:** 2026-12-28
 - **Goal:** decide when a design doc changes and when its PDF renders, and make WORKFLOW and the finish skills follow it.
-- **Status:** In Progress, waiting for the Principal's two decisions
+- **Status:** In Progress; both decisions taken 2026-12-28 (recorded on the issue)
 
 ## Releases
 

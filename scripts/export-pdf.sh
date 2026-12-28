@@ -11,7 +11,6 @@
 # Mermaid's CDN module and relative assets resolve, prints each doc to PDF, then
 # stops the server. The resulting PDF is fully standalone:
 #   - readable with no server (double-click, email, drop in Drive)
-#   - GitHub renders it inline in its web UI (unlike the raw HTML)
 #   - annotatable in any PDF reader (Preview / Acrobat)
 #
 # Comment-widget chrome and TBD stubs are hidden via @media print in doc.css;

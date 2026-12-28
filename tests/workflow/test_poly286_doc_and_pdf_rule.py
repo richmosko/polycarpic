@@ -53,6 +53,11 @@ class TheRules(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(PDF_RULE, skill(name))
 
+    def test_the_two_finish_skills_state_the_doc_edit_rule(self) -> None:
+        for name in ("finish-feature", "finish-doc-update"):
+            with self.subTest(name):
+                self.assertIn(EDIT_RULE, skill(name))
+
     def test_export_doc_renders_on_request_and_never_commits(self) -> None:
         text = skill("export-doc")
         self.assertIn(PDF_RULE, text)

@@ -9,7 +9,7 @@
 // then prints — deterministic, no timing guesswork.
 //
 // Uses Node's built-in WebSocket + child_process (Node >= 22). Diagrams need the locked mermaid-cli in tools/pdf
-// (`cd tools/pdf && npm ci --ignore-scripts`); CI renders the committed PDFs (.github/workflows/pdf.yml).
+// (`cd tools/pdf && npm ci --ignore-scripts`); CI renders the PDFs, on request (.github/workflows/pdf.yml); none is committed.
 //
 // Usage: node print-pdf.mjs <chrome-binary> <url> <out.pdf>
 
@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Run by path, never fetched: whatever the registry serves today must not end up in a committed PDF (POLY-224).
+// Run by path, never fetched: whatever the registry serves today must not end up in a PDF (POLY-224).
 const MMDC = join(dirname(fileURLToPath(import.meta.url)), "..", "tools", "pdf", "node_modules", ".bin", "mmdc");
 // Chrome's own sandbox is turned off on Linux only (CI runners lack the user namespaces it needs); elsewhere it stays on.
 const SANDBOX_ARGS = process.platform === "linux" ? ["--no-sandbox"] : [];
