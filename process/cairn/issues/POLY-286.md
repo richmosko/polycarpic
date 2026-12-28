@@ -18,9 +18,9 @@ Today a doc version bump and a PDF render ride most PRs; each costs a render run
 **Effort:** S.
 
 ## Acceptance criteria
-- [ ] DECISIONS records the versioning rule and when PDFs render.
-- [ ] WORKFLOW and the finish skills follow the rule.
-- [ ] If the docs are to be trimmed, one issue per doc is filed, SECURITY first.
+- [x] DECISIONS records the versioning rule and when PDFs render. — process/DECISIONS.md: the entry "2026-12-28 — POLY-286"; the entry is the record (no test, reason in the comments)
+- [x] WORKFLOW and the finish skills follow the rule. — tests/workflow/test_poly286_doc_and_pdf_rule.py: test_workflow_states_both_rules_in_the_doc_header_section, test_the_two_finish_skills_state_the_doc_edit_rule, test_no_closing_skill_tells_the_session_to_commit_a_pdf
+- [x] If the docs are to be trimmed, one issue per doc is filed, SECURITY first. — not called for: the decision does not trim the docs (stated in the DECISIONS entry), so none is filed
 
 ## Comments
 
