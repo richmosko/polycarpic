@@ -5,7 +5,7 @@ import type { ManualRow } from './types';
 const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false, class: (side === 'debit' ? 'asset' : 'liability') as 'asset' | 'liability', contra: false, taxTag: null }); // POLY-215: type-only fixture change (ManualLineDTO gains class, contra)
 const row = (over: Partial<ManualRow>): ManualRow => ({
   kind: 'manual', entryId: 'e', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment', amount: '37.18', currency: 'USD',
-  postedAt: '2026-09-14T21:20:00Z', postedBy: { kind: 'manager' }, lines: [leg('credit', 'Assets › Cash › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
+  postedAt: '2026-09-14T21:20:00Z', postedBy: { kind: 'former' }, lines: [leg('credit', 'Assets › Cash › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
   custodial: { id: 'ca', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking' as const }, signedAmount: '-37.18', ...over,
 });
 

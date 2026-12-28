@@ -204,16 +204,15 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   });
 }
 
-/** The names of the entity's current members, as a manager may see them (G4-b). Empty for anyone below manager. */
+/** The names of the entity's current seated members, as any member of it may see them (POLY-198). */
 export async function memberNames(tx: Tx, entityId: string): Promise<Map<string, string>> {
   const res = await tx.execute<{ user_id: string; name: string }>(sql`SELECT m.user_id, m.name FROM app.my_entity_members() m WHERE m.entity_id = ${entityId}::uuid`);
   return new Map(res.rows.map((r) => [r.user_id, r.name]));
 }
 
-/** Who posted, as the caller may see it (D54, Q5): a viewer gets `{ kind: 'manager' }` and never an actor id; a manager a member's name, or `former`. */
-function byOf(manager: boolean, names: Map<string, string>): (actorId: string) => PostedBy {
+/** Who posted, as every member sees it (POLY-198): a seated member's name, or `former`. Never an actor id. */
+function byOf(names: Map<string, string>): (actorId: string) => PostedBy {
   return (actorId) => {
-    if (!manager) return { kind: 'manager' };
     const name = names.get(actorId);
     return name === undefined ? { kind: 'former' } : { kind: 'member', name };
   };
@@ -244,7 +243,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
   const summaries = new Map((await entrySummaries(tx, entityId, entryIds)).map((e) => [e.id, e]));
   const trails = await entryTrails(tx, entityId, entryIds);
   const banks = await bankLinesOf(tx, entityId, entryIds);
-  const by = byOf(manager, manager ? await memberNames(tx, entityId) : new Map<string, string>());
+  const by = byOf(await memberNames(tx, entityId));
   // Addendum 1 A1.2: an entry with fewer loaded rows than locked lines (the one cut at POSTED_LIMIT, or the focused row's) is read whole, in one more
   // query and only when there is one. Then D8 (§4) and each row's bank line come from the exact pairing of the entry's rows.
   const count = new Map<string, number>();
@@ -271,7 +270,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       source: sourceOf(r),
       journalNumber: e.journalNumber,
       postedAt: e.createdAt,
-      // D54: a viewer's rows carry no name and no actor id.
+      // POLY-198: every member's rows carry the poster's name and no actor id.
       postedBy: by(e.actorId),
       description: e.description,
       lines: e.lines,
@@ -287,11 +286,11 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
   return rows.sort(presentOrder);
 }
 
-/** The live hand entries as Posted rows (POLY-211 §2.3). A viewer's rows carry `{ kind: 'manager' }` and no actor id, in the trail too. */
+/** The live hand entries as Posted rows (POLY-211 §2.3). No row carries an actor id, in the trail too. */
 async function manualRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<ManualRow[]> {
   const entries = await manualEntries(tx, entityId, { limit: POSTED_LIMIT, focus });
   if (entries.length === 0) return [];
-  const by = byOf(manager, manager ? await memberNames(tx, entityId) : new Map<string, string>());
+  const by = byOf(await memberNames(tx, entityId));
   return entries.map((e): ManualRow => ({
     kind: 'manual',
     entryId: e.entryId,

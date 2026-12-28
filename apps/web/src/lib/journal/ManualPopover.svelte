@@ -32,7 +32,7 @@
     oncorrect: (row: ManualRow) => void;
   } = $props();
 
-  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
+  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : 'A former member');
   const id = $derived(journalId(row.journalNumber));
 </script>
 

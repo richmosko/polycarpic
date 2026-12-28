@@ -261,7 +261,7 @@ test.describe('an owner', () => {
 
 test.describe('a viewer', () => {
   test.use(state('viewer'));
-  test('SC7: no Ungroup anywhere; the ungrouped row\'s popover names no one; the page JSON holds no actorId and no owner name  [red if: the viewer\'s trail carries who]', async ({ page }) => {
+  test('SC7, POLY-198: no Ungroup anywhere; the page JSON names who ungrouped and holds no actorId and no member\'s user id  [red if: the viewer\'s trail hides the name, or carries an id]', async ({ page }) => {
     const { done } = ids();
     expect(done.successors).toHaveLength(2);
     await openPosted(page);
@@ -271,8 +271,9 @@ test.describe('a viewer', () => {
     expect(data.status()).toBe(200);
     const text = await data.text();
     expect(text).not.toContain('actorId');
-    const names = await rows(`SELECT u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
-    expect(names.length).toBeGreaterThan(0);
-    for (const [n] of names) expect(text).not.toContain(n!);
+    const members = await rows(`SELECT u.id::text, u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
+    expect(members.length).toBeGreaterThan(0);
+    for (const [id] of members) expect(text, 'no manager or owner id').not.toContain(id!);
+    expect(members.some(([, n]) => text.includes(n!)), 'the poster is named').toBe(true);
   });
 });

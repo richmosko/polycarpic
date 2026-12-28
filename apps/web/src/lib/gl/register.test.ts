@@ -73,7 +73,7 @@ describe('rows', () => {
   it('statusOf and postedByText', () => {
     expect(statusOf('reversal').label).toBe('Reversal');
     expect(statusOf('reversed').label).toBe('Reversed');
-    expect(postedByText({ kind: 'manager' })).toBe('Manager');
+    expect(postedByText({ kind: 'former' })).toBe('A former member');
     expect(postedByText({ kind: 'member', name: 'Mosko' })).toBe('Mosko');
   });
 });
@@ -109,8 +109,8 @@ describe('opened entry', () => {
       ['Corrected entry JE-000212 (Sep 9) · Mosko', false],
     ]);
   });
-  it('a viewer reads Manager; a reversal names itself', () => {
-    expect(blocksOf(entry({ status: 'reversal', postedBy: { kind: 'manager' }, journalNumber: '43', postingDate: '2026-01-05' }), '2026-09-12')[0]!.label).toBe('Reversal JE-000043 (Jan 5) · Manager');
+  it('a departed poster reads A former member; a reversal names itself [red if: the nameless "Manager" comes back]', () => {
+    expect(blocksOf(entry({ status: 'reversal', postedBy: { kind: 'former' }, journalNumber: '43', postingDate: '2026-01-05' }), '2026-09-12')[0]!.label).toBe('Reversal JE-000043 (Jan 5) · A former member');
   });
   // POLY-242, ruling K9 @ fdeb90acd: each amount sits in its own Debit or Credit column, so neither side carries a sign.
   it('legAmount: no sign on either side; the column says which (POLY-242 K9)  [red if: a credit keeps its minus]', () => {

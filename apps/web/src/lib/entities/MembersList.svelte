@@ -34,13 +34,13 @@
 </script>
 
 <ul aria-label="Members of {entity.name}" class="mt-2">
-  {#each members as m (m.userId)}
+  {#each members as m, i (m.userId ?? `row-${i}`)}
     {@const actions = rowActions(entity, m)}
     {@const offer = offerAction(entity, m)}
     {@const theirs = memberOffer(pending, m)}
     {@const line = theirs ? memberLine(theirs) : null}
     {@const mine = m.me ? myOffer : null}
-    {@const triggerId = `member-${entity.id}-${m.userId}`}
+    {@const triggerId = `member-${entity.id}-${m.userId ?? i}`}
     <li data-testid="member-row" class={ROW}>
       <span aria-hidden="true" class={AVATAR}>{initialOf(m.name)}</span>
       <span class="flex min-w-0 flex-col gap-0.5 break-words">

@@ -12,12 +12,12 @@ const register = {
   page: 1, size: 25, total: 1,
 };
 const list = {
-  rows: [{ entryId: U, journalNumber: '7', postingDate: '2026-02-15', description: 'x', postedBy: { kind: 'manager' }, status: 'posted', amount: '30.00', reverses: null, reversedBy: null, corrects: [] }],
+  rows: [{ entryId: U, journalNumber: '7', postingDate: '2026-02-15', description: 'x', postedBy: { kind: 'former' }, status: 'posted', amount: '30.00', reverses: null, reversedBy: null, corrects: [] }],
   from: '2026-01-01', to: '2026-03-31', sort: 'date_desc', page: 1, size: 25, total: 1, allTotal: 1,
 };
-const trail = { journalNumber: '5', role: 'original', depth: 1, postingDate: '2026-02-10', postedBy: { kind: 'manager' }, postedAt: '2026-02-10T10:00:00.000Z', lines: [leg], replacedBy: [] };
+const trail = { journalNumber: '5', role: 'original', depth: 1, postingDate: '2026-02-10', postedBy: { kind: 'former' }, postedAt: '2026-02-10T10:00:00.000Z', lines: [leg], replacedBy: [] };
 const entry = {
-  entryId: U, journalNumber: '7', postingDate: '2026-02-12', description: 'x', postedBy: { kind: 'manager' }, postedAt: '2026-02-12T10:00:00.000Z',
+  entryId: U, journalNumber: '7', postingDate: '2026-02-12', description: 'x', postedBy: { kind: 'former' }, postedAt: '2026-02-12T10:00:00.000Z',
   status: 'corrected', source: 'entry', amount: '70.00', lines: [leg], trail: [trail], reverses: null, reversedBy: null, canCorrect: false,
 };
 const plus = <T extends object>(o: T, k: string, v: unknown = 'x'): T => ({ ...o, [k]: v });
@@ -37,14 +37,19 @@ describe('G6: each GL body is strict at every level', () => {
   });
   it('a journal row with legs, and a register row with who posted, are refused [red if: the list carries lines (G9) or the register a postedBy (G4)]', () => {
     expect(journalList.safeParse({ ...list, rows: [plus(list.rows[0]!, 'lines', [leg])] }).success).toBe(false);
-    expect(registerSafe(plus(register.rows[0]!, 'postedBy', { kind: 'manager' }))).toBe(false);
+    expect(registerSafe(plus(register.rows[0]!, 'postedBy', { kind: 'former' }))).toBe(false);
   });
   it('a leg carries nothing of the custodial account but the boolean (Q-S1) [red if: a custodial object or mask reaches a leg]', () => {
     expect(ledgerEntry.safeParse({ ...entry, lines: [{ ...leg, custodial: { id: U } }] }).success).toBe(false);
     expect(ledgerEntry.safeParse({ ...entry, lines: [plus(leg, 'numberLast4', '1234')] }).success).toBe(false);
   });
-  it('a viewer-shaped postedBy with a name is refused: {kind:"manager"} takes no name [red if: the union admits extra keys]', () => {
-    expect(journalList.safeParse({ ...list, rows: [{ ...list.rows[0]!, postedBy: { kind: 'manager', name: 'Mara' } }] }).success).toBe(false);
+  it('POLY-198: a postedBy is a member with a name or a former member with none; the nameless {kind:"manager"} is no longer an answer, and no id rides along [red if: the union keeps the viewer\'s variant or admits extra keys]', () => {
+    const withBy = (postedBy: unknown) => journalList.safeParse({ ...list, rows: [{ ...list.rows[0]!, postedBy }] }).success;
+    expect(withBy({ kind: 'member', name: 'Mara' }), 'member').toBe(true);
+    expect(withBy({ kind: 'former' }), 'former').toBe(true);
+    expect(withBy({ kind: 'manager' }), 'manager').toBe(false);
+    expect(withBy({ kind: 'former', name: 'Mara' }), 'former with a name').toBe(false);
+    expect(withBy({ kind: 'member', name: 'Mara', userId: U }), 'member with an id').toBe(false);
   });
   it('money is two decimals: 4 places and a bare integer are refused [red if: the money pattern widens]', () => {
     for (const balance of ['1758.5100', '1758', '1,758.51']) expect(accountRegister.safeParse({ ...register, balance }).success, balance).toBe(false);

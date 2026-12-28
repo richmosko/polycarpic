@@ -21,10 +21,10 @@ export async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, bo
 
 /** The one request a confirmed change makes; after Confirm it's you the same one is sent again. */
 export function sendChange(
-  change: { kind: 'lower' | 'remove'; to?: string; entity: { id: string }; member: { userId: string } },
+  change: { kind: 'lower' | 'remove'; to?: string; entity: { id: string }; member: { userId: string | null } },
   fetcher: typeof fetch = fetch,
 ): Promise<Answer> {
-  const path = `/api/v1/entities/${encodeURIComponent(change.entity.id)}/members/${encodeURIComponent(change.member.userId)}`;
+  const path = `/api/v1/entities/${encodeURIComponent(change.entity.id)}/members/${encodeURIComponent(change.member.userId ?? '')}`; // an owner's rows always carry the id; without one the route answers not found
   return change.kind === 'remove' ? send('DELETE', path, undefined, fetcher) : send('PATCH', path, { role: change.to }, fetcher);
 }
 

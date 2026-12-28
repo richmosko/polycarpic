@@ -2486,6 +2486,8 @@ ol.backup-codes { margin-top: 0; }
 .member-row .cap-badges { justify-content: flex-end; }
 .member-row .member-buttons { display: flex; align-items: center; gap: 4px; }
 .member-row .member-buttons .btn-sm { padding: 4px 8px; }
+/* A row with an offer line and buttons: the buttons take a second row, so the name and the offer line keep the first. */
+.member-list .member-row:has(.member-sub) .member-buttons:not(:empty) { grid-column: 2 / -1; grid-row: 2; }
 .member-row .icon-btn { width: 28px; height: 28px; }
 .member-row-menu { position: relative; }
 .member-row-menu .more-menu { width: 220px; }

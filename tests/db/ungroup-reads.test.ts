@@ -108,6 +108,6 @@ describe('a viewer\'s Posted data after an ungroup (trap 13; SC7)', () => {
     }
     expect(keysDeep(review).has('actorId'), 'actorId at any depth').toBe(false);
     const text = JSON.stringify(review);
-    for (const u of [x.owner, x.manager]) { expect(text).not.toContain(u.name); expect(text).not.toContain(u.id); }
+    for (const u of [x.owner, x.manager]) expect(text).not.toContain(u.id); // POLY-198: a viewer reads the poster's name; no id rides with it
   });
 });

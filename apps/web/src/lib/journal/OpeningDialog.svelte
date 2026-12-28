@@ -129,7 +129,7 @@
     e.preventDefault();
     void post();
   }
-  const posterName = $derived(original ? (original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager') : '');
+  const posterName = $derived(original ? (original.postedBy.kind === 'member' ? original.postedBy.name : 'A former member') : '');
 </script>
 
 <Dialog.Root open={true} onOpenChange={(o) => !o && leave()}>

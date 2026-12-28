@@ -72,7 +72,7 @@ describe('a corrected imported row on Posted (§5, §8.6)', () => {
 });
 
 describe('a viewer\'s Posted data (Q5, SC8, §8.7)', () => {
-  it('the same corrected row reads postedBy {kind:"manager"} at the row and in the trail; the page data holds no actorId and no member name at any depth  [red if: the trail carries who]', async () => {
+  it('POLY-198: the same corrected row reads, at the row and in the trail, the postedBy a manager reads; the page data holds no actorId and no user id at any depth  [red if: the viewer gets a nameless poster, or the trail carries an id]', async () => {
     const E = await postedImport(w, 1);
     const a = await correctImportRoute(w, w.owner, E.entry, importBody([line(w.income, 'debit', bankTotal(E.rows))]));
     expect(a.status, a.text).toBe(201);
@@ -80,10 +80,11 @@ describe('a viewer\'s Posted data (Q5, SC8, §8.7)', () => {
     expect(m.trail.length, 'the manager sees the trail (the control)').toBeGreaterThan(0);
     const review = await load(w, 'viewer');
     const v = postedOf(review, E.rows[0]!);
-    expect(v.postedBy).toEqual({ kind: 'manager' });
-    for (const t of v.trail) expect(t.postedBy).toEqual({ kind: 'manager' });
+    expect(v.postedBy).toEqual(m.postedBy);
+    expect(v.postedBy.kind).toBe('member');
+    expect(v.trail.map((t: any) => t.postedBy)).toEqual(m.trail.map((t: any) => t.postedBy));
     const text = JSON.stringify(review);
     expect(text).not.toContain('actorId');
-    for (const u of [w.owner, w.manager]) { expect(text).not.toContain(u.name); expect(text).not.toContain(u.id); }
+    for (const u of [w.owner, w.manager]) expect(text).not.toContain(u.id);
   });
 });

@@ -11,12 +11,12 @@ const mline = (accountId: string | null, amount: string, side: 'debit' | 'credit
 const bank = (amount: string, side: 'debit' | 'credit' = 'credit', memo: string | null = 'BLUE BOTTLE') => ({ path: 'Assets › Bank Y checking', side, amount, memo });
 const row = (jn: string, o: Partial<PostedRow> = {}): PostedRow => ({
   kind: 'imported', rawTransactionId: `r${jn}`, postedDate: '2026-09-12', payee: 'Blue Bottle Coffee', amount: '-6.50', currency: 'USD', source,
-  journalNumber: jn, description: 'Blue Bottle Coffee', lines: [mline('coffee', '6.50')], postedBy: { kind: 'manager' }, postedAt: '2026-09-12T09:41:00.000Z',
+  journalNumber: jn, description: 'Blue Bottle Coffee', lines: [mline('coffee', '6.50')], postedBy: { kind: 'former' }, postedAt: '2026-09-12T09:41:00.000Z',
   entryId: `e${jn}`, corrected: false, trail: [], bankLines: [bank('6.50')], correctable: 'yes', ungroupable: 'one_line', bankLine: null,
   ...o,
 } as PostedRow);
 const hand = (jn: string, date = '2026-09-12') => ({ kind: 'manual', entryId: `e${jn}`, journalNumber: jn, postedDate: date, description: 'Cash tip', source: 'entry', custodial: null,
-  signedAmount: null, amount: '5.00', currency: 'USD', postedAt: '2026-09-12T09:41:00.000Z', postedBy: { kind: 'manager' }, lines: [], trail: [], corrected: false }) as never;
+  signedAmount: null, amount: '5.00', currency: 'USD', postedAt: '2026-09-12T09:41:00.000Z', postedBy: { kind: 'former' }, lines: [], trail: [], corrected: false }) as never;
 const pick = (jn: string, o: Partial<{ postedDate: string; manual: boolean; bankCount: number }> = {}) =>
   ({ entryId: `e${jn}`, journalNumber: jn, postedDate: '2026-09-12', manual: false, bankCount: 1, ...o });
 

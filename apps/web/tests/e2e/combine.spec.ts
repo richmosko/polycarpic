@@ -354,7 +354,7 @@ for (const w of WIDTHS) {
     test.beforeEach(async ({ page }) => { await at(page, w); });
     test.afterEach(async ({ page }) => { if (w.name === 'phone') await noSideways(page); });
 
-    test(`#viewer and #viewer-combine-popover (${w.name}): no tick box, no bar, the card line ends after "grouped into one entry."; the combined entry reads "Combined by a manager" with no footer  [red if: a viewer can select, or the trail names who]`, async ({ page }) => {
+    test(`#viewer and #viewer-combine-popover (${w.name}): no tick box, no bar, the card line ends after "grouped into one entry."; the combined entry names who combined (POLY-198), with no footer  [red if: a viewer can select, or the trail hides the name]`, async ({ page }) => {
       const { done } = ids();
       await openPosted(page);
       await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -364,7 +364,8 @@ for (const w of WIDTHS) {
       const R = await jid(done.entry!);
       await rowOf(page, done.entry!).first().getByRole('button', { name: R }).click();
       const pop = page.getByRole('dialog', { name: `Journal entry ${R}` });
-      await expect(pop).toContainText('Combined by a manager');
+      await expect(pop).toContainText(/Combined by (?!a manager)\S.* on /);
+      await expect(pop).not.toContainText('Combined by a manager');
       await expect(pop.getByRole('button', { name: 'Ungroup' })).toHaveCount(0);
       await expect(pop.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
     });

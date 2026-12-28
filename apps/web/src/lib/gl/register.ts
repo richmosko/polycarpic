@@ -69,8 +69,8 @@ export function statusOf(s: LedgerEntryStatus): { label: string; kind: 'posted' 
 /** A row reads muted when it is out of the books' live figures: a reversed original and its reversal. */
 export const isMutedStatus = (s: LedgerEntryStatus): boolean => s === 'reversed' || s === 'reversal';
 
-/** Who posted, as the caller may see it (D54): a viewer reads "Manager". */
-export const postedByText = (by: LedgerPostedBy): string => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'Manager');
+/** Who posted, the same for every role (POLY-198): a seated member's name, or a former member. */
+export const postedByText = (by: LedgerPostedBy): string => (by.kind === 'member' ? by.name : 'A former member');
 
 /** One block of an opened entry: its label and its legs, struck when it is a reversed original. */
 export interface EntryBlock {

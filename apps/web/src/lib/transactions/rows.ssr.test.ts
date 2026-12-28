@@ -18,7 +18,7 @@ const income = (amount: string) => line('inc', 'Income', amount);
 
 const posted = (lines: PostedRow['lines']): PostedRow => ({
   kind: 'imported', rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
-  journalNumber: '1', description: 'Office Supply Co.', lines, postedBy: { kind: 'manager' }, postedAt: '2026-09-12T09:41:00.000Z',
+  journalNumber: '1', description: 'Office Supply Co.', lines, postedBy: { kind: 'former' }, postedAt: '2026-09-12T09:41:00.000Z',
   // POLY-219 ruling §5: the live entry, its trail, the locked bank line and whether it may be corrected
   entryId: 'e1', corrected: false, trail: [], bankLines: [{ path: 'Primary Checking', side: 'credit', amount: '84.20', memo: null }], correctable: 'yes',
   ungroupable: 'one_line', bankLine: null, // POLY-222 ruling §4 (D8), Addendum 1 A1.1
@@ -149,7 +149,7 @@ describe('Posted: a reconciliation adjustment', () => {
   const leg = (side: 'debit' | 'credit', path: string) => ({ accountId: path, side, amount: '37.18', memo: null, path, number: '1', normalSide: side, inactive: false, class: (side === 'debit' ? 'asset' : 'liability') as 'asset' | 'liability', contra: false, taxTag: null }); // POLY-215: type-only fixture change (ManualLineDTO gains class, contra)
   const adjustment = {
     kind: 'manual' as const, entryId: 'e245', journalNumber: '245', postedDate: '2026-09-14', description: 'Bank fee of Aug 30 that the feed never sent.', source: 'adjustment' as const, amount: '37.18', currency: 'USD',
-    postedAt: '2026-09-14T21:20:00.000Z', postedBy: { kind: 'manager' as const }, lines: [leg('credit', 'Assets › Cash and cash equivalents › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
+    postedAt: '2026-09-14T21:20:00.000Z', postedBy: { kind: 'former' as const }, lines: [leg('credit', 'Assets › Cash and cash equivalents › Bank Y checking'), leg('debit', 'Equity › Reconciliation adjustments')], trail: [], corrected: false,
     custodial: { id: 'ca', name: 'Primary Checking', institution: 'Bank Y', last4: '1234', accountType: 'checking' as const, feedStart: '2026-02-20' }, signedAmount: '-37.18',
   };
   it('reads as one bank-shaped row: composed name, source line, reason, other side, signed amount  [red if: it reads "2 lines" or an unsigned amount]', () => {

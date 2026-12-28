@@ -89,9 +89,8 @@ async function gate(tx: Tx, entityId: string): Promise<{ manager: boolean }> {
   return { manager: res.rows[0].manager };
 }
 
-/** Who posted, as the caller may see it (D54): a viewer never gets a name or an id. Member names are read for a manager only. */
-async function postedByOf(tx: Tx, entityId: string, manager: boolean): Promise<(actorId: string) => LedgerPostedBy> {
-  if (!manager) return () => ({ kind: 'manager' });
+/** Who posted, as every member sees it (POLY-198): a seated member's name, or `former`. Never an id. */
+async function postedByOf(tx: Tx, entityId: string): Promise<(actorId: string) => LedgerPostedBy> {
   const res = await tx.execute<{ user_id: string; name: string }>(sql`SELECT m.user_id, m.name FROM app.my_entity_members() m WHERE m.entity_id = ${entityId}::uuid`);
   const names = new Map(res.rows.map((r) => [r.user_id, r.name]));
   return (actorId) => {
@@ -368,7 +367,7 @@ export async function journalEntries(tx: Tx, entityId: string, q: JournalQuery):
   const total = res.rows[0]?.total ?? (await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n ${base}`)).rows[0]?.n ?? 0;
   // Every entry of the entity, any date (no asOf): the same entity filter as the list (G3); the (entity_id, journal_number) key serves it.
   const all = await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid`);
-  const by = await postedByOf(tx, entityId, manager);
+  const by = await postedByOf(tx, entityId);
   return {
     rows: res.rows.map((r): JournalRow => {
       const corrects = [...new Set([...(r.replaces === null ? [] : [r.replaces]), ...(r.combined ?? [])])].sort((x, y) => (BigInt(x) < BigInt(y) ? -1 : 1));
@@ -441,7 +440,7 @@ export async function ledgerEntry(tx: Tx, entityId: string, entryId: string): Pr
      WHERE e.entity_id = ${entityId}::uuid AND e.id = ${entryId}::uuid`);
   const h = head.rows[0];
   if (!h) throw new LedgerRefused();
-  const by = await postedByOf(tx, entityId, manager);
+  const by = await postedByOf(tx, entityId);
   const trail = (await entryTrails(tx, entityId, [h.id])).get(h.id) ?? [];
   // The trail names entries by journal number; their legs are read once, together, by id (no query per trail entry).
   const numbers = [...new Set(trail.map((t) => t.journalNumber))];

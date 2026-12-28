@@ -1,0 +1,134 @@
+[
+ {
+  "name": "the definer still asks for manager",
+  "file": "packages/db/migrations/0069_members_list_every_member.sql",
+  "find": "app.has_role(m.entity_id, 'viewer'))",
+  "replace": "app.has_role(m.entity_id, 'manager'))",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entity-members.test.ts 2>&1"
+  ],
+  "must_match": "expected 1 to be 5"
+ },
+ {
+  "name": "the definer asks no role at all",
+  "file": "packages/db/migrations/0069_members_list_every_member.sql",
+  "find": "AND (m.user_id = app.current_user_id() OR app.has_role(m.entity_id, 'viewer'))",
+  "replace": "AND true",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entity-members.test.ts 2>&1"
+  ],
+  "must_match": "with has_role answering false"
+ },
+ {
+  "name": "the table policy is opened to a viewer too",
+  "file": "packages/db/migrations/0069_members_list_every_member.sql",
+  "find": "SET ROLE poly_owner;--> statement-breakpoint",
+  "replace": "SET ROLE poly_owner;--> statement-breakpoint\nDROP POLICY membership_select ON public.membership;--> statement-breakpoint\nCREATE POLICY membership_select ON public.membership FOR SELECT TO poly_app USING (app.has_role(entity_id, 'viewer'));--> statement-breakpoint",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entity-members.test.ts 2>&1"
+  ],
+  "must_match": "viewer: expected"
+ },
+ {
+  "name": "Posted: every poster reads as former",
+  "file": "packages/posting/src/list.ts",
+  "find": "return name === undefined ? { kind: 'former' } : { kind: 'member', name };",
+  "replace": "return { kind: 'former' };",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/posting-list.test.ts 2>&1"
+  ],
+  "must_match": "POLY-198: a viewer reads the poster"
+ },
+ {
+  "name": "Posted: the actor id rides with the name",
+  "file": "packages/posting/src/list.ts",
+  "find": "return name === undefined ? { kind: 'former' } : { kind: 'member', name };",
+  "replace": "return name === undefined ? { kind: 'former' } : ({ kind: 'member', name: `${name} ${actorId}` });",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/posting-list.test.ts 2>&1"
+  ],
+  "must_match": "POLY-198: a viewer reads the poster"
+ },
+ {
+  "name": "General Ledger: no names are read",
+  "file": "packages/ledger/src/gl-reads.ts",
+  "find": "const names = new Map(res.rows.map((r) => [r.user_id, r.name]));",
+  "replace": "const names = new Map<string, string>(res.rows.slice(0, 0).map((r) => [r.user_id, r.name]));",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/gl-routes.test.ts 2>&1"
+  ],
+  "must_match": "a row names the manager"
+ },
+ {
+  "name": "feed start: the mover is never named",
+  "file": "packages/ledger/src/custodial.ts",
+  "find": "by: r.name === null ? { kind: 'former' as const }",
+  "replace": "by: r.name !== undefined ? { kind: 'former' as const }",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/feed-hand-spans.test.ts 2>&1"
+  ],
+  "must_match": "a manager sees the member"
+ },
+ {
+  "name": "the nameless poster is an answer again",
+  "file": "apps/web/src/lib/api/schemas.ts",
+  "find": "  z.strictObject({ kind: z.literal('former') }),\n]);",
+  "replace": "  z.strictObject({ kind: z.literal('former') }),\n  z.strictObject({ kind: z.literal('manager') }),\n]);",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter ./apps/web exec vitest run src/lib/api/schemas-gl.test.ts 2>&1"
+  ],
+  "must_match": "manager: expected true to be false"
+ },
+ {
+  "name": "the viewer note comes back",
+  "file": "apps/web/src/lib/entities/copy.ts",
+  "find": "  if (entity.ownPerson && entityCount === 1 && members.length === 1) return ONLY_YOU;",
+  "replace": "  if (entity.role === 'viewer') return 'Owners and managers see the full members list.';\n  if (entity.ownPerson && entityCount === 1 && members.length === 1) return ONLY_YOU;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter ./apps/web exec vitest run src/lib/entities/copy.test.ts 2>&1"
+  ],
+  "must_match": "POLY-198: a viewer"
+ },
+ {
+  "name": "the members route filters a caller to their own row",
+  "file": "packages/tenancy/src/entities.ts",
+  "find": "sql`entity_id = ${entityId}::uuid`}`",
+  "replace": "sql`entity_id = ${entityId}::uuid AND (user_id = app.current_user_id() OR app.has_role(entity_id, 'manager'))`}`",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entities-api.test.ts 2>&1"
+  ],
+  "must_match": "POLY-198: a viewer gets every seated member"
+ },
+ {
+  "name": "a viewer gets the other members' ids",
+  "file": "packages/tenancy/src/entities.ts",
+  "find": "sql`SELECT entity_id, CASE WHEN user_id = app.current_user_id() OR app.has_role(entity_id, 'manager') THEN user_id END AS user_id,",
+  "replace": "sql`SELECT entity_id, user_id,",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/entities-api.test.ts 2>&1"
+  ],
+  "must_match": "POLY-198: a viewer gets every seated member"
+ }
+]

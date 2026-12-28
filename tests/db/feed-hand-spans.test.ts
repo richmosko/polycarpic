@@ -102,9 +102,9 @@ describe('what the answer carries', () => {
   });
 });
 
-// Addendum 6, the line under it: a viewer reads who moved a feed start as { kind: 'manager' }, with no actor id and no name.
+// POLY-198: every member reads who moved a feed start by name, with no actor id.
 describe('moves.by on the card read', () => {
-  it('a manager reads the mover by name; a viewer reads { kind: manager } and no id or name is in their moves  [red until the build hides the actor from a viewer]', async () => {
+  it('a manager and a viewer read the mover by name, and no id is in a viewer\'s card read  [red if: the viewer gets a nameless mover, or an id rides with the name]', async () => {
     const f = await fedFrom(w, '2026-03-10');
     const mover = nextManager(w);
     const r = await moveRoute(w, mover.handle, f.custodial, { date: '2026-03-01', reason: 'Statement starts earlier' });
@@ -114,9 +114,8 @@ describe('moves.by on the card read', () => {
     expect(m.moves[0]!.by, 'a manager sees the member').toEqual({ kind: 'member', name: mover.name });
     const v = await read(f, false);
     expect(v.moves).toHaveLength(1);
-    expect(v.moves[0]!.by).toEqual({ kind: 'manager' });
-    const text = JSON.stringify(v); // the whole card read, not only the moves (Addendum 6 correction @ 24dc9e84)
-    for (const x of [mover.id, mover.name]) expect(text, `a viewer's card read must not carry ${x}`).not.toContain(x);
+    expect(v.moves[0]!.by).toEqual({ kind: 'member', name: mover.name });
+    expect(JSON.stringify(v), 'a viewer\'s card read must not carry the mover\'s id').not.toContain(mover.id); // the whole card read, not only the moves
     expect({ from: v.moves[0]!.from, to: v.moves[0]!.to, reason: v.moves[0]!.reason }).toEqual({ from: '2026-03-10', to: '2026-03-01', reason: 'Statement starts earlier' });
   });
 });
