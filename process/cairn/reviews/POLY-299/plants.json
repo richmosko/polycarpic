@@ -1,0 +1,62 @@
+[
+ {
+  "name": "the skill names a file that does not exist",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "`apps/web/src/lib/server/journal.ts`",
+  "replace": "`apps/web/src/lib/server/journals.ts`",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "FAIL: test_every_file_it_names_exists "
+ },
+ {
+  "name": "a guard rule loses its issue",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "Two equal lines with their sides swapped still balance (POLY-290, found by the reviewer).",
+  "replace": "Two equal lines with their sides swapped still balance.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "FAIL: test_every_rule_about_a_guard_cites_the_issue_it_came_from "
+ },
+ {
+  "name": "a place drops out of the list",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "7. `apps/web/src/lib/api/manual-contract.test.ts`",
+  "replace": "- `apps/web/src/lib/api/manual-contract.test.ts`",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "FAIL: test_the_list_of_places_for_a_new_code_is_numbered_one_to_nine "
+ },
+ {
+  "name": "the description stops saying when to use it",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "description: Use when changing",
+  "replace": "description: For changing",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "FAIL: test_it_is_named_for_its_folder_and_says_when_to_use_it "
+ },
+ {
+  "name": "the Gotchas section is renamed",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "\n## Gotchas\n",
+  "replace": "\n## Notes\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "FAIL: test_it_is_within_the_size_budget_and_has_gotchas "
+ }
+]

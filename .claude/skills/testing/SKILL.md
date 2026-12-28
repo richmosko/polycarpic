@@ -62,6 +62,10 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - A plant in a `tests/infra/provision` file cannot be shown red by a plain run: put a control in the file that disarms the guard and expects the attack to succeed.
 - Python: the plant script writes no bytecode. If you plant by hand, run with `-B` and clear `__pycache__`.
 - Check that every `find` in a plants file occurs once before the run; one bad row ends the whole run with exit 2.
+- In a plants file, `test` is a list (`["sh", "-c", "<command> 2>&1"]`), never a string. A string ends the run with exit 2 and proves nothing. (POLY-290)
+- A plant in `packages/` or `apps/web/src` that a database route test must see needs the web build in its test command: the route calls the built bundle. (POLY-290)
+- A guard whose test also trips a neighbouring guard is not isolated: the neighbour's refusal stands in for it. Give the fixture a case that passes every other guard. (POLY-296)
+- `must_match` names the failing assertion (its label or its values), not the test's title: a title matches any failure in that test, setup included. (POLY-290)
 - Edit a value in a formatted JSON file in place. Loading and dumping it rewrites every line.
 - A read added to a page function (`PAGE_READS` in `tests/layers/poly-238-page-filter.test.ts`) must filter every table it names by the page's entity, joins and subqueries included (SECURITY C-97). Run that file after any change to a listed function.
 - A change that refuses or rewrites a text: grep every test for texts of that shape (`grep -rn '; *COMMIT' tests`) and run each file found, not only the changed module's own tests. (POLY-251: one database test in another file sent such a text and went red in CI.) (enforced for database tests only: `db_gate.py`, POLY-292)
