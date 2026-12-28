@@ -13879,19 +13879,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -21787,19 +21774,6 @@
                                   "kind"
                                 ],
                                 "type": "object"
-                              },
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "kind": {
-                                    "const": "manager",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "kind"
-                                ],
-                                "type": "object"
                               }
                             ]
                           },
@@ -23068,19 +23042,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -23442,19 +23403,6 @@
                           "properties": {
                             "kind": {
                               "const": "former",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
                               "type": "string"
                             }
                           },
@@ -24289,19 +24237,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -24663,19 +24598,6 @@
                           "properties": {
                             "kind": {
                               "const": "former",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
                               "type": "string"
                             }
                           },
@@ -25078,19 +25000,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -25260,19 +25169,6 @@
                                 "properties": {
                                   "kind": {
                                     "const": "former",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "kind"
-                                ],
-                                "type": "object"
-                              },
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "kind": {
-                                    "const": "manager",
                                     "type": "string"
                                   }
                                 },
@@ -26518,19 +26414,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -26892,19 +26775,6 @@
                           "properties": {
                             "kind": {
                               "const": "former",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
                               "type": "string"
                             }
                           },
@@ -27724,19 +27594,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -28105,19 +27962,6 @@
                             "kind"
                           ],
                           "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
                         }
                       ]
                     },
@@ -28406,7 +28250,7 @@
                 }
               }
             },
-            "description": "The members; a viewer sees only their own row"
+            "description": "The seated members, the same for every member of the entity"
           },
           "401": {
             "content": {
@@ -31433,19 +31277,6 @@
                           "properties": {
                             "kind": {
                               "const": "former",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "kind": {
-                              "const": "manager",
                               "type": "string"
                             }
                           },
