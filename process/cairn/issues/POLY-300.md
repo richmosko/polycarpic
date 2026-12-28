@@ -18,9 +18,9 @@ First batch of POLY-245 (ledger tidy-ups). The ledger reads a decimal text as si
 No change to what a user can do. The amounts these functions read are written by the database as `numeric(20,4)` text, so the strict form refuses nothing that occurs.
 
 ## Acceptance criteria
-- [ ] One exported parser in `packages/ledger/src/`, with its own test file; the four copies are gone.
-- [ ] A text that is not a decimal at the journal's scale throws; it is never read as zero or cut short.
-- [ ] The correction, ungroup, combine and pairing tests pass unchanged.
+- [x] One exported parser in `packages/ledger/src/`, with its own test file; the four copies are gone. — packages/ledger/src/units.test.ts: the four files ... use this module and pad nothing by hand
+- [x] A text that is not a decimal at the journal's scale throws; it is never read as zero or cut short. — packages/ledger/src/units.test.ts: throws on a text that is not such a decimal
+- [x] The correction, ungroup, combine and pairing tests pass unchanged. — tests/db/correct-import-routes, ungroup-routes, combine-routes, correct-import (66 tests) and packages/ledger/src/pair.test.ts, none edited
 
 ## Comments
 
