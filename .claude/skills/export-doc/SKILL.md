@@ -1,6 +1,6 @@
 ---
 name: export-doc
-description: Renders an HTML doc (PRD / ARCH / SECURITY / INFRA / DESIGN) to a standalone, portable PDF in CI and fetches it — Mermaid diagrams included. Use when the user wants a shareable, server-free copy of a doc, a version GitHub can display inline (GitHub renders PDF but not the raw HTML), or a PDF to annotate. Optional argument: which doc(s) to export; defaults to all five.
+description: Renders an HTML doc (PRD / ARCH / SECURITY / INFRA / DESIGN) to a standalone, portable PDF in CI and fetches it — Mermaid diagrams included. Use when the user wants a shareable, server-free copy of a doc, a copy to read on a phone, or a PDF to annotate. Run it only on request: doc PDFs are never committed. Optional argument: which doc(s) to export; defaults to all five.
 ---
 
 # export-doc
@@ -8,10 +8,9 @@ description: Renders an HTML doc (PRD / ARCH / SECURITY / INFRA / DESIGN) to a s
 Wrapper around `scripts/export-pdf.sh`. Produces a standalone PDF of a doc that:
 
 - reads with **no local server** (double-click, email, drop in Drive),
-- **renders inline on github.com** (GitHub shows PDFs but not the raw `index.html`),
 - can be **annotated** in any PDF reader (Preview / Acrobat) for external-stakeholder review.
 
-The in-repo review loop (the comment widget + `comments.md` + `/refine-doc`) stays the source of truth; PDF is an **export deliverable**, not an editable artifact.
+The in-repo review loop (the comment widget + `comments.md` + `/refine-doc`) stays the source of truth; PDF is an **export deliverable**, not an editable artifact. Doc PDFs are rendered on request and never committed. `docs/*/*.pdf` is ignored by git, so a fetched PDF stays on this machine (DECISIONS 2026-12-28, POLY-286).
 
 ## Usage
 
@@ -56,9 +55,9 @@ scripts/pdf-fetch.sh <run-id> <DOC ...>
 
 ### 4. Report
 
-List each generated PDF with its path and size. Offer to open one with `/open-doc docs/<DOC>/<DOC>.pdf` or to commit the PDFs (so they render on GitHub).
+List each generated PDF with its path and size. Offer to open one with `/open-doc docs/<DOC>/<DOC>.pdf`, or to send it to the Principal's device.
 
 ## Notes
 
-- **Committing PDFs is optional and a judgment call.** They're binary and re-generate on demand, so many projects gitignore them and attach to PRs instead. Commit them only when in-repo GitHub-inline viewing is the goal. Ask the user before `git add`-ing them.
+- **A PDF is never committed.** Every render input is in the repository, so any commit's PDF can be made again from that commit.
 - A local render works (`cd tools/pdf && npm ci --ignore-scripts`, then `scripts/export-pdf.sh <DOC ...>`), but the CI render is the documented route.

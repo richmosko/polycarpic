@@ -112,17 +112,11 @@ A closed issue must say which test proves each criterion; an unticked list reads
 
 One line per criterion, criterion text untouched, one chore commit (`chore(<ID>): acceptance criteria ticked with proving tests`), pushed per the worktree protocol. A criterion that is deliberately deferred stays `- [ ]` with ` — deferred to <ID>` and the reason in a comment; it cannot simply be left blank. The lead verifies `grep -c '^- \[ \]'` is zero (or matches the deferred count) before step 2.
 
-### 1b. Regenerate PDF artifacts for any doc this branch changed
+### 1b. Docs: edit only what the change makes false; no PDF
 
-Doc PDFs (`docs/<DOC>/<DOC>.pdf`) are committed so they render inline on GitHub and travel with the PR. Feature loops bump ARCH/SECURITY too (rulings, versions), and until POLY-84 only `/finish-doc-update` regenerated them — three loops left stale PDFs on `main`. Same rule as that skill's step 2:
+A pull request edits a design doc only when it changes a boundary, an invariant, a control or an accepted risk, or when the doc would otherwise state something false after the merge. Such an edit bumps the doc's minor version and its Last updated date in the same commit. Test names, file pointers and implementation detail stay in the code and the issue.
 
-```bash
-git diff --name-only main...HEAD | grep -E '^docs/(_assets/|DESIGN/tokens\.css|[A-Z]+/index\.html)'
-```
-
-- Any `docs/_assets/**` or `docs/DESIGN/tokens.css` → all docs (`PRD ARCH SECURITY DESIGN INFRA`); otherwise only the docs whose own `index.html` changed; nothing matched → skip and say so in the PR body.
-- Render and fetch: CI renders, never this Mac — follow `/export-doc` (push the branch, wait for the `pdf` run, `scripts/pdf-fetch.sh <run-id> <DOC ...>`). If the run fails, surface it; never fabricate a successful render.
-- Commit the PDFs alone — `docs(<ID>): regenerate PDF artifacts (<versions>)` — so the binary churn stays out of the source diff.
+Doc PDFs are rendered on request and never committed. `docs/*/*.pdf` is ignored by git; `/export-doc` makes one when the Principal asks (DECISIONS 2026-12-28, POLY-286).
 
 ### 2. Push and open PR
 
