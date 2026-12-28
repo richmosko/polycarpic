@@ -60,3 +60,11 @@ Ruling, the Principal, 2026-12-28: "A". Every member is told when a member is ad
 Found while planning the red step: the nameless poster ("A manager") is not only on the Posted tab. Three readers return `{ kind: 'manager' }` to a viewer by rule D54: `packages/posting/src/list.ts` (Posted rows and trails), `packages/ledger/src/gl-reads.ts` (the General Ledger register and entry), `packages/ledger/src/custodial.ts` (who moved a feed start). Criterion 5 names the Posted tab only. Taken to the Principal as a scope question.
 
 Red: `tests/db/entity-members.test.ts`, 3 failing of 25 (the viewer sees 1 row where 5 are wanted), on the tests that replace "a viewer gets their own row only". The table's own select policy is asserted unchanged for a viewer.
+
+### @team-lead — 2026-12-28
+
+Ruling, the Principal, 2026-12-28: "A" on the scope question. All three readers give a viewer the poster's name (or `former`): Posted, the General Ledger register and entry, and who moved a feed start. A viewer still gets no user id. This reverses D54's viewer branch.
+
+### @team-lead — 2026-12-28
+
+Ruling, the Principal, 2026-12-28: "A" on who invited whom. A viewer does not see it: invitations and offers stay owner-only, and a member still sees who made an offer to themselves. Criterion 4, second half. Nothing to build.
