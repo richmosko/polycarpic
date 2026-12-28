@@ -9,7 +9,7 @@ Server-side rules, each with a recorded failure behind it. Nothing here is gener
 
 ## A new refusal code
 
-A code the server answers is pinned in nine places. A missed one goes red in CI far from the change, or shows the user "Something went wrong" (POLY-290 found them one at a time).
+A code a journal route answers (one mapped in `apps/web/src/lib/server/journal.ts`) is pinned in nine places. A missed one goes red in CI far from the change, or shows the user "Something went wrong" (POLY-290 found them one at a time). Another route family has its own mapper in place of 3 and its own screen table in place of 8: find them by grepping for a code that family already answers.
 
 1. `packages/ledger/src/errors.ts`: the `LedgerInputCode` union.
 2. The function that throws it, with a message a test can assert.
@@ -30,8 +30,8 @@ A code the server answers is pinned in nine places. A missed one goes red in CI 
 
 ## Gotchas
 
-- A database route test (`tests/db/*-routes.test.ts`) calls the built web bundle. After any change under `packages/` or `apps/web/src`, run `pnpm --filter @poly/web build` before reading its result; a direct ledger call in the same file reads the source, so the two can disagree.
-- A state the database refuses cannot be a fixture. A manager line in another currency on an imported entry is refused by `app.check_manual_line` (23514): record such a guard as unreachable in the review, with the refusal, and do not build the state with guards off.
+- A database route test (`tests/db/*-routes.test.ts`) calls the built web bundle. After any change under `packages/` or `apps/web/src`, run `pnpm --filter @poly/web build` before reading its result; a direct ledger call in the same file reads the source, so the two can disagree (POLY-290).
+- A state the database refuses cannot be a fixture. A manager line in another currency on an imported entry is refused by `app.check_manual_line` (23514): record such a guard as unreachable in the review, with the refusal, and do not build the state with guards off (POLY-290).
 - A passing case must reach the boundary it stands beside. A pass case that is refused or accepted earlier on the path proves nothing about the guard (POLY-294).
 - A doc sentence that cites a control is checked against that control's own text before it is committed (POLY-294).
-- `tsx` is not installed: run the repository's TypeScript scripts with `node`.
+- `apps/web` has no `tsx`: run `apps/web/scripts/openapi.ts` with `node` (POLY-290: `pnpm exec tsx` failed there and wrote nothing).

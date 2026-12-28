@@ -9,7 +9,7 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
   ],
-  "must_match": "FAIL: test_every_file_it_names_exists "
+  "must_match": "AssertionError: False is not true : apps/web/src/lib/server/journals\\.ts"
  },
  {
   "name": "a guard rule loses its issue",
@@ -21,7 +21,7 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
   ],
-  "must_match": "FAIL: test_every_rule_about_a_guard_cites_the_issue_it_came_from "
+  "must_match": "AssertionError: Regex didn't match: 'POLY-.*Two equal lines"
  },
  {
   "name": "a place drops out of the list",
@@ -33,7 +33,7 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
   ],
-  "must_match": "FAIL: test_the_list_of_places_for_a_new_code_is_numbered_one_to_nine "
+  "must_match": "AssertionError: Lists differ: \\['1', '2', '3', '4', '5', '6', '8', '9'\\]"
  },
  {
   "name": "the description stops saying when to use it",
@@ -45,7 +45,7 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
   ],
-  "must_match": "FAIL: test_it_is_named_for_its_folder_and_says_when_to_use_it "
+  "must_match": "AssertionError: False is not true : For changing"
  },
  {
   "name": "the Gotchas section is renamed",
@@ -57,6 +57,18 @@
    "-c",
    "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
   ],
-  "must_match": "FAIL: test_it_is_within_the_size_budget_and_has_gotchas "
+  "must_match": "AssertionError: '\\\\n## Gotchas\\\\n' not found"
+ },
+ {
+  "name": "a gotcha loses its issue",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "so the two can disagree (POLY-290).",
+  "replace": "so the two can disagree.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: Regex didn't match: 'POLY-.*A database route test"
  }
 ]

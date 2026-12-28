@@ -21,7 +21,7 @@ POLY-282 stays open for the other domains.
 - [ ] `.claude/skills/backend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record.
 - [ ] Every repository file the skill names exists, checked by a test.
 - [ ] The captured Gotchas lines are in `testing` and `work-issue`.
-- [ ] The skill counts as used only after a real issue loads it; POLY-245 is the first, and its record says whether the skill helped.
+- [ ] The skill counts as used only after a real issue loads it; POLY-245 is the first, and its record says whether the skill helped. — deferred to POLY-245
 
 ## Comments
 

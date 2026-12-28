@@ -137,7 +137,7 @@ What each push, commit and tracker guard does with one writer, and the one check
 - Run `pnpm pre-pr` before the review, not after it: a guard under `tests/layers` can refuse a design the reviewer has already passed.
 - Issues grouped on one branch share its worst risk and its slowest decision. Group only issues that touch the same files.
 - `pnpm pre-pr && git push origin HEAD`, never `;`: a push chained with `;` goes out on a red check. (POLY-295)
-- On this Mac `pnpm pre-pr` cannot exit 0 for a change under `.github/` (the Compose pin, and the local shellcheck's SC2337 through actionlint). Read that only those two steps failed, and that every lint finding is SC2337 in a script the branch did not change, before pushing. (POLY-295)
+- The one push on a red `pnpm pre-pr`: on this Mac it cannot exit 0 for a change under `.github/` (the Compose pin, and the local shellcheck's SC2337 through actionlint). Run it alone, read that only those two steps failed and that every lint finding is SC2337 in a script the branch did not change, then push as a separate command and say so in the pull request. (POLY-295)
 - A decision of the Principal is recorded on the issue when it is given, before the DECISIONS entry is written. (POLY-286: the entry said approved while the tree held no record.)
 - A change that removes an artifact a rule describes: grep the design docs for sentences that describe it. (POLY-286: SECURITY still said the PDF is committed.)
 - A sub-issue filed with `--parent` gets a lettered id (`POLY-282a`), which the merge gate cannot read from a branch name. File a plain issue and name the parent in its body. (POLY-299)

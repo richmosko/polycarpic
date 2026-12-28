@@ -37,10 +37,11 @@ class BackendSkill(unittest.TestCase):
             with self.subTest(rel):
                 self.assertTrue((REPO_ROOT / rel).is_file(), rel)
 
-    def test_every_rule_about_a_guard_cites_the_issue_it_came_from(self) -> None:
-        guard = self.text.split("## A guard that compares a request with stored rows\n", 1)[1].split("\n## ", 1)[0]
-        rules = [l for l in guard.splitlines() if l.startswith("- ")]
-        self.assertGreaterEqual(len(rules), 3)
+    def test_every_rule_cites_the_issue_it_came_from(self) -> None:
+        # every bullet of the skill, in whatever section, and the paragraph that heads the numbered list
+        rules = [l for l in self.text.splitlines() if l.startswith("- ")]
+        self.assertGreaterEqual(len(rules), 8)
+        rules.append(self.text.split("## A new refusal code\n", 1)[1].split("\n1. ", 1)[0])
         for rule in rules:
             with self.subTest(rule[:40]):
                 self.assertRegex(rule, r"POLY-\d+")
