@@ -18,7 +18,6 @@ export interface ImportCorrectBody {
   lines: ManualLine[];
 }
 
-
 /** Step 1: 1 to 50 lines, each a side and an amount, memos and the description on the hand text rule (M4). Returns the signed sum in cents, debit positive. */
 function checkBody(b: ImportCorrectBody): bigint {
   if (!Array.isArray(b.lines) || b.lines.length < 1) throw new LedgerInputError('too_few_lines', 'a correction has at least one line');

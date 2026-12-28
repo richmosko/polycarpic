@@ -46,3 +46,7 @@ Read for the overnight run of 2026-12-28. The batch is not one unattended loop: 
 - **Drop, with the issue's own reason:** the two-entity deadlock; no such writer exists.
 
 Nothing but the first is started. The issue stays open.
+
+### @team-lead — 2026-12-28
+
+From POLY-300's review: readers of an amount text still outside `units.ts`. Lenient (cut a fifth decimal, read an empty text as zero): `custodial.ts:306`, `dashboard.ts:26`, `gl-reads.ts:66` (sums, which may pass sixteen digits; that explains no digit bound, not the leniency). Strict copies: `index.ts:55`, `packages/posting/src/checks.ts:297` (posting cannot import the ledger). A later slice: a strict sum reader with no digit bound.

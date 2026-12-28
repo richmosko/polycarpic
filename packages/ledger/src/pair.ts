@@ -19,14 +19,13 @@ export interface PairRow {
   memo: string;
 }
 
+/** The pairing key. JSON keeps the four parts apart whatever text a memo holds. */
+const keyOf = (custodialAccountId: string, currency: string, units: bigint, memo: string): string => JSON.stringify([custodialAccountId.toLowerCase(), currency, units.toString(), memo]);
+
 /**
  * Row id to line index, only when the pairing is a bijection on the key (custodial id, currency, amount at the journal's scale, memo as stored): equal counts
  * overall and per key. Within a key, lines in line order go to rows in id order. A null line memo pairs with nothing. Otherwise null.
  */
-
-/** The pairing key. JSON keeps the four parts apart whatever text a memo holds. */
-const keyOf = (custodialAccountId: string, currency: string, units: bigint, memo: string): string => JSON.stringify([custodialAccountId.toLowerCase(), currency, units.toString(), memo]);
-
 export function pairBankLines(lines: readonly PairLine[], rows: readonly PairRow[]): Map<string, number> | null {
   if (lines.length !== rows.length) return null;
   const byKey = new Map<string, number[]>();

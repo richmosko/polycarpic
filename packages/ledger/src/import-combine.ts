@@ -29,7 +29,6 @@ export interface ImportCombined {
 /** The posting package's MAX_GROUP_ROWS (the ledger cannot import it, layers.json): at most this many entries, and drafts (D8). */
 const MAX_GROUP_ROWS = 200;
 
-
 /** Step 1: the shape, and the body lines' signed sum in cents, debit positive. Anything else is `invalid` (the route's schema refuses it first). */
 function checkShape(body: ImportCombineBody): bigint {
   const bad = (): never => {
