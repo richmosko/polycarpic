@@ -538,6 +538,8 @@ class LedgerReaderGuardTests(unittest.TestCase):
         "test_poly236_report_rule_text.py": "scans agent, role and workflow instruction text only",
         # POLY-277: ledger paths appear as strings handed to risk.py to classify; no ledger file is opened
         "test_poly277_risk.py": "tracker and STATE paths are classifier inputs only; git reads are in fixture repos",
+        # POLY-296: the repo root locates merge_gate.py and two SKILL.md files; STATE, issue and review files are written in fixture repos
+        "test_poly296_merge_gate.py": "STATE.md, issue and review paths exist in fixture repos only; no real ledger file is opened",
     }
 
     def _ledger_tests(self):

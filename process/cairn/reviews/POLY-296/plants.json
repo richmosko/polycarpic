@@ -1,0 +1,614 @@
+[
+ {
+  "name": "a pull request that is not open passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if pr[\"state\"] != \"OPEN\":",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_pull_request_that_is_not_open_is_refused "
+ },
+ {
+  "name": "a pull request into another branch passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if pr[\"baseRefName\"] != \"main\":",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_pull_request_into_another_branch_is_refused "
+ },
+ {
+  "name": "a merge state that is not CLEAN passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if pr[\"mergeStateStatus\"] != \"CLEAN\":",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_any_merge_state_but_clean_is_refused "
+ },
+ {
+  "name": "a checkout on another branch is not named (the origin read still refuses it)",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if on != branch:",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_checkout_on_another_branch_than_the_pull_requests_is_refused "
+ },
+ {
+  "name": "a checkout at another commit is not named (the origin read still refuses it)",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if here != head:",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_checkout_that_is_not_the_pull_requests_head_is_refused "
+ },
+ {
+  "name": "uncommitted and untracked files pass",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if git(top, \"status\", \"--porcelain\"):",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_an_untracked_or_changed_file_is_refused "
+ },
+ {
+  "name": "a head origin does not hold passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if origin != head:",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_head_origin_does_not_hold_is_refused "
+ },
+ {
+  "name": "the number is not checked before gh is called",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if not re.fullmatch(r\"[1-9][0-9]{0,6}\", text):",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Answers 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_number_is_required_and_is_a_number "
+ },
+ {
+  "name": "a running check counts as green",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "not in (GREEN, SKIPPED)]",
+  "replace": "not in (GREEN, SKIPPED, \"pending\")]",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheChecks 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_check_that_is_not_green_or_skipped_is_refused_and_named "
+ },
+ {
+  "name": "a check that is not green is not refused",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if bad:\n        return \"not green",
+  "replace": "    if False:\n        return \"not green",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheChecks 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_check_that_is_not_green_or_skipped_is_refused_and_named "
+ },
+ {
+  "name": "no green check at all passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if not any(r.get(\"bucket\") == GREEN for r in rows):",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheChecks 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_no_check_at_all_or_none_green_is_refused "
+ },
+ {
+  "name": "an origin issue that is not done passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if \"status: done\" not in front:",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_an_origin_issue_that_is_not_done_is_refused "
+ },
+ {
+  "name": "an issue naming another pull request passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if len(pr) != 1 or pr[0] != url or not url.endswith(f\"/pull/{number}\"):",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_an_issue_that_names_another_pull_request_is_refused "
+ },
+ {
+  "name": "a branch whose name only starts like an issue is read as one",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "-.+\", branch)",
+  "replace": ".*\", branch)",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_issue_is_read_from_a_feature_branch_name_only "
+ },
+ {
+  "name": "a STATE change outside the block passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if old_out != new_out:",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_state_change_outside_the_active_feature_block_is_refused "
+ },
+ {
+  "name": "STATE below the block is not compared",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "return lines[: at[0] + 1] + lines[end:], lines[at[0] + 1 : end]",
+  "replace": "return lines[: at[0] + 1], lines[at[0] + 1 : end]",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_state_change_below_the_block_is_refused "
+ },
+ {
+  "name": "the closing line need not name the issue",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if l.startswith(f\"_None. {issue} (\") and f\"/pull/{number})\" in l]",
+  "replace": "if l.startswith(\"_None. \") and f\"/pull/{number})\" in l]",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_an_active_feature_block_that_is_not_closed_for_this_issue_and_pull_request_is_refused "
+ },
+ {
+  "name": "the closing line need not name the pull request",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if l.startswith(f\"_None. {issue} (\") and f\"/pull/{number})\" in l]",
+  "replace": "if l.startswith(f\"_None. {issue} (\")]",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_an_active_feature_block_that_is_not_closed_for_this_issue_and_pull_request_is_refused "
+ },
+ {
+  "name": "a second closing line passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": " or len([l for l in new_in if l.startswith(STATE_FREE[0])]) != 1 or",
+  "replace": " or",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_line_added_to_the_block_beside_the_closing_and_next_lines_is_refused "
+ },
+ {
+  "name": "a line added to the block passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if fixed(new_in) != [",
+  "replace": "    if False and fixed(new_in) != [",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_line_added_to_the_block_beside_the_closing_and_next_lines_is_refused "
+ },
+ {
+  "name": "a non-zero exit from risk.py is accepted",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if r.returncode != 0 or not lines or lines[0] not in LEVELS:",
+  "replace": "if not lines or lines[0] not in LEVELS:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_risk_answer_is_refused_unless_the_script_exits_0_with_a_known_level "
+ },
+ {
+  "name": "an unknown first line from risk.py is accepted",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if r.returncode != 0 or not lines or lines[0] not in LEVELS:",
+  "replace": "if r.returncode != 0 or not lines:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_risk_answer_is_refused_unless_the_script_exits_0_with_a_known_level "
+ },
+ {
+  "name": "risk.py is not run isolated",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "cmd = [sys.executable, \"-I\", RISK, \"--expect-head\", head]",
+  "replace": "cmd = [sys.executable, RISK, \"-I\", \"--expect-head\", head]",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_risk_script_is_run_isolated_on_the_expected_head "
+ },
+ {
+  "name": "a security surface does not call for the security reviewer",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "(parts[1] in SECURITY_SURFACES or parts[2].lower().startswith(\"docs/security/\"))",
+  "replace": "(parts[2].lower().startswith(\"docs/security/\"))",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_which_risk_lines_call_for_the_security_reviewer "
+ },
+ {
+  "name": "a SECURITY path does not call for the security reviewer",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "(parts[1] in SECURITY_SURFACES or parts[2].lower().startswith(\"docs/security/\"))",
+  "replace": "(parts[1] in SECURITY_SURFACES)",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_path_under_the_security_document_needs_the_security_read "
+ },
+ {
+  "name": "the SECURITY path is compared as written",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "parts[2].lower().startswith",
+  "replace": "parts[2].startswith",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_which_risk_lines_call_for_the_security_reviewer "
+ },
+ {
+  "name": "a line that is not high calls for the security reviewer",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if parts[0] == \"high\" and (",
+  "replace": "if (",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_which_risk_lines_call_for_the_security_reviewer "
+ },
+ {
+  "name": "the security read is never required",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "([\"security\"] if level == \"high\" and needs_security(lines) else [])",
+  "replace": "([])",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_security_surface_needs_the_security_read "
+ },
+ {
+  "name": "a missing reviewer line passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "                if who not in reads:",
+  "replace": "                if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_missing_general_read_is_refused "
+ },
+ {
+  "name": "a change that is not low needs no review record",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "        if level != \"low\":\n            text = shown",
+  "replace": "        if False:\n            text = shown",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_change_that_is_not_low_with_no_review_record_is_refused "
+ },
+ {
+  "name": "two blocks are read as one",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if len(at) != 1:\n        raise Refused(f\"review.md",
+  "replace": "    if len(at) < 1:\n        raise Refused(f\"review.md",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_record_without_the_block_or_with_two_is_refused "
+ },
+ {
+  "name": "a stray line in the block is skipped",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "        elif not m:\n",
+  "replace": "        elif not m:\n            continue\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_line_in_the_block_that_is_not_one_of_the_fixed_lines_is_refused "
+ },
+ {
+  "name": "text after a sha is ignored",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "m = READ.fullmatch(line)",
+  "replace": "m = READ.match(line)",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_text_after_a_sha_on_its_line_is_refused "
+ },
+ {
+  "name": "a reviewer named twice passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "        elif m.group(1) in reads:",
+  "replace": "        elif False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_reviewer_named_twice_is_refused "
+ },
+ {
+  "name": "the blocking line is not required",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if not blocking:",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_an_open_blocking_finding_or_no_line_for_it_is_refused "
+ },
+ {
+  "name": "a six-character sha is read",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "`?([0-9a-f]{9,40})`?",
+  "replace": "`?([0-9a-f]{6,40})`?",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_short_sha_is_read_and_a_too_short_one_is_refused "
+ },
+ {
+  "name": "a read that is not on the branch is not named (the stale-read check still refuses it)",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if run([\"git\", \"merge-base\", \"--is-ancestor\", full, head], cwd=top, ok=(0, 1)).returncode != 0:",
+  "replace": "if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_reviewed_sha_that_is_no_commit_of_this_branch_is_refused "
+ },
+ {
+  "name": "a read older than a change that is not low passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if level != \"low\":\n        raise Refused(f\"the {who} read {full[:9]} is older",
+  "replace": "    if False:\n        raise Refused(f\"the {who} read {full[:9]} is older",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_read_older_than_a_later_change_that_is_not_low_is_refused "
+ },
+ {
+  "name": "only the first read is checked",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "            for who, sha in reads.items():",
+  "replace": "            for who, sha in list(reads.items())[:1]:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheReviewRecord 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_each_read_is_checked_on_its_own "
+ },
+ {
+  "name": "a high change answers merge",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "return (\"ask\" if level == \"high\" else \"merge\"), notes",
+  "replace": "return \"merge\", notes",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Answers 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_high_change_answers_ask_and_never_merge "
+ },
+ {
+  "name": "ask exits 0",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "{\"merge\": 0, \"ask\": 3}",
+  "replace": "{\"merge\": 0, \"ask\": 0}",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Answers 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_high_change_answers_ask_and_never_merge "
+ },
+ {
+  "name": "an unreadable pull request exits 1",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "        print(f\"refused\\ncould not be read: {e}\")\n        return 2",
+  "replace": "        print(f\"refused\\ncould not be read: {e}\")\n        return 1",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_gh_failing_or_answering_nonsense_is_exit_2_and_reads_refused "
+ },
+ {
+  "name": "a tab in a path hides the security surface",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "parts = line.split(\"\\t\", 2)",
+  "replace": "parts = line.split(\"\\t\")",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_risk_line_with_a_tab_in_its_path_or_too_few_fields_still_calls_for_the_security_reviewer "
+ },
+ {
+  "name": "a risk line with too few fields is read as harmless",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "            return True  # a line that cannot be read is not read as harmless",
+  "replace": "            continue",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.Parts 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_risk_line_with_a_tab_in_its_path_or_too_few_fields_still_calls_for_the_security_reviewer "
+ },
+ {
+  "name": "status is read from the whole issue file",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    front = m.group(1).splitlines() if m else []",
+  "replace": "    front = text.splitlines()",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_status_done_in_the_body_and_not_in_the_front_matter_is_refused "
+ },
+ {
+  "name": "two pr lines pass",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "if len(pr) != 1 or pr[0] != url or",
+  "replace": "if pr[0] != url or",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_two_pr_lines_in_the_issue_are_refused "
+ },
+ {
+  "name": "the issue's pr is compared by its number only",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "or pr[0] != url or not url.endswith(f\"/pull/{number}\"):",
+  "replace": "or not pr[0].endswith(f\"/pull/{number}\"):",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_the_issue_names_the_pull_requests_own_address "
+ },
+ {
+  "name": "a second Next line passes",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": " or len([l for l in new_in if l.startswith(STATE_FREE[1])]) > 1:",
+  "replace": ":",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_second_next_line_is_refused "
+ },
+ {
+  "name": "STATE with two Active Feature headings is read from the first",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if len(at) != 1:\n        raise Refused(f\"{STATE} does not hold",
+  "replace": "    if len(at) < 1:\n        raise Refused(f\"{STATE} does not hold",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheIssueAndState 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_state_without_exactly_one_active_feature_heading_is_refused "
+ },
+ {
+  "name": "origin is not asked",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    run([\"git\", \"fetch\", \"-q\", \"origin\"], cwd=top)\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.ThePullRequest 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_origin_is_asked_and_the_local_copy_of_its_branch_is_not_trusted "
+ },
+ {
+  "name": "a checks answer that is no list is read",
+  "file": ".claude/skills/work-issue/scripts/merge_gate.py",
+  "find": "    if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly296_merge_gate.TheChecks 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_a_checks_answer_that_is_no_list_of_checks_is_exit_2 "
+ }
+]

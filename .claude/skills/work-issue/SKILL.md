@@ -61,7 +61,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 
 - Anything else is high: exit 2, a traceback, no first line, or an answer you disagree with. The lists change by a pull request to `risk.py`, which is itself high, never by an exception.
 - `--paths` is for the plan in step 2. A merge never rests on it.
-- Fix every blocking finding or take it to the Principal. Record the review in `process/cairn/reviews/<ID>/review.md`: the sha read, each finding, and what became of it.
+- Fix every blocking finding or take it to the Principal. Record the review in `process/cairn/reviews/<ID>/review.md`: each finding and what became of it, and the `## Reviewed shas` block the merge gate reads (`risk-review`, step 4).
 - Take the answer again after the last code commit. A change that turns high late gets the review late.
 
 ## 5. Pull request
@@ -75,18 +75,23 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 
 ## 6. Merge
 
-Run both and read them in the same turn you act. The second takes the head sha the first printed:
+Run the gate in the pull request's own checkout, and act on its first line in the same turn:
 
 ```
-gh pr view <n> --json mergeable,mergeStateStatus,headRefOid
-python3 -I .claude/skills/work-issue/scripts/risk.py --expect-head <headRefOid>
+python3 -I .claude/skills/work-issue/scripts/merge_gate.py <n>
 ```
 
-Nothing merges unless the state is `CLEAN`, the script ran on the pull request's own head, and the origin copy of the issue reads `status: done`.
+It reads the facts live: the pull request is open and `CLEAN`, this checkout is its pushed head, every check is green, the origin copy of the issue reads `status: done`, `process/STATE.md` changed only in its Active Feature block, `risk.py` ran on that head, and for a change that is not low `review.md` records a read that still counts for each reviewer.
 
-- **`low`:** merge now, `gh pr merge <n> --merge --delete-branch`, and tell the Principal afterwards in one message: what merged, the sha, minutes and cost.
-- **`reviewed`:** merge now, on two more conditions. `review.md` names a reviewed sha and leaves no blocking finding open. And either that sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base <reviewed sha> --expect-head <headRefOid>` prints `low`: everything since the review is docs or tracker. Then tell the Principal afterwards, with the reviewer's findings.
-- **`high`:** ask the Principal, in a closing paragraph of its own that names the pull request. Give each reviewer's result, the general one and the security one where one read, what was not checked, and anything that has to happen on the box. Before asking, check every read: its sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base <that sha> --expect-head <headRefOid>` prints `low`; a reviewer whose read is older reads again first. Merge only on their word. Push nothing between their yes and the merge.
+| First line | What you do |
+|---|---|
+| `merge` | `gh pr merge <n> --merge --delete-branch --match-head-commit <the head the gate printed>`, then tell the Principal in one message: what merged, the sha, minutes and cost, and the reviewer's findings where one read. |
+| `ask` | The risk is high. Ask the Principal, in a closing paragraph of its own that names the pull request. Give each reviewer's result, the general one and the security one where one read, what was not checked, and anything that has to happen on the box. Merge only on their word. Push nothing between their yes and the merge: run the gate again after the yes, and merge only if it still prints `ask` for the head you asked about, with the same `--match-head-commit`. |
+| `refused` | Nothing merges. Each line after the first is a fact that does not hold: fix it, wait for green, run the gate again. A reviewer whose read is older than a change that is not low reads again first. |
+
+- Anything else is `refused`: exit 1 or 2, a traceback, or no first line. The gate never merges and no flag turns `ask` into `merge`.
+- Merging `main` into the branch after a read makes that read older than everything the merge brought in: unless all of it is low, the reviewer reads again.
+- You do not rule a refusal out yourself. A fact the gate reads wrongly is a pull request to `merge_gate.py`.
 
 Always a merge commit, never a squash. `BEHIND` means `main` moved: merge `main` into the branch and wait for one more run.
 

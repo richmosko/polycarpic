@@ -128,9 +128,9 @@ class TheRule(unittest.TestCase):
     def test_the_merge_step_itself_refuses_a_stale_read(self) -> None:
         text = (SKILLS / "work-issue" / "SKILL.md").read_text()
         merge = text.split("\n## 6. Merge\n", 1)[1].split("\n## ", 1)[0]
-        self.assertIn(
-            "Before asking, check every read: its sha is the head, or `python3 -I .claude/skills/work-issue/scripts/risk.py --base "
-            "<that sha> --expect-head <headRefOid>` prints `low`; a reviewer whose read is older reads again first.", merge)
+        # POLY-296: the check itself is merge_gate.py's (test_poly296_merge_gate.py: each read is checked on its own); the step says what follows a refusal
+        self.assertIn("python3 -I .claude/skills/work-issue/scripts/merge_gate.py <n>", merge)
+        self.assertIn("A reviewer whose read is older than a change that is not low reads again first.", merge)
 
     def test_both_reads_are_recorded(self) -> None:
         self.assertIn(

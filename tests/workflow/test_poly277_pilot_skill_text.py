@@ -81,19 +81,17 @@ class PilotSkillFiles(unittest.TestCase):
         for s in SURFACES_WITH_A_CHECKLIST:
             self.assertTrue((SKILLS_DIR / "risk-review" / "references" / f"{s}.md").is_file(), s)
 
-    def test_the_merge_rule_in_work_issue_reads_the_script_and_asks_on_high(self) -> None:
+    def test_the_merge_rule_in_work_issue_reads_the_gate_and_asks_on_high(self) -> None:
+        # POLY-296: step 6 runs merge_gate.py, which runs risk.py on the head itself; its three answers are pinned in test_poly296_merge_gate.py
         text = skill_text("work-issue")
         merge = text.split("\n## 6. Merge\n", 1)[1].split("\n## 7.", 1)[0]
-        self.assertIn("scripts/risk.py", merge)
-        self.assertIn("--expect-head <headRefOid>", merge)
-        self.assertRegex(merge, r"\*\*`high`:\*\* ask the Principal")
-        self.assertRegex(merge, r"\*\*`low`:\*\* merge now")
-        self.assertRegex(merge, r"\*\*`reviewed`:\*\* merge now, on two more conditions")
-        self.assertIn("risk.py --base <reviewed sha> --expect-head <headRefOid>", merge)
+        self.assertIn("scripts/merge_gate.py <n>", merge)
+        self.assertRegex(merge, r"\| `ask` \| The risk is high\. Ask the Principal")
+        self.assertRegex(merge, r"\| `merge` \| `gh pr merge <n> --merge --delete-branch --match-head-commit ")
         self.assertIn("never a squash", merge)
 
     def test_the_scripts_start_and_print_their_usage(self) -> None:
-        for rel in ("work-issue/scripts/risk.py", "testing/scripts/plant_fault.py"):
+        for rel in ("work-issue/scripts/risk.py", "work-issue/scripts/merge_gate.py", "testing/scripts/plant_fault.py"):
             with self.subTest(rel):
                 r = subprocess.run([sys.executable, "-I", str(SKILLS_DIR / rel), "--help"], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
