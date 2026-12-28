@@ -15,7 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-295 (DB gate: run shows its base) merged 2026-12-28 via PR [#301](https://github.com/richmosko/polycarpic/pull/301)._
+_None. POLY-299 (Backend skill, first slice) merged 2026-12-28 via PR [#302](https://github.com/richmosko/polycarpic/pull/302); follow-ups on POLY-245 (first use), POLY-297, POLY-298._
 
 - **Next:** product or infra issues under `/work-issue`, with domain skills written as gaps show (POLY-282); POLY-283 waits for POLY-282; POLY-257 waits for the Principal's names.
 
