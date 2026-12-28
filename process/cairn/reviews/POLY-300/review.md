@@ -4,8 +4,8 @@ Risk script: `high`, surface ledger (and, from the second commit of fixes, a pat
 
 ## Reviewed shas
 
-- general: `636c032e1`
-- security: `636c032e1`
+- general: `bc6228911`
+- security: `bc6228911`
 - blocking open: none
 
 ## General reviewer
@@ -48,3 +48,7 @@ Neither reviewer ran anything. Not traced: that an uncaught error reaches the us
 ## The backend skill, first use
 
 Read before the plan (from the unmerged POLY-299 branch). One line applied and saved a step: a state the database refuses is not a fixture, so no test tried to store a bad amount. The refusal-code list and the guard rules did not apply: this change adds no code and no guard that compares a request with stored rows.
+
+## Fifth reads: `636c032e1..bc6228911`
+
+The merge of `main` (`0d376464b`, PRs #301 and #302). General and security: no blocking finding. The merge brings no file under `packages/` or `docs/`; the ledger files and SECURITY at the head equal those read at `636c032e1`. Not checked: `db_gate.py` and the two skills as code; nothing was run by either reviewer.
