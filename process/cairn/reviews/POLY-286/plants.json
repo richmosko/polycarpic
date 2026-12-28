@@ -1,0 +1,74 @@
+[
+ {
+  "name": "WORKFLOW loses the doc-edit rule",
+  "file": "process/WORKFLOW.md",
+  "find": "- **When a doc is edited.** A pull request edits a design doc only when",
+  "replace": "- **When a doc is edited.** A pull request edits a design doc when",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_workflow_states_both_rules_in_the_doc_header_section "
+ },
+ {
+  "name": "WORKFLOW loses the PDF rule",
+  "file": "process/WORKFLOW.md",
+  "find": "- **PDFs.** Doc PDFs are rendered on request and never committed.",
+  "replace": "- **PDFs.** Doc PDFs are rendered on request.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_workflow_states_both_rules_in_the_doc_header_section "
+ },
+ {
+  "name": "work-issue tells the session to commit a PDF again",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "No PDF is rendered or committed for a pull request",
+  "replace": "Render its PDF and commit the PDF alone",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_work_issue_follows_both_rules "
+ },
+ {
+  "name": "a finish skill adds PDFs again",
+  "file": ".claude/skills/finish-doc-update/SKILL.md",
+  "find": "### 2. No PDF step\n",
+  "replace": "### 2. No PDF step\n\n   git add docs/*/*.pdf\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_no_closing_skill_tells_the_session_to_commit_a_pdf "
+ },
+ {
+  "name": "doc PDFs are no longer ignored",
+  "file": ".gitignore",
+  "find": "\ndocs/*/*.pdf\n",
+  "replace": "\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_doc_pdfs_are_ignored "
+ },
+ {
+  "name": "export-doc offers to commit again",
+  "file": ".claude/skills/export-doc/SKILL.md",
+  "find": ", or to send it to the Principal's device.",
+  "replace": " or to commit the PDFs.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly286_doc_and_pdf_rule 2>&1"
+  ],
+  "must_match": "(FAIL|ERROR): test_export_doc_renders_on_request_and_never_commits "
+ }
+]
