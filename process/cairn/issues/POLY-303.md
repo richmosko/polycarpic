@@ -44,3 +44,7 @@ Risk forecast: high (migrations, tenancy). Two reviewers; the merge is the Princ
 Decisions: no mail, in-app only (default: the ruling's wording); the founder's own first seat writes nothing (no one else to tell).
 Open for the Principal: whether a role change is told as well.
 Estimate: 150 minutes, about $60.
+
+### @team-lead — 2026-12-28
+
+Ruling, the Principal, 2026-12-28: "A". A role change is told to every member as well ("Jo Lee is now an owner of Family Trust."). One more notice kind on the same trigger; a fifth criterion in effect.
