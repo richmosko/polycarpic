@@ -1,16 +1,16 @@
 ---
 id: POLY-290
 title: Unchanged correction refused
-status: backlog
+status: in-progress
 milestone: POLY-M2b
 parent: null
 blocked_by: []
-assignee: null
+assignee: team-lead
 labels: []
 priority: P3
 pr: null
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 
@@ -18,3 +18,27 @@ A correction of an imported entry that names the account the line already has pa
 
 ## Acceptance criteria
 - [ ] A correction that changes nothing is refused by the server with its own reason, and writes no entry.
+
+## Comments
+
+### @team-lead — 2026-12-27
+
+Started under `/work-issue`. Branch: `feature/poly-290-unchanged-correction-refused`.
+
+**Premise checked.** `correctImportEntry` (`packages/ledger/src/import-correct.ts`) has no step that compares the request with the original; the dialog already holds Post until something moved (`CorrectImportDialog.svelte`, `moved`), and Quick category returns early. A direct request is the only way in.
+
+**Criterion and proof**
+- A correction that changes nothing is refused by the server with its own reason, and writes no entry — `tests/db/correct-import-routes.test.ts`: a new test (route 422 `unchanged`, the ledger's code, the journal counter unmoved, no reversal), with passing cases beside it: a changed memo, a changed description and a changed account each still post.
+
+**Files:** `packages/ledger/src/import-correct.ts`, `errors.ts`; `apps/web/src/lib/server/journal.ts`; `apps/web/src/lib/api/schemas.ts`, `registry.ts`, `apps/web/openapi/openapi.json`; `apps/web/src/lib/transactions/correct-import.ts` and its test; `tests/db/correct-import-routes.test.ts`; `docs/ARCH/index.html` (its list of the route's 422 codes would be incomplete).
+
+**Expected risk:** `high` (ledger; `journal.ts` listed under tenancy). Two reviewers, and the Principal's word at the merge.
+
+**Decisions**
+- "Changes nothing" means: the same description, and the same manager lines in the same order (account, side, amount, memo). Why: this is what the dialog compares, so the two cannot disagree; a reorder or a new memo is a visible change and still posts.
+- Code `unchanged`, HTTP 422, beside `not_correctable`. Why: the request is well formed and the entry is live; 409 is kept for a state another writer changed.
+- The check runs after the balance check and before any write, so nothing is written and the counter does not move.
+- The dialog gets a plain text for the code. It should never show, since Post is held; it replaces "Something went wrong" if the two ever disagree.
+- No migration and no database guard: the ledger function is the only writer of a correction, and an unchanged pair of entries posts nothing wrong.
+
+**Estimate:** 60 minutes, $12.
