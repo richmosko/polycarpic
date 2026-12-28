@@ -1,0 +1,194 @@
+[
+ {
+  "name": "SET passes",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:RESET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a role change is refused: \"SET LOCAL ROLE poly_app\""
+ },
+ {
+  "name": "SET passes: the command form after LOCAL",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:RESET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "setting form of transaction control is refused: \"SET LOCAL TRANSACTION READ ONLY\""
+ },
+ {
+  "name": "SET passes: a Unicode-escaped name",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:RESET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "setting form of transaction control is refused: \"SET LOCAL U&"
+ },
+ {
+  "name": "only SET without LOCAL is refused",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:SET\\s+(?!LOCAL\\b)|RESET\\b)/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a transaction-local SET is refused too"
+ },
+ {
+  "name": "only SET without LOCAL is refused, on a real database",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:SET\\s+(?!LOCAL\\b)|RESET\\b)/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/auth-routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a transaction-local SET is refused too, and the setting is as before"
+ },
+ {
+  "name": "RESET passes",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:SET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a RESET is refused: \"RESET ROLE\""
+ },
+ {
+  "name": "a word that only starts with SET is refused",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:SET|RESET)/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "an ordinary statement goes through unchanged: \"setval_report\""
+ },
+ {
+  "name": "the check needs a space after the word",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "const SETTING = /^(?:SET|RESET)\\b/i;",
+  "replace": "const SETTING = /^(?:SET|RESET)\\s/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "written directly against a quoted name it is refused"
+ },
+ {
+  "name": "the SET check reads the text with its comments in",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "  return SETTING.test(withoutComments(sql).trim());",
+  "replace": "  return SETTING.test(sql.trim());",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "behind a comment or split by one it is still refused"
+ },
+ {
+  "name": "RESET is not a later-statement word",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "|PREPARE|SET|RESET)\\b/i;",
+  "replace": "|PREPARE|SET)\\b/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "after another statement it is refused: \"select 1; RESET ROLE\""
+ },
+ {
+  "name": "a later word that only starts with RESET is refused",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "|PREPARE|SET|RESET)\\b/i;",
+  "replace": "|PREPARE|SET|RESET)/i;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "an ordinary statement goes through unchanged: \"select 1; select 2 /\\* c \\*/ reset_at"
+ },
+ {
+  "name": "the object form skips the SET check",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": " || hidesControl(text) || refusedSetting(text))",
+  "replace": " || hidesControl(text))",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a query-config object with the text \"SET ROLE poly_app\" is refused"
+ },
+ {
+  "name": "the string form skips the SET check",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "      if (refusedSetting(sql)) throw new UnsupportedTransactionControl();\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "a role change is refused: \"SET ROLE poly_app\""
+ },
+ {
+  "name": "the string form skips the SET check, on a real database",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "      if (refusedSetting(sql)) throw new UnsupportedTransactionControl();\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/auth-routing-pool.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "is refused as UnsupportedTransactionControl; the user, the mode"
+ },
+ {
+  "name": "the plain pool is held to the grammar",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "      if (!cur) return (authPool().query as (...a: unknown[]) => Promise<unknown>)(q, values);",
+  "replace": "      if (!cur) { if (typeof q === 'string' && refusedSetting(q)) throw new UnsupportedTransactionControl(); return (authPool().query as (...a: unknown[]) => Promise<unknown>)(q, values); }",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "outside a transaction of ours the text is not read"
+ },
+ {
+  "name": "the message says something else",
+  "file": "packages/auth/src/routing-pool.ts",
+  "find": "closed grammar; the text was refused');",
+  "replace": "closed grammar; refused');",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/auth exec vitest run src/routing-pool.test.ts 2>&1"
+  ],
+  "must_match": "gives the fixed message"
+ }
+]

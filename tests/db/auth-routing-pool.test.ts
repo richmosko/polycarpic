@@ -271,6 +271,38 @@ describe('a hidden transaction command does not end the request\'s transaction (
     });
 });
 
+// POLY-294: on a real database. Every SET and RESET is refused by the pool before Postgres sees it, so the transaction keeps its user and its mode and stays healthy. The texts are joined from words: the lint
+// that refuses a session-level SET reads this file too.
+describe('no SET or RESET reaches Postgres through the pool inside a transaction of ours (POLY-294)', () => {
+  const j = (...w: string[]) => w.join(' ');
+  for (const bad of [j('SET', 'LOCAL', 'transaction_read_only', '=', 'on'), j('SET', 'LOCAL', 'TRANSACTION', 'READ', 'ONLY'), j('SET', 'LOCAL', 'U&"transaction_read_only"', '=', 'on'), j('SET', 'LOCAL', 'ROLE', 'poly_app'), j('SET', 'ROLE', 'none'), j('RESET', 'ROLE'), j('SET', 'statement_timeout', '=', '7'), j('SET', '/* x */', 'statement_timeout', '=', '7')])
+    it(`${JSON.stringify(bad)} is refused as UnsupportedTransactionControl; the user, the mode and the timeout are as before  [red if: the text reaches Postgres]`, async () => {
+      const seen = await tenant(U1, async (tx) => {
+        const c = e.dba.clientOf(tx);
+        const read = async () => (await c.query("select current_user u, current_setting('transaction_read_only') ro, current_setting('statement_timeout') st, pg_current_xact_id()::text x")).rows[0];
+        const before = await read();
+        const l = await lease();
+        const err = await l.query(bad).then(() => null, (x: Error) => x.name);
+        l.release();
+        const after = await read(); // a statement that reached Postgres and failed would have aborted the transaction: this read would throw
+        return { err, same: JSON.stringify(after) === JSON.stringify(before), ro: after.ro };
+      });
+      expect(seen).toEqual({ err: 'UnsupportedTransactionControl', same: true, ro: 'off' });
+    });
+
+  it('a transaction-local SET is refused too, and the setting is as before  [red if: SET LOCAL passes]', async () => {
+    const seen = await tenant(U1, async (tx) => {
+      const c = e.dba.clientOf(tx);
+      const before = (await c.query("select current_setting('lock_timeout') v")).rows[0].v;
+      const l = await lease();
+      const err = await l.query(j('SET', 'LOCAL', 'lock_timeout', '=', '1234')).then(() => null, (x: Error) => x.name);
+      l.release();
+      return { err, same: (await c.query("select current_setting('lock_timeout') v")).rows[0].v === before };
+    });
+    expect(seen).toEqual({ err: 'UnsupportedTransactionControl', same: true });
+  });
+});
+
 describe('a silent rollback is an error (S2, P2)', () => {
   it('a statement fails inside withSession, the error is caught, fn returns normally: withSession still rejects  [red if: inTransaction does not check the COMMIT result]', async () => {
     const before = scratch();
