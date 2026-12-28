@@ -4,7 +4,7 @@ Risk script: `high`, surface gate (`.claude/skills/`, `tests/workflow/`). No sec
 
 ## Reviewed shas
 
-- general: `ee3e5366f`
+- general: `c906a7656`
 - blocking open: none
 
 ## First read: `9a0638846..5369e43d9`
@@ -16,7 +16,7 @@ Risk script: `high`, surface gate (`.claude/skills/`, `tests/workflow/`). No sec
 | NOTE. All five plants matched on the test's title, against the rule this change adds | Fixed: each matches on its assertion's message |
 | NOTE. The path pattern missed `apps/web/scripts/openapi.ts` | Fixed for that path. The glob `tests/db/*-routes.test.ts` and the folder `risk-review/references/` stay unread by the test |
 | NOTE. The nine places are the journal routes' only | Fixed: the section says so, and how to find another family's mapper |
-| NOTE. Two `work-issue` lines cite POLY-295, whose record is on its unmerged branch | Left: it holds once PR #301 merges; merge #301 first |
+| NOTE. Two `work-issue` lines cite POLY-295, whose record is on its unmerged branch | Closed: PR #301 merged, the record is at `POLY-295.md` |
 | NOTE. Two `work-issue` lines disagreed on pushing after a red `pre-pr` | Fixed: the second names itself the one exception, and how |
 | NOTE. Criterion 4 stays open at the merge | Marked deferred to POLY-245 |
 | NOTE. The floors (paths, rules), the size budget and the name have no plant | Left: each is a count or a constant beside an assertion that is planted |
@@ -36,3 +36,7 @@ The reviewer ran nothing. Whether the skill helps is not known until an issue us
 ## Evidence
 
 `tests/workflow/test_poly299_backend_skill.py`: 5 tests. `plants.json`: 6 of 6 caught on `ee3e5366f`. `pnpm pre-pr` green on `ee3e5366f`. The tests were written with the text, not before it.
+
+## Fourth read: `ee3e5366f..c906a7656`
+
+The merge of `main` (`47b6bfd46`, PR #301). No blocking finding: the six files it brought equal `main`'s, and the head differs from `main` only in this pull request's files. Not checked: POLY-295's code as code.
