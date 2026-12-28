@@ -85,6 +85,12 @@ describe('correctionRefusal: DESIGN § Correcting an imported entry, Refusals (@
       text: 'A check on imported entries refused this correction as it was saved, so nothing changed. Your changes are still here: post again, or close and open the entry again to see it as it is now.',
     });
   });
+  it('422 unchanged keeps the dialog open and says nothing was changed  [red if: the server\'s refusal reads as a fault on our side]', () => {
+    expect(of({ status: 422, code: 'unchanged' })).toMatchObject({
+      lead: 'Not saved.', closeOnly: false, reloads: false,
+      text: 'This correction matches the entry as it is, so nothing was saved. Change a category, an amount, a memo or the description and post again.',
+    });
+  });
   it('422 inactive_account and not_postable mark the manager line named by `line` (1 = the first line after the bank lines)  [red if: line counted over the bank lines]', () => {
     expect(of({ status: 422, code: 'inactive_account', line: 2 })).toMatchObject({
       lead: 'Not saved.', closeOnly: false, line: 2, lineHelp: 'Inactive: 7255 Groceries takes no new entries. Choose another category.',

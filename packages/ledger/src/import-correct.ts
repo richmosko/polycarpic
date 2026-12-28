@@ -1,7 +1,8 @@
 // Correct entry on an imported entry (POLY-219 ruling §3). One transaction: a reversal V of the live `import` entry E, then a replacement R marked
 // `import` that replaces E and is dated as E. Every draft of E then moves to R through app.route_import_drafts (migration 0057; POLY-222 §3.3), the
 // only writer of a posted draft. R's bank lines are E's, copied on the server; only R's manager lines and description come from the request (M5).
-// Step order as the ruling fixes it: shape, role, the original, its lines, balance, then the writes in a savepoint.
+// Step order as the ruling fixes it: shape, role, the original, its lines, balance, then the writes in a savepoint. Between the balance and the
+// writes, a request that names the description and the manager lines the original already has is refused as `unchanged`.
 import { sql, type Tx } from '@poly/db';
 import { LedgerForbidden, LedgerInputError, LedgerRefused } from './errors.ts';
 import { insertEntry, insertLines, UUID, writeReversal, type LineInput } from './entry-sql.ts';
@@ -49,6 +50,18 @@ export async function checkRole(tx: Tx, entityId: string): Promise<void> {
   if (!r.manager) throw new LedgerForbidden();
 }
 
+/** True when the request is the original again: the same description, and the same manager lines in the same order (account, signed amount, memo).
+ * A request line is always in dollars; the database refuses a manager line in another currency, and one that were there would never read as the same. */
+function sameAsOriginal(body: ImportCorrectBody, description: string, lines: readonly (BankLine & { custodial: boolean })[]): boolean {
+  const manager = lines.filter((l) => !l.custodial);
+  if (body.description !== description || body.lines.length !== manager.length) return false;
+  return body.lines.every((l, i) => {
+    const o = manager[i]!;
+    const signed = (l.side === 'debit' ? 1n : -1n) * cents(l.amount) * 100n;
+    return typeof l.accountId === 'string' && l.accountId.toLowerCase() === o.account_id && o.currency === 'USD' && scale4(o.native) === signed && l.memo === o.memo;
+  });
+}
+
 type BankLine = { account_id: string; currency: string; native: string; base: string; fx_rate: string | null; memo: string | null };
 
 export async function correctImportEntry(tx: Tx, entityId: string, entryId: string, body: ImportCorrectBody): Promise<ManualCorrected> {
@@ -57,8 +70,8 @@ export async function correctImportEntry(tx: Tx, entityId: string, entryId: stri
   if (typeof entryId !== 'string' || !UUID.test(entryId)) throw new LedgerRefused();
 
   // Step 3: the original, read as the caller under row-level security.
-  const found = await tx.execute<{ posting_date: string; journal_number: string; source_ref: string | null; reverses_entry_id: string | null; reversed: boolean }>(sql`
-    SELECT e.posting_date::text, e.journal_number::text, e.source_ref, e.reverses_entry_id,
+  const found = await tx.execute<{ posting_date: string; description: string; journal_number: string; source_ref: string | null; reverses_entry_id: string | null; reversed: boolean }>(sql`
+    SELECT e.posting_date::text, e.description, e.journal_number::text, e.source_ref, e.reverses_entry_id,
            EXISTS (SELECT 1 FROM public.journal_entry r WHERE r.entity_id = e.entity_id AND r.reverses_entry_id = e.id) AS reversed
       FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id = ${entryId}::uuid`);
   const original = found.rows[0];
@@ -80,6 +93,9 @@ export async function correctImportEntry(tx: Tx, entityId: string, entryId: stri
   // Step 5: the manager's lines balance E's bank lines.
   const bankSum = bank.reduce((n, l) => n + scale4(l.native), 0n);
   if (requested * 100n !== -bankSum) throw new LedgerInputError('unbalanced', 'the lines must add up to the bank amount');
+
+  // POLY-290: the original again is not a correction. Refused before any write, so the journal counter does not move.
+  if (sameAsOriginal(body, original.description, lines.rows)) throw new LedgerInputError('unchanged', 'this correction changes nothing');
 
   // Step 6: the writes. A 42501 rolls the savepoint back and the role is read again.
   return atSavepoint(tx, entityId, async (sp) => {

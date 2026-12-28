@@ -105,6 +105,8 @@ export function correctionRefusal(a: JournalAnswer, c: RefusalContext): Correcti
   }
   if (status === 409 && code === 'import_check')
     return live('A check on imported entries refused this correction as it was saved, so nothing changed. Your changes are still here: post again, or close and open the entry again to see it as it is now.');
+  if (status === 422 && code === 'unchanged')
+    return live('This correction matches the entry as it is, so nothing was saved. Change a category, an amount, a memo or the description and post again.');
   if (status === 422 && (code === 'inactive_account' || code === 'not_postable')) {
     const req = a.line ?? 1;
     const line = (c.bankCount ?? 0) + req;

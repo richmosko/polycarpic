@@ -1,0 +1,146 @@
+[
+ {
+  "name": "the refusal is not thrown",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "if (sameAsOriginal(body, original.description, lines.rows)) throw",
+  "replace": "if (false && sameAsOriginal(body, original.description, lines.rows)) throw",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "expected \\{ status: 201"
+ },
+ {
+  "name": "the description is not compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "if (body.description !== description || body.lines.length !== manager.length) return false;",
+  "replace": "if (body.lines.length !== manager.length) return false;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a description: expected"
+ },
+ {
+  "name": "the line count is not compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "if (body.description !== description || body.lines.length !== manager.length) return false;",
+  "replace": "if (body.description !== description) return false;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a cancelling pair (added|removed): expected"
+ },
+ {
+  "name": "the account is not compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "l.accountId.toLowerCase() === o.account_id && ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "an account: expected"
+ },
+ {
+  "name": "the amount is not compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "scale4(o.native) === signed && ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "amounts moved between lines: expected"
+ },
+ {
+  "name": "the memo is not compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": " && l.memo === o.memo",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a memo: expected"
+ },
+ {
+  "name": "only the first line is compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "return body.lines.every((l, i) => {",
+  "replace": "return body.lines.slice(0, 1).every((l, i) => {",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a memo removed: expected"
+ },
+ {
+  "name": "the side is not compared",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "scale4(o.native) === signed && ",
+  "replace": "(scale4(o.native) < 0n ? -scale4(o.native) : scale4(o.native)) === cents(l.amount) * 100n && ",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "sides swapped on an equal pair: expected"
+ },
+ {
+  "name": "an account that is not text is not passed on",
+  "file": "packages/ledger/src/import-correct.ts",
+  "find": "typeof l.accountId === 'string' && ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "an account sent as a number: expected"
+ },
+ {
+  "name": "the route has no answer for the code",
+  "file": "apps/web/src/lib/server/journal.ts",
+  "find": "    case 'unchanged':\n      return refuse(422, 'unchanged');\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web build && pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/correct-import-routes.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "expected \\{ status: (?!201|422)\\d+"
+ },
+ {
+  "name": "the dialog has no text for the code",
+  "file": "apps/web/src/lib/transactions/correct-import.ts",
+  "find": "if (status === 422 && code === 'unchanged')",
+  "replace": "if (status === 422 && code === 'unchanged-off')",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web exec vitest run src/lib/transactions/correct-import.test.ts src/lib/api/manual-contract.test.ts 2>&1"
+  ],
+  "must_match": "\u00d7 422 unchanged keeps the dialog open"
+ },
+ {
+  "name": "the code leaves the API's list",
+  "file": "apps/web/src/lib/api/schemas.ts",
+  "find": "  'unchanged',\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/web exec vitest run src/lib/transactions/correct-import.test.ts src/lib/api/manual-contract.test.ts 2>&1"
+  ],
+  "must_match": "ERROR_CODES is 79"
+ }
+]
