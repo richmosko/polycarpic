@@ -18,9 +18,9 @@ First slice of POLY-282 (domain skills, written as gaps show). Two issues record
 POLY-282 stays open for the other domains.
 
 ## Acceptance criteria
-- [ ] `.claude/skills/backend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record.
-- [ ] Every repository file the skill names exists, checked by a test.
-- [ ] The captured Gotchas lines are in `testing` and `work-issue`.
+- [x] `.claude/skills/backend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record. — tests/workflow/test_poly299_backend_skill.py: test_it_is_named_for_its_folder_and_says_when_to_use_it, test_it_is_within_the_size_budget_and_has_gotchas, test_every_rule_cites_the_issue_it_came_from
+- [x] Every repository file the skill names exists, checked by a test. — tests/workflow/test_poly299_backend_skill.py: test_every_file_it_names_exists
+- [x] The captured Gotchas lines are in `testing` and `work-issue`. — .claude/skills/testing/SKILL.md and .claude/skills/work-issue/SKILL.md, Gotchas (nine lines; read in review)
 - [ ] The skill counts as used only after a real issue loads it; POLY-245 is the first, and its record says whether the skill helped. — deferred to POLY-245
 
 ## Comments
