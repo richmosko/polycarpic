@@ -1,12 +1,12 @@
 ---
 id: POLY-303
 title: Notice to every member on a seat change
-status: backlog
+status: in-progress
 milestone: POLY-M2b
 parent: null
 blocked_by: []
-assignee: null
-labels: ['tenancy', 'security']
+assignee: team-lead
+labels: [tenancy, security]
 priority: null
 pr: null
 created: 2026-12-28
@@ -22,3 +22,25 @@ The Principal, 2026-12-28 (ruling on POLY-198, option A): every seated member of
 - [ ] When a member is removed, every remaining seated member gets one notice naming them; the removed member's own notice says only that their access ended.
 - [ ] A notice carries the name and role and nothing else about the member; a member of another entity gets none.
 - [ ] The notices are drawn on the Entities drawing before the build, and SECURITY states who is told.
+
+## Comments
+
+### @team-lead — 2026-12-28
+
+Plan (work-issue).
+
+Premise checked: today a notice is written only to the inviting owner (`invitation.joined` in `app.accept_invitations` and the offer accept), and `app.my_notices()` returns rows only to an owner who is the inviter. Removal (`removeMember`, a DELETE under row-level security) and lowering write no notice.
+
+Criteria and proofs:
+1. Seated → every other seated member gets one notice with name and role: tests/db, a new seat-change notices file; the inviter keeps the one line they get today, not two.
+2. Removed → every remaining member gets one; the removed member's own says only that access ended: same file.
+3. Name and role only; nothing to a member of another entity; a locked seat reads none: same file, plus a planted fault per guard.
+4. Drawn first on `docs/DESIGN/styled-screens/entities-access.html#notices-member`; SECURITY states who is told.
+
+Shape: one definer trigger on `public.membership` (insert, delete) writes `member.joined`, `member.removed`, `member.access_ended` rows; `app.my_notices()` returns them with the name resolved at read time, never stored. Web: three lines of copy in `apps/web/src/lib/notifications/notices.ts`.
+
+Files: a migration `0070`, `packages/tenancy/src/offers.ts`, `apps/web/src/lib/notifications/`, `apps/web/src/lib/api/schemas.ts`, tests, SECURITY, ARCH, DESIGN.
+Risk forecast: high (migrations, tenancy). Two reviewers; the merge is the Principal's.
+Decisions: no mail, in-app only (default: the ruling's wording); the founder's own first seat writes nothing (no one else to tell).
+Open for the Principal: whether a role change is told as well.
+Estimate: 150 minutes, about $60.
