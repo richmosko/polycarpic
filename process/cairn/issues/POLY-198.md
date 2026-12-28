@@ -1,14 +1,14 @@
 ---
 id: POLY-198
 title: Members list for every member
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [tenancy, security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/305
 created: 2026-12-06
 updated: 2026-12-28
 ---
@@ -17,12 +17,12 @@ Every seated member of an entity, viewers included, sees who the other members a
 
 ## Acceptance criteria
 
-- [ ] A viewer of an entity sees every seated member's display name and role on that entity, and nothing more (no address, sign-in method, MFA state, open invitations or offers).
-- [ ] A non-member still gets 404; a member of one entity learns nothing of another entity's members.
-- [ ] The tests that assert "a viewer sees their own row only" are replaced, not deleted, and SECURITY §4.2.1, C-15 and ARCH §2.4 state the new rule.
-- [ ] For the ruling, with a recommendation for the Principal: whether every member is told when a member is added or removed (a notice), and whether a viewer sees who invited whom.
-- [ ] The Posted tab's "posted by" shows the member's name to viewers once the list is open to them.
-- [ ] seceng reviews the change before the ruling; the drawn Entities screen is updated by ux-designer first.
+- [x] A viewer of an entity sees every seated member's display name and role on that entity, and nothing more (no address, sign-in method, MFA state, open invitations or offers). — tests/db/entities-api.test.ts: POLY-198: a viewer gets every seated member, name, role and founder mark, and no address; apps/web/tests/e2e/entities.spec.ts (viewer sees every row, no address in page data)
+- [x] A non-member still gets 404; a member of one entity learns nothing of another entity's members. — tests/db/entity-members.test.ts: S3 (exact rows per entity, nothing of another); tests/db/entities-api.test.ts: non-member 404
+- [x] The tests that assert "a viewer sees their own row only" are replaced, not deleted, and SECURITY §4.2.1, C-15 and ARCH §2.4 state the new rule. — tests/db/entity-members.test.ts, tests/db/entities-api.test.ts (rewritten in place); SECURITY 1.83.0 §4.2.1 and C-15, ARCH 1.77.0
+- [x] For the ruling, with a recommendation for the Principal: whether every member is told when a member is added or removed (a notice), and whether a viewer sees who invited whom. — rulings recorded in the comments, 2026-12-28: notice yes, as POLY-303; who invited whom, no
+- [x] The Posted tab's "posted by" shows the member's name to viewers once the list is open to them. — tests/db/posting-list.test.ts: POLY-198: a viewer reads the poster; also gl-routes, feed-hand-spans, correct-import-reads
+- [x] seceng reviews the change before the ruling; the drawn Entities screen is updated by ux-designer first. — process/cairn/reviews/POLY-198/review.md (security reviewer, before the merge question); docs/DESIGN/styled-screens/entities-access.html drawn and shown first
 
 ## Comments
 
@@ -68,3 +68,7 @@ Ruling, the Principal, 2026-12-28: "A" on the scope question. All three readers 
 ### @team-lead — 2026-12-28
 
 Ruling, the Principal, 2026-12-28: "A" on who invited whom. A viewer does not see it: invitations and offers stay owner-only, and a member still sees who made an offer to themselves. Criterion 4, second half. Nothing to build.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/305. Closes when it merges. Follow-ups from the reviews on POLY-304.
