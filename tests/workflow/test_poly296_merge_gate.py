@@ -216,7 +216,7 @@ class ThePullRequest(Fixture):
     def test_a_checkout_that_is_not_the_pull_requests_head_is_refused(self) -> None:
         self.ready("low")
         self.pr(head="a" * 40)
-        self.refused("head")
+        self.refused("this checkout is at")
 
     def test_a_checkout_on_another_branch_than_the_pull_requests_is_refused(self) -> None:
         self.ready("low")
@@ -285,6 +285,17 @@ class TheIssueAndState(Fixture):
                 self.pr()
                 self.checks()
                 self.refused("status: done")
+
+    def test_an_issue_file_the_branch_does_not_hold_is_refused(self) -> None:
+        self.write(WORK["low"], "w")
+        self.commit("work")
+        self.write("process/STATE.md", STATE.format(block=DONE_BLOCK))
+        (self.repo / "process/cairn/issues/POLY-7.md").unlink()
+        self.commit("closing")
+        self.push()
+        self.pr()
+        self.checks()
+        self.refused("no file for the issue POLY-7")
 
     def test_an_issue_that_names_another_pull_request_is_refused(self) -> None:
         self.ready("low", pr="https://github.com/o/r/pull/13")
@@ -422,7 +433,7 @@ class TheReviewRecord(Fixture):
                 self.git("checkout", "-q", "-B", BRANCH, "origin/main")
                 self.ready("reviewed", review=block(f"- general: `{sha}`", "- blocking open: none"))
                 self.git("push", "-q", "-f", "origin", BRANCH)
-                self.refused("general")
+                self.refused("the general read", "is no commit in this checkout" if sha == "f" * 40 else "is not a commit of this branch")
 
     def test_a_read_older_than_a_later_change_that_is_not_low_is_refused(self) -> None:
         self.write(WORK["reviewed"], "work")
