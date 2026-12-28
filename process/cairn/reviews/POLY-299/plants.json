@@ -1,0 +1,74 @@
+[
+ {
+  "name": "the skill names a file that does not exist",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "`packages/ledger/src/errors.ts`",
+  "replace": "`packages/ledger/src/errorz.ts`",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: False is not true : packages/ledger/src/errorz\\.ts"
+ },
+ {
+  "name": "a guard rule loses its issue",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "Two equal lines with their sides swapped still balance (POLY-290, found by the reviewer).",
+  "replace": "Two equal lines with their sides swapped still balance.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: Regex didn't match: 'POLY-.*Two equal lines"
+ },
+ {
+  "name": "a place drops out of the list",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "7. `apps/web/src/lib/api/manual-contract.test.ts`",
+  "replace": "- `apps/web/src/lib/api/manual-contract.test.ts`",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: Lists differ: \\['1', '2', '3', '4', '5', '6', '8', '9'\\]"
+ },
+ {
+  "name": "the description stops saying when to use it",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "description: Use when changing",
+  "replace": "description: For changing",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: False is not true : For changing"
+ },
+ {
+  "name": "the Gotchas section is renamed",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "\n## Gotchas\n",
+  "replace": "\n## Notes\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: '\\\\n## Gotchas\\\\n' not found"
+ },
+ {
+  "name": "a gotcha loses its issue",
+  "file": ".claude/skills/backend/SKILL.md",
+  "find": "so the two can disagree (POLY-290).",
+  "replace": "so the two can disagree.",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly299_backend_skill 2>&1"
+  ],
+  "must_match": "AssertionError: Regex didn't match: 'POLY-.*A database route test"
+ }
+]

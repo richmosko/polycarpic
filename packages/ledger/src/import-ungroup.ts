@@ -9,6 +9,7 @@ import { atSavepoint, checkField, isReversedKey } from './manual.ts';
 import { accountFacts, checkRole } from './import-correct.ts';
 import { routeImportDrafts } from './import-route.ts';
 import { pairBankLines } from './pair.ts';
+import { units } from './units.ts';
 
 /** The ungroup body: 2 to 200 groups, each 1 to 200 raw transaction ids, a description and a category. Any other field is never read. */
 export interface ImportUngroupBody {
@@ -24,13 +25,6 @@ export interface ImportUngrouped {
 /** The posting package's MAX_GROUP_ROWS (the ledger cannot import it, layers.json): at most this many groups, and rows in a group. */
 const MAX_GROUP_ROWS = 200;
 
-/** Ten-thousandths of a decimal text at the journal's scale. */
-function units(amount: string): bigint {
-  const neg = amount.startsWith('-');
-  const [int = '0', frac = ''] = (neg ? amount.slice(1) : amount).split('.');
-  const v = BigInt(int + frac.padEnd(4, '0').slice(0, 4));
-  return neg ? -v : v;
-}
 const decimal = (v: bigint): string => {
   const s = (v < 0n ? -v : v).toString().padStart(5, '0');
   return `${v < 0n ? '-' : ''}${s.slice(0, -4)}.${s.slice(-4)}`;
