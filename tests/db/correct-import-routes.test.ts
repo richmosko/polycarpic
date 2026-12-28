@@ -120,6 +120,48 @@ describe('the refusals of §4 (D7), each writing nothing', () => {
     expect((await rejection(correctImport(w, w.manager, T.entry, importBody([line(w.suspense, 'debit', '1.00')])))).code).toBe('not_correctable');
     expect(counterOf(db, w.e)).toBe(before);
   });
+  // POLY-290: the same description and the same manager lines in the same order is not a correction.
+  it('a correction that names what E already has is 422 unchanged by route and by ledger, writing nothing; a new memo, description or account each still post  [red if: an unchanged correction writes a reversal and a twin, or the check refuses a real change]', async () => {
+    const fresh = async () => {
+      const E = await postedImport(w, 1, { amounts: ['-50.00'] });
+      return { E, desc: one(db, `SELECT description FROM public.journal_entry WHERE id = '${E.entry}'`) };
+    };
+    const { E, desc } = await fresh();
+    expect(managerLinesOf(db, E.entry)).toEqual([[w.expenses, 'USD', '50.0000', '50.0000', '']]);
+    const same = importBody([line(w.expenses, 'debit', '50.00')], desc);
+    const before = counterOf(db, w.e);
+    expect(refusal(await correctImportRoute(w, w.manager, E.entry, same))).toEqual(refused(422, 'unchanged'));
+    const err = await rejection(correctImport(w, w.manager, E.entry, same));
+    expect([err.name, err.code, err.message]).toEqual(['LedgerInputError', 'unchanged', 'this correction changes nothing']);
+    // the same account and amount spelled another way are the same line
+    expect((await rejection(correctImport(w, w.manager, E.entry, importBody([line(w.expenses.toUpperCase(), 'debit', '50')], desc)))).code).toBe('unchanged');
+    expect(counterOf(db, w.e)).toBe(before);
+    expect(reversalOf(db, E.entry), 'no reversal').toBeNull();
+    // each real change posts
+    expect((await correctImportRoute(w, w.manager, E.entry, importBody([line(w.expenses, 'debit', '50.00', 'lunch')], desc))).status, 'a memo').toBe(201);
+    const b = await fresh();
+    expect((await correctImportRoute(w, w.manager, b.E.entry, importBody([line(w.expenses, 'debit', '50.00')], `${b.desc}, corrected`))).status, 'a description').toBe(201);
+    const c = await fresh();
+    expect((await correctImportRoute(w, w.manager, c.E.entry, importBody([line(w.suspense, 'debit', '50.00')], c.desc))).status, 'an account').toBe(201);
+    const d = await fresh();
+    expect((await correctImportRoute(w, w.manager, d.E.entry, importBody([line(w.expenses, 'debit', '30.00'), line(w.expenses, 'debit', '20.00')], d.desc))).status, 'a split on one account').toBe(201);
+  });
+  it('a split: the same lines in the same order with their memos is unchanged; the same lines in another order, or with one memo gone, post  [red if: only the first line compared, or memos ignored]', async () => {
+    const E = await postedImport(w, 1, { amounts: ['-50.00'] });
+    const split = [line(w.expenses, 'debit', '30.00', 'food'), line(w.suspense, 'debit', '20.00')];
+    const R = (await correctImportRoute(w, w.manager, E.entry, importBody(split, 'Split'))).body.replacement.entryId as string;
+    const before = counterOf(db, w.e);
+    expect(refusal(await correctImportRoute(w, w.manager, R, importBody(split, 'Split')))).toEqual(refused(422, 'unchanged'));
+    expect(counterOf(db, w.e)).toBe(before);
+    const R2 = await correctImportRoute(w, w.manager, R, importBody([line(w.expenses, 'debit', '30.00'), line(w.suspense, 'debit', '20.00')], 'Split'));
+    expect(R2.status, 'a memo removed').toBe(201);
+    const R3 = await correctImportRoute(w, w.manager, R2.body.replacement.entryId, importBody([line(w.suspense, 'debit', '20.00'), line(w.expenses, 'debit', '30.00')], 'Split'));
+    expect(R3.status, 'another order').toBe(201);
+    // a credit line of the same amount is not the debit line: 40 in and 10 back is not 30 and 20
+    const R4 = await correctImportRoute(w, w.manager, R3.body.replacement.entryId, importBody([line(w.suspense, 'debit', '60.00'), line(w.expenses, 'credit', '10.00')], 'Split'));
+    expect(R4.status, 'a side').toBe(201);
+    expect(refusal(await correctImportRoute(w, w.manager, R4.body.replacement.entryId, importBody([line(w.suspense, 'debit', '60.00'), line(w.expenses, 'credit', '10.00')], 'Split')))).toEqual(refused(422, 'unchanged'));
+  });
   it('a split that does not sum to the bank amount is 422 unbalanced, writing nothing  [red if: the balance read from the body alone]', async () => {
     const E = await postedImport(w, 1, { amounts: ['-50.00'] });
     const before = counterOf(db, w.e);
