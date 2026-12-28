@@ -39,7 +39,7 @@ def needed(paths: list[str]) -> bool:
     return any(p.startswith(FOLDERS) for p in paths)
 
 
-SKIPPED = "db was skipped: the run was filtered from another base than this branch's"
+SKIPPED = "db was skipped: the run's filter selected no database test, though this branch's paths select one"
 FULL = "full"  # what ci.yml writes for a dispatched run with no base: every job runs
 
 

@@ -36,7 +36,7 @@
   "must_match": "FAIL: test_a_dispatched_run_that_does_not_show_its_base_refuses "
  },
  {
-  "name": "the name is searched, not matched whole",
+  "name": "the name is searched, not matched whole (changes the reason given only: a longer name is refused either way)",
   "file": ".claude/skills/work-issue/scripts/db_gate.py",
   "find": "re.fullmatch(r\"ci",
   "replace": "re.search(r\"ci",
@@ -106,5 +106,29 @@
    "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
   ],
   "must_match": "FAIL: test_ci_names_a_dispatched_run_for_its_base "
+ },
+ {
+  "name": "ci runs pull requests into any branch",
+  "file": ".github/workflows/ci.yml",
+  "find": "  pull_request:\n    branches: [main]\n",
+  "replace": "  pull_request:\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_ci_runs_pull_requests_into_main_only_and_takes_only_a_sha_as_a_dispatched_base "
+ },
+ {
+  "name": "the changes job takes any text as a dispatched base",
+  "file": ".github/workflows/ci.yml",
+  "find": "            echo \"$DISPATCH_BASE\" | grep -Eq '^[0-9a-f]{40}$'\n            BASE=\"$DISPATCH_BASE\"\n          else",
+  "replace": "            BASE=\"$DISPATCH_BASE\"\n          else",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest -v test_poly292_db_gate.CommandLine 2>&1"
+  ],
+  "must_match": "FAIL: test_ci_runs_pull_requests_into_main_only_and_takes_only_a_sha_as_a_dispatched_base "
  }
 ]

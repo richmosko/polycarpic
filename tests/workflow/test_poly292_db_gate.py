@@ -93,7 +93,7 @@ class Verdict(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_db_skipped_never_passes_whatever_the_filter_job_says(self) -> None:
-        # nothing in a run shows which base its filter used: a run dispatched with base = head skips db for any change
+        # a run that skipped db proves nothing, whatever its filter job says
         g = load()
         for filt in ([job("changes")], [job("changes", "failure")], []):
             ok, why = g.verdict(filt + [job("db", "skipped"), job("unit")], SHARDS)
@@ -432,6 +432,14 @@ class CommandLine(unittest.TestCase):
         text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("\nrun-name: ${{ github.event_name == 'workflow_dispatch' && format('ci (base {0})', inputs.base || 'full') || '' }}\n", text)
         self.assertEqual(load().run_title("abc"), "ci (base abc)")
+
+    def test_ci_runs_pull_requests_into_main_only_and_takes_only_a_sha_as_a_dispatched_base(self) -> None:
+        # the gate trusts a pull request's run because its base is main, and the name `ci (base full)` because no
+        # other input than a 40-hex sha gets past the changes job: both rest on these lines of ci.yml
+        text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("\non:\n  pull_request:\n    branches: [main]\n", text)
+        changes = text[text.index("\n  changes:\n"):]
+        self.assertIn("""            echo "$DISPATCH_BASE" | grep -Eq '^[0-9a-f]{40}$'\n            BASE="$DISPATCH_BASE"\n""", changes[: changes.index("git diff --no-renames -z --name-only")])
 
     def test_an_uncommitted_edit_to_the_change_filter_refuses_before_the_filter_is_asked(self) -> None:
         self.change("packages/ledger/x.ts")
