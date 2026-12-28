@@ -10,6 +10,7 @@ import { atSavepoint, cents, checkField, isReversedKey } from './manual.ts';
 import { MANUAL_MAX_LINES, type ManualLine } from './chart-types.ts';
 import { accountFacts, checkRole } from './import-correct.ts';
 import { routeImportDrafts } from './import-route.ts';
+import { units } from './units.ts';
 
 /** The combine body: 2 to 200 entry ids, a description and the manager's lines (0 allowed, O8). Any other field is never read. */
 export interface ImportCombineBody {
@@ -28,13 +29,6 @@ export interface ImportCombined {
 /** The posting package's MAX_GROUP_ROWS (the ledger cannot import it, layers.json): at most this many entries, and drafts (D8). */
 const MAX_GROUP_ROWS = 200;
 
-/** Ten-thousandths of a decimal text (the journal's scale). */
-function scale4(amount: string): bigint {
-  const neg = amount.startsWith('-');
-  const [int = '0', frac = ''] = (neg ? amount.slice(1) : amount).split('.');
-  const v = BigInt(int + frac.padEnd(4, '0').slice(0, 4));
-  return neg ? -v : v;
-}
 
 /** Step 1: the shape, and the body lines' signed sum in cents, debit positive. Anything else is `invalid` (the route's schema refuses it first). */
 function checkShape(body: ImportCombineBody): bigint {
@@ -110,7 +104,7 @@ export async function combineImportEntries(tx: Tx, entityId: string, body: Impor
   if (drafts.length > MAX_GROUP_ROWS) refused();
 
   // Step 5: the body lines balance every bank line; with no line, only bank lines that add up to zero (O8).
-  const bankSum = bank.reduce((n, l) => n + scale4(l.native), 0n);
+  const bankSum = bank.reduce((n, l) => n + units(l.native), 0n);
   if (requested * 100n !== -bankSum) throw new LedgerInputError('unbalanced', 'the lines must add up to the bank amount');
 
   // Step 6: the writes. A 42501 rolls the savepoint back and the role is read again.

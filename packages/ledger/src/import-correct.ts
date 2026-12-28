@@ -9,6 +9,7 @@ import { insertEntry, insertLines, UUID, writeReversal, type LineInput } from '.
 import { atSavepoint, cents, checkField, isReversedKey } from './manual.ts';
 import { MANUAL_MAX_LINES, type ManualCorrected, type ManualLine } from './chart-types.ts';
 import { routeImportDrafts } from './import-route.ts';
+import { units } from './units.ts';
 
 /** The body of a correction of an imported entry: the description and the manager's lines only. Any other field is never read. */
 export interface ImportCorrectBody {
@@ -17,13 +18,6 @@ export interface ImportCorrectBody {
   lines: ManualLine[];
 }
 
-/** Ten-thousandths of a decimal text (the journal's scale). */
-function scale4(amount: string): bigint {
-  const neg = amount.startsWith('-');
-  const [int = '0', frac = ''] = (neg ? amount.slice(1) : amount).split('.');
-  const v = BigInt(int + frac.padEnd(4, '0').slice(0, 4));
-  return neg ? -v : v;
-}
 
 /** Step 1: 1 to 50 lines, each a side and an amount, memos and the description on the hand text rule (M4). Returns the signed sum in cents, debit positive. */
 function checkBody(b: ImportCorrectBody): bigint {
@@ -58,7 +52,7 @@ function sameAsOriginal(body: ImportCorrectBody, description: string, lines: rea
   return body.lines.every((l, i) => {
     const o = manager[i]!;
     const signed = (l.side === 'debit' ? 1n : -1n) * cents(l.amount) * 100n;
-    return typeof l.accountId === 'string' && l.accountId.toLowerCase() === o.account_id && o.currency === 'USD' && scale4(o.native) === signed && l.memo === o.memo;
+    return typeof l.accountId === 'string' && l.accountId.toLowerCase() === o.account_id && o.currency === 'USD' && units(o.native) === signed && l.memo === o.memo;
   });
 }
 
@@ -91,7 +85,7 @@ export async function correctImportEntry(tx: Tx, entityId: string, entryId: stri
   if (bank.length === 0 || bank.length === lines.rows.length) throw new LedgerInputError('not_correctable', 'this entry cannot be corrected here');
 
   // Step 5: the manager's lines balance E's bank lines.
-  const bankSum = bank.reduce((n, l) => n + scale4(l.native), 0n);
+  const bankSum = bank.reduce((n, l) => n + units(l.native), 0n);
   if (requested * 100n !== -bankSum) throw new LedgerInputError('unbalanced', 'the lines must add up to the bank amount');
 
   // POLY-290: the original again is not a correction. Refused before any write, so the journal counter does not move.

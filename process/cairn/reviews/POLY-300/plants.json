@@ -1,0 +1,98 @@
+[
+ {
+  "name": "two decimals, not four",
+  "file": "packages/ledger/src/units.ts",
+  "find": "padEnd(4, '0')",
+  "replace": "padEnd(2, '0')",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "1: expected 100n to be 10000n"
+ },
+ {
+  "name": "the sign is lost",
+  "file": "packages/ledger/src/units.ts",
+  "find": "return m[1] === '-' ? -v : v;",
+  "replace": "return v;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "-1: expected 10000n to be -10000n"
+ },
+ {
+  "name": "a fifth decimal is accepted",
+  "file": "packages/ledger/src/units.ts",
+  "find": "(?:\\.([0-9]{1,4}))?$/",
+  "replace": "(?:\\.([0-9]{1,5}))?$/",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "\"1\\.23456\": expected \\[Function\\] to throw"
+ },
+ {
+  "name": "a seventeenth digit is accepted",
+  "file": "packages/ledger/src/units.ts",
+  "find": "([0-9]{1,16})",
+  "replace": "([0-9]{1,17})",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "\"12345678901234567\": expected \\[Function\\] to throw"
+ },
+ {
+  "name": "the text is searched, not matched from its start",
+  "file": "packages/ledger/src/units.ts",
+  "find": "/^(-?)",
+  "replace": "/(-?)",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "\"\\.5\": expected \\[Function\\] to throw"
+ },
+ {
+  "name": "a bad text reads as zero",
+  "file": "packages/ledger/src/units.ts",
+  "find": "if (v === null) throw new Error('not a journal amount');",
+  "replace": "if (v === null) return 0n;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "\"\": expected \\[Function\\] to throw"
+ },
+ {
+  "name": "the error carries the text",
+  "file": "packages/ledger/src/units.ts",
+  "find": "throw new Error('not a journal amount');",
+  "replace": "throw new Error('not a journal amount: ' + amount);",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "expected 'not a journal amount: 12\\.34567' to be 'not a journal amount'"
+ },
+ {
+  "name": "a number is read as its text",
+  "file": "packages/ledger/src/units.ts",
+  "find": "typeof amount === 'string' ? AMOUNT.exec(amount) : null",
+  "replace": "AMOUNT.exec(amount)",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
+  ],
+  "must_match": "a number: expected \\[Function\\] to throw"
+ }
+]

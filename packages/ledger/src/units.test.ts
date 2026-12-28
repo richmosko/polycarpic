@@ -23,6 +23,7 @@ describe('units: a journal amount as signed ten-thousandths', () => {
       expect(unitsOrNull(text), JSON.stringify(text)).toBeNull();
     }
     expect(() => units(undefined as never)).toThrow('not a journal amount');
+    expect(() => units(5 as never), 'a number').toThrow('not a journal amount'); // a number would read as the text "5"
     expect(unitsOrNull(null as never)).toBeNull();
   });
   it('the message does not carry the text  [red if: an amount reaches a log through the error]', () => {
