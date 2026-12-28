@@ -1,14 +1,14 @@
 ---
 id: POLY-289
 title: Chart drawings and phone number column
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/304
 created: 2026-12-26
 updated: 2026-12-28
 ---
@@ -36,3 +36,7 @@ Worked under `/work-issue`, the fourth of the four overnight loops. Branch: `fea
 - DESIGN 0.71.0. Two spec phrases corrected (the group's own row; `pk-hit-why`).
 
 **Left:** five other drawings still show the old picker (listed in `review.md`).
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/304. Waits for the Principal's eye (overnight run).
