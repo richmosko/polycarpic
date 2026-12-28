@@ -117,7 +117,7 @@
    "-c",
    "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
   ],
-  "must_match": "a reader written by hand: expected"
+  "must_match": "import-ungroup\\.ts: a reader written by hand: expected"
  },
  {
   "name": "the pairing stops using the module",
@@ -129,7 +129,7 @@
    "-c",
    "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
   ],
-  "must_match": "pair\\.ts: expected .* to contain 'from '\\./units\\.ts''"
+  "must_match": "AssertionError: pair\\.ts: expected .* to contain 'from "
  },
  {
   "name": "the combine reads a bad text as zero",
@@ -153,6 +153,6 @@
    "-c",
    "pnpm --filter @poly/ledger exec vitest run src/units.test.ts 2>&1"
   ],
-  "must_match": "a reader written by hand: expected"
+  "must_match": "import-correct\\.ts: a reader written by hand: expected"
  }
 ]

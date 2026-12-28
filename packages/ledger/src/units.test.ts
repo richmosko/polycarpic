@@ -37,7 +37,7 @@ describe('units: a journal amount as signed ten-thousandths', () => {
     for (const f of ['import-correct.ts', 'import-combine.ts', 'import-ungroup.ts', 'pair.ts']) {
       const text = readFileSync(new URL(f, dir), 'utf8');
       expect(text, f).toContain("from './units.ts'");
-      expect(text, f, 'a reader written by hand').not.toMatch(/padEnd\(|BigInt\(|Number\(|parseFloat|parseInt/);
+      expect(text, `${f}: a reader written by hand`).not.toMatch(/padEnd\(|BigInt\(|Number\(|parseFloat|parseInt/);
       // Only the pairing may take null for a bad text; a sum that reads one as zero would balance on a fault.
       if (f !== 'pair.ts') expect(text, `${f} stops on a bad text`).not.toContain('unitsOrNull');
     }
