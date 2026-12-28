@@ -13,7 +13,7 @@ A code a journal route answers (one mapped in `apps/web/src/lib/server/journal.t
 
 1. `packages/ledger/src/errors.ts`: the `LedgerInputCode` union.
 2. The function that throws it, with a message a test can assert.
-3. `apps/web/src/lib/server/journal.ts`: the code's HTTP status. A code with no case falls through to the caller's default.
+3. `apps/web/src/lib/server/journal.ts`: the code's HTTP status. A code with no case returns null, the route rethrows, and the user gets a 500.
 4. `apps/web/src/lib/api/schemas.ts`: `ERROR_CODES`.
 5. `apps/web/src/lib/api/registry.ts`: the description of that status on each route that can answer it.
 6. `apps/web/openapi/openapi.json`: regenerate with `cd apps/web && node scripts/openapi.ts`. CI compares it byte for byte.
@@ -34,4 +34,4 @@ A code a journal route answers (one mapped in `apps/web/src/lib/server/journal.t
 - A state the database refuses cannot be a fixture. A manager line in another currency on an imported entry is refused by `app.check_manual_line` (23514): record such a guard as unreachable in the review, with the refusal, and do not build the state with guards off (POLY-290).
 - A passing case must reach the boundary it stands beside. A pass case that is refused or accepted earlier on the path proves nothing about the guard (POLY-294).
 - A doc sentence that cites a control is checked against that control's own text before it is committed (POLY-294).
-- `apps/web` has no `tsx`: run `apps/web/scripts/openapi.ts` with `node` (POLY-290: `pnpm exec tsx` failed there and wrote nothing).
+- `apps/web` has no `tsx`: run `apps/web/scripts/openapi.ts` with `node` (recorded on POLY-299: during POLY-290 `pnpm exec tsx` exited 1 there and wrote nothing).

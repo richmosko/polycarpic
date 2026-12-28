@@ -40,3 +40,9 @@ Started under `/work-issue`, the second of the four overnight loops. Branch: `fe
 - Criterion 4 cannot be met in this pull request; it is deferred to POLY-245.
 
 **Estimate:** 30 minutes, $8.
+
+### @team-lead — 2026-12-28
+
+Record for the skill's `tsx` line: during POLY-290 (2026-12-28), `pnpm exec tsx scripts/openapi.ts` run in `apps/web` exited 1 and wrote nothing; `node scripts/openapi.ts` wrote `apps/web/openapi/openapi.json`. `tsx` is installed in `packages/db` only.
+
+First read (5369e43d9): one blocking finding, that three Gotchas lines cited no issue while the test read one section only. Fixed in b0a8d983a.
