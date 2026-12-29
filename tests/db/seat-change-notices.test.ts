@@ -176,8 +176,12 @@ describe('who reads a seat notice', () => {
     const x = named();
     seat(db, h.entity, x.id, 'viewer');
     expect(await about(h.manager, x.name)).toHaveLength(1);
+    // The removed member's own line is the one the seat check cannot hide: it is read by a user with no seat.
+    expect(await asOwner(h.owner, REMOVE, [h.entity, x.id])).toBe(1);
+    expect((await seatNotices(x.id)).map((r) => r.kind)).toEqual(['access_ended']);
     must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${h.entity}'`, db);
     expect((await seatNotices(h.manager)).filter((r) => r.entity_id === h.entity)).toEqual([]);
+    expect(await seatNotices(x.id), 'the removed member, after the purge').toEqual([]);
   });
 
   it('planted rows the reader refuses, each beside a row it returns: a role outside the three; a joined line about the reader; an access-ended line about another user; an access-ended line once the reader holds a seat again [red if: the reader drops one of its four checks on the stored row]', async () => {
