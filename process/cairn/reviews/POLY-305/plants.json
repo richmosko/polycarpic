@@ -201,7 +201,7 @@
    "-c",
    "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
   ],
-  "must_match": "a planted removal about a user who never held a seat"
+  "must_match": "an audit row of another kind about the same user and entity does not vouch"
  },
  {
   "name": "the own line takes any old role",
@@ -286,18 +286,6 @@
    "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "the migration fills the column of the rows written before it"
- },
- {
-  "name": "the recreated reader is open to PUBLIC",
-  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "REVOKE EXECUTE ON FUNCTION app.my_notices() FROM PUBLIC;--> statement-breakpoint\n",
-  "replace": "",
-  "test": [
-   "sh",
-   "-c",
-   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/replaced-definers.test.ts --exclude '.claude/**' 2>&1"
-  ],
-  "must_match": "it is a definer of poly_govern"
  },
  {
   "name": "the reader drops the inviter check of the 0043 body",

@@ -363,6 +363,15 @@ describe('a removal line names a member who really was removed (POLY-305)', () =
     must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${x.id}', 'role', 'viewer'))`, db);
     expect((await seatNotices(h.manager)).filter((r) => r.kind === 'member_removed')).toEqual([]);
   });
+
+  it('an audit row of another kind about the same user and entity does not vouch [red if: the proof takes any audit row the reader can see]', async () => {
+    const h = household(db);
+    const stranger = named();
+    // The reader's owner can also read second-step audit rows: one of those, carrying this entity, is the nearest row that is not a removal.
+    must(`INSERT INTO public.audit_event (entity_id, actor, kind, subject_user_id, payload) VALUES ('${h.entity}', 'operator', 'second_step.method_removed', '${stranger.id}', '{}'::jsonb)`, db);
+    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${stranger.id}', 'role', 'viewer'))`, db);
+    expect((await seatNotices(h.manager)).filter((r) => r.kind === 'member_removed')).toEqual([]);
+  });
 });
 
 describe('invitation lines keep their place (the Principal\'s ruling, 2026-12-29)', () => {
