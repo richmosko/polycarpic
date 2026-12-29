@@ -240,10 +240,10 @@
   "must_match": "three unread invitation lines under twenty-five newer seat lines"
  },
  {
-  "name": "the list is shown in the order it was chosen",
+  "name": "the list is shown in the order it was chosen (the outer ORDER BY is dropped)",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
   "find": "    ) y\n    ORDER BY y.created_at DESC, y.id DESC",
-  "replace": "    ) y\n    ORDER BY y.kind",
+  "replace": "    ) y",
   "test": [
    "sh",
    "-c",
