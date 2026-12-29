@@ -149,6 +149,59 @@ describe('who reads a seat notice', () => {
     expect((await seatNotices(h.viewer)).map((r) => [r.kind, r.subject])).toEqual([['access_ended', null]]);
   });
 
+  it('thirty days on, the removed member no longer reads the entity\'s name and the others no longer read the removed member\'s; a day short of it both still do [red if: a former member reads the entity\'s later names without end]', async () => {
+    const h = household(db);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    expect(await asOwner(h.owner, REMOVE, [h.entity, x.id])).toBe(1);
+    const age = (days: string) => must(`UPDATE public.notification SET created_at = now() - interval '${days}' WHERE kind IN ('member.removed', 'member.access_ended') AND payload ->> 'entity_id' = '${h.entity}' AND payload ->> 'user_id' = '${x.id}'`, db);
+    const seen = async () => [(await seatNotices(x.id)).map((r) => r.kind), (await about(h.manager, x.name)).map((r) => r.kind)];
+    age('29 days');
+    expect(await seen()).toEqual([['access_ended'], ['member_removed']]);
+    age('31 days');
+    expect(await seen()).toEqual([[], []]);
+  });
+
+  it('once a member who joined has left, the line that they joined is no longer read [red if: a former member stays named in an old notice]', async () => {
+    const h = household(db);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    expect((await about(h.manager, x.name)).map((r) => r.kind)).toEqual(['member_joined']);
+    expect(await asOwner(h.owner, REMOVE, [h.entity, x.id])).toBe(1);
+    expect((await about(h.manager, x.name)).map((r) => r.kind)).toEqual(['member_removed']);
+  });
+
+  it('a notice written before the entity was purged is not read after it [red if: the reader skips the purge check]', async () => {
+    const h = household(db);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    expect(await about(h.manager, x.name)).toHaveLength(1);
+    must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${h.entity}'`, db);
+    expect((await seatNotices(h.manager)).filter((r) => r.entity_id === h.entity)).toEqual([]);
+  });
+
+  it('planted rows the reader refuses, each beside a row it returns: a role outside the three; a joined line about the reader; an access-ended line about another user; an access-ended line once the reader holds a seat again [red if: the reader drops one of its four checks on the stored row]', async () => {
+    const h = household(db);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    const plant = (recipient: string, kind: string, user: string, role = 'viewer') =>
+      must(`INSERT INTO public.notification (recipient_user_id, kind, payload) VALUES ('${recipient}', '${kind}', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${user}', 'role', '${role}'))`, db);
+    const kinds = async (user: string) => (await seatNotices(user)).filter((r) => r.entity_id === h.entity).map((r) => `${r.kind}|${r.subject}|${r.role}`).sort();
+    const before = await kinds(h.manager);
+    plant(h.manager, 'member.joined', x.id, 'admin');
+    plant(h.manager, 'member.joined', h.manager);
+    expect(await kinds(h.manager), 'a bad role, and a line about the reader').toEqual(before);
+    plant(h.manager, 'member.role_changed', x.id, 'manager');
+    expect(await kinds(h.manager), 'the control: a good row is read').toEqual([...before, `member_role_changed|${x.name}|manager`].sort());
+    const out = named();
+    plant(out.id, 'member.access_ended', x.id);
+    expect(await kinds(out.id), 'access ended, about another user').toEqual([]);
+    plant(out.id, 'member.access_ended', out.id);
+    expect(await kinds(out.id), 'the control: their own').toEqual(['access_ended|null|viewer']);
+    seat(db, h.entity, out.id, 'viewer');
+    expect((await kinds(out.id)).filter((k) => k.startsWith('access_ended')), 'seated again').toEqual([]);
+  });
+
   it('a locked seat reads none; the same member read one before the lock [red if: the reader does not ask seat_locked]', async () => {
     const h = household(db);
     const x = named();

@@ -87,7 +87,7 @@ CREATE OR REPLACE FUNCTION app.my_notices()
       AND NOT app.seat_locked(i.entity_id, app.current_user_id())
     UNION ALL
     -- POLY-303: a seat change, told to the entity's seated members. The row holds ids and a role; the names are read here, for a
-    -- recipient who still holds an unlocked seat. The removed member's own row needs no seat and names no one.
+    -- recipient who still holds an unlocked seat. The removed member's own row needs no seat, names no one and is read for thirty days.
     SELECT n.id,
            CASE n.kind WHEN 'member.joined' THEN 'member_joined' WHEN 'member.role_changed' THEN 'member_role_changed'
                        WHEN 'member.removed' THEN 'member_removed' ELSE 'access_ended' END,
@@ -107,6 +107,11 @@ CREATE OR REPLACE FUNCTION app.my_notices()
       AND CASE WHEN n.kind = 'member.access_ended'
                THEN u.id = n.recipient_user_id AND app.member_role(e.id, n.recipient_user_id) IS NULL
                ELSE u.id <> n.recipient_user_id AND app.member_role(e.id, n.recipient_user_id) IS NOT NULL END
+      -- A name is read for as long as the reader would see it in the members list, and no longer: a member who joined or changed
+      -- role is named while they hold a seat; a removed member, and the entity to the one removed, for thirty days.
+      AND CASE WHEN n.kind IN ('member.removed', 'member.access_ended')
+               THEN n.created_at > pg_catalog.now() - interval '30 days'
+               ELSE app.member_role(e.id, u.id) IS NOT NULL END
       -- The owner who invited or offered already reads that line (above) for the same write: one line, not two.
       AND NOT (n.kind IN ('member.joined', 'member.role_changed')
                AND app.member_role(e.id, n.recipient_user_id) = 'owner'

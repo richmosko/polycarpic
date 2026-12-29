@@ -154,5 +154,113 @@
    "pnpm --filter ./apps/web exec vitest run src/lib/notifications/notices.test.ts 2>&1"
   ],
   "must_match": "POLY-303: a seat change reads"
+ },
+ {
+  "name": "a removal is read without end",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "               THEN n.created_at > pg_catalog.now() - interval '30 days'",
+  "replace": "               THEN true",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "thirty days on"
+ },
+ {
+  "name": "a former member stays named in the joined line",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "               ELSE app.member_role(e.id, u.id) IS NOT NULL END",
+  "replace": "               ELSE true END",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "once a member who joined has left"
+ },
+ {
+  "name": "the inviting owner reads the join twice",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "      AND NOT (n.kind IN ('member.joined', 'member.role_changed')",
+  "replace": "      AND NOT (n.kind IN ('member.role_changed')",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm run e2e --project=chromium tests/e2e/offers.spec.ts 2>&1"
+  ],
+  "must_match": "toHaveCount"
+ },
+ {
+  "name": "the reader returns a purged entity's notice",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "    JOIN public.entity e ON e.id::text = n.payload ->> 'entity_id' AND e.purged_at IS NULL\n    JOIN public.\"user\" u ON u.id::text = n.payload ->> 'user_id'",
+  "replace": "    JOIN public.entity e ON e.id::text = n.payload ->> 'entity_id'\n    JOIN public.\"user\" u ON u.id::text = n.payload ->> 'user_id'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a notice written before the entity was purged"
+ },
+ {
+  "name": "the reader takes any role text",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "      AND n.payload ->> 'role' IN ('viewer', 'manager', 'owner')\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "planted rows the reader refuses"
+ },
+ {
+  "name": "a joined line about the reader is read",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "               ELSE u.id <> n.recipient_user_id AND app.member_role(e.id, n.recipient_user_id) IS NOT NULL END",
+  "replace": "               ELSE app.member_role(e.id, n.recipient_user_id) IS NOT NULL END",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "planted rows the reader refuses"
+ },
+ {
+  "name": "an access-ended line about another user is read",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "               THEN u.id = n.recipient_user_id AND app.member_role(e.id, n.recipient_user_id) IS NULL",
+  "replace": "               THEN app.member_role(e.id, n.recipient_user_id) IS NULL",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "planted rows the reader refuses"
+ },
+ {
+  "name": "access ended is read by a member seated again",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "               THEN u.id = n.recipient_user_id AND app.member_role(e.id, n.recipient_user_id) IS NULL",
+  "replace": "               THEN u.id = n.recipient_user_id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "planted rows the reader refuses"
+ },
+ {
+  "name": "the table owner keeps EXECUTE on the trigger function",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "SET ROLE poly_govern;--> statement-breakpoint\nREVOKE EXECUTE ON FUNCTION app.note_seat_change() FROM poly_owner;--> statement-breakpoint\nSET ROLE poly_owner;--> statement-breakpoint\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/second-step-reset.test.ts 2>&1"
+  ],
+  "must_match": "note_seat_change"
  }
 ]

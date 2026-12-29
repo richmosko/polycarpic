@@ -49,3 +49,11 @@ Estimate: 150 minutes, about $60.
 ### @team-lead — 2026-12-28
 
 Ruling, the Principal, 2026-12-28: "A". A role change is told to every member as well ("Jo Lee is now an owner of Family Trust."). One more notice kind on the same trigger; a fifth criterion in effect.
+
+### @team-lead — 2026-12-28
+
+Decisions taken in the build, each a default the Principal can reverse:
+- The user who made a change gets no notice of it (the owner who removes a member is not told they did). The criteria say "every other / remaining member"; this narrows them by one. Put to the Principal with the merge question.
+- A lowered or raised member gets no notice of their own change from this trigger.
+- After the security reviewer's blocking finding (a removed member read the entity's live name without end): a removal's notices are read for thirty days; a joined or role-changed line only while the member it names holds a seat.
+- A removed member whose account is locked reads "access ended" only once enrolled.
