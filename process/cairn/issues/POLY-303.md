@@ -22,6 +22,7 @@ The Principal, 2026-12-28 (ruling on POLY-198, option A): every seated member of
 - [ ] When a member is removed, every remaining seated member gets one notice naming them; the removed member's own notice says only that their access ended.
 - [ ] A notice carries the name and role and nothing else about the member; a member of another entity gets none.
 - [ ] The notices are drawn on the Entities drawing before the build, and SECURITY states who is told.
+- [ ] When a member's role changes, every other seated member gets one notice naming the member and the new role (the Principal's ruling, 2026-12-28).
 
 ## Comments
 
