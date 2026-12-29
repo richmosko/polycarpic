@@ -1,0 +1,338 @@
+[
+ {
+  "name": "the table lets every seat row through",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (true\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removed member reads only their own access-ended row"
+ },
+ {
+  "name": "the table reads a seat row with no entity in the column",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (true\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removed member reads only their own access-ended row"
+ },
+ {
+  "name": "the table reads the removed member's row without end",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN true\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removed member reads only their own access-ended row"
+ },
+ {
+  "name": "the table reads a removal row without end",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removal row is read from the table for thirty days"
+ },
+ {
+  "name": "the table reads a removal row with no seat",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removed member reads only their own access-ended row"
+ },
+ {
+  "name": "the table reads a joined row with no seat",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN true\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removed member reads only their own access-ended row"
+ },
+ {
+  "name": "the table reads a role-changed row with no seat",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN true\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removed member reads only their own access-ended row"
+ },
+ {
+  "name": "the update policy lets every seat row through (under the select policy, so only the catalog pin sees it)",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
+  "replace": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (true\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/rls-policy-pin.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "every policy in public and app"
+ },
+ {
+  "name": "the writer leaves the column empty",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    SELECT v_entity, s, v_kind, v_payload FROM app.seated_user_ids(v_entity) s",
+  "replace": "    SELECT NULL::uuid, s, v_kind, v_payload FROM app.seated_user_ids(v_entity) s",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "every seat row carries the entity in the column"
+ },
+ {
+  "name": "the writer takes no lock",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('membership.seat_notice:' || v_entity::pg_catalog.text, 0));\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a second seat waits for the first to commit"
+ },
+ {
+  "name": "the member is not told of their own role change",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    WHERE (s <> v_user OR TG_OP = 'UPDATE') AND s IS DISTINCT FROM app.current_user_id();",
+  "replace": "    WHERE s <> v_user AND s IS DISTINCT FROM app.current_user_id();",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a lowering by an owner"
+ },
+ {
+  "name": "the actor is told of their own change",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    WHERE (s <> v_user OR TG_OP = 'UPDATE') AND s IS DISTINCT FROM app.current_user_id();",
+  "replace": "    WHERE (s <> v_user OR TG_OP = 'UPDATE');",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a lowering by an owner"
+ },
+ {
+  "name": "the old role is not stored",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "      v_payload := v_payload || pg_catalog.jsonb_build_object('from_role', OLD.role);",
+  "replace": "      NULL;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a lowering by an owner"
+ },
+ {
+  "name": "the reader ignores the column",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "AND e.id = n.entity_id AND e.purged_at IS NULL",
+  "replace": "AND e.purged_at IS NULL",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a seat row with no entity in the column is not read from the table"
+ },
+ {
+  "name": "the reader takes a removal from the stored row alone",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "                    AND EXISTS (SELECT 1 FROM public.audit_event a\n                                WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed')\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a planted removal about a user who never held a seat"
+ },
+ {
+  "name": "the removal proof is not tied to the entity",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'",
+  "replace": "WHERE a.subject_user_id = u.id AND a.kind = 'membership.removed'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removal recorded for another entity does not vouch"
+ },
+ {
+  "name": "the removal proof takes any audit row about the user",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'",
+  "replace": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a planted removal about a user who never held a seat"
+ },
+ {
+  "name": "the own line takes any old role",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "               THEN n.kind = 'member.role_changed' AND n.payload ->> 'from_role' IN ('viewer', 'manager', 'owner')\n",
+  "replace": "               THEN n.kind = 'member.role_changed'\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a planted own line with an old role outside the three"
+ },
+ {
+  "name": "one newest-twenty cap covers both kinds",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    ORDER BY x.kept DESC, x.created_at DESC, x.id DESC",
+  "replace": "    ORDER BY x.created_at DESC, x.id DESC",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "three unread invitation lines under twenty-five newer seat lines"
+ },
+ {
+  "name": "a read invitation line keeps its place",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "i.role, n.created_at, n.read_at, NULL::text, n.read_at IS NULL",
+  "replace": "i.role, n.created_at, n.read_at, NULL::text, true",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "three unread invitation lines under twenty-five newer seat lines"
+ },
+ {
+  "name": "the list is shown in the order it was chosen",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    ) y\n    ORDER BY y.created_at DESC, y.id DESC",
+  "replace": "    ) y\n    ORDER BY y.kind",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "three unread invitation lines under twenty-five newer seat lines"
+ },
+ {
+  "name": "poly_govern reads every audit row",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "  USING (kind = 'membership.removed');",
+  "replace": "  USING (true);",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "poly_govern reads audit rows of a removal"
+ },
+ {
+  "name": "the backfill is dropped",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "UPDATE public.notification n SET entity_id = e.id FROM public.entity e\n  WHERE n.kind LIKE 'member.%' AND n.entity_id IS NULL AND e.id::text = n.payload ->> 'entity_id';",
+  "replace": "SELECT 1;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the migration fills the column of the rows written before it"
+ },
+ {
+  "name": "the backfill leaves the force off",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "ALTER TABLE public.entity FORCE ROW LEVEL SECURITY;--> statement-breakpoint\nALTER TABLE public.notification FORCE ROW LEVEL SECURITY;--> statement-breakpoint\n-- backfill:end",
+  "replace": "ALTER TABLE public.entity FORCE ROW LEVEL SECURITY;--> statement-breakpoint\n-- backfill:end",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the migration fills the column of the rows written before it"
+ },
+ {
+  "name": "the recreated reader is open to PUBLIC",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "REVOKE EXECUTE ON FUNCTION app.my_notices() FROM PUBLIC;--> statement-breakpoint\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/replaced-definers.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "it is a definer of poly_govern"
+ },
+ {
+  "name": "the reader drops the inviter check of the 0043 body",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "      AND i.inviter_user_id = n.recipient_user_id AND i.entity_id::text = n.payload ->> 'entity_id'\n",
+  "replace": "      AND i.entity_id::text = n.payload ->> 'entity_id'\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/replaced-definers.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "each condition is in the live body"
+ },
+ {
+  "name": "a removal line shows the info mark",
+  "file": "apps/web/src/lib/notifications/notices.ts",
+  "find": "'member_removed', 'access_ended', 'own_role_changed']);",
+  "replace": "'access_ended', 'own_role_changed']);",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm exec vitest run src/lib/notifications/notices.test.ts 2>&1"
+  ],
+  "must_match": "is a tick for a join"
+ },
+ {
+  "name": "the own line is shown with no old role",
+  "file": "apps/web/src/lib/notifications/notices.ts",
+  "find": "return n.fromRole ? {",
+  "replace": "return true ? {",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm exec vitest run src/lib/notifications/notices.test.ts 2>&1"
+  ],
+  "must_match": "with no old role there is no line"
+ }
+]

@@ -894,7 +894,7 @@ describe('A1: app.my_notices, the inviter\'s own notices while they still own th
     const raiseToOwner = await offered(db, h.owner, h.entity, h.manager, 'owner');
     expect(await accept(db, h.manager, raiseToOwner.id)).toBe('raised');
     const rows = await read(h.owner);
-    expect(Object.keys(rows[0]).sort()).toEqual(['created_at', 'entity_id', 'entity_name', 'id', 'kind', 'read_at', 'role', 'subject']);
+    expect(Object.keys(rows[0]).sort()).toEqual(['created_at', 'entity_id', 'entity_name', 'from_role', 'id', 'kind', 'read_at', 'role', 'subject']); // from_role: POLY-305 (0071)
     const got = rows.map((r) => [r.kind, r.subject, r.role, r.entity_id, r.entity_name === nameOf(h.entity)]);
     const emailOfRow = (id: string) => must(`SELECT email FROM public.invitation WHERE id = '${id}'`, db).rows[0]![0]!;
     expect(got).toEqual(expect.arrayContaining([
@@ -1085,7 +1085,9 @@ describe('POLY-177 0032: app.my_notices() offer kinds', () => {
     expect(shape(await readOf(old, U)), 'the same four rows now read as they happened').toEqual([
       'declined|ida@qa.test|viewer', 'offer_accepted|Ana Accepted|manager', 'offer_cancelled|Cy Cancelled|manager', 'offer_declined|Ola Declined|manager',
     ].sort());
-    expect(fn(), 'result type, ACL, owner, definer flag and search_path are as they were').toEqual(before.fn);
+    // POLY-305: 0071 adds one column at the end of the result (the old role) and nothing else.
+    expect(fn().map(([result, ...rest]) => [result!.replace(', from_role text)', ')'), ...rest]), 'ACL, owner, definer flag and search_path are as they were, and the result type is the old one with from_role at its end').toEqual(before.fn);
+    expect(fn()[0]![0]).toMatch(/, read_at timestamp with time zone, from_role text\)$/);
     // seceng S1.5 item 4: the catalog, absolute: definer, empty search_path, owner poly_govern, EXECUTE for poly_app and the owner only, none for PUBLIC.
     expect(must(`SELECT p.prosecdef, p.proconfig @> ARRAY['search_path=""'], pg_get_userbyid(p.proowner), has_function_privilege('public', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname = 'my_notices'`, old).rows).toEqual([['t', 't', 'poly_govern', 'f']]);
     expect(execs(), 'who may execute it is as it was').toEqual(before.execs);

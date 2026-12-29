@@ -12,6 +12,8 @@ export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Op
   const when = day(n.createdAt);
   // POLY-303: the removed member's own line names no one.
   if (n.kind === 'access_ended') return { text: `Your access to ${n.entityName} ended.`, meta: `Access ended · ${when}`, button: null };
+  // POLY-305: the member's own role change names no one either; without the old role there is no line.
+  if (n.kind === 'own_role_changed') return n.fromRole ? { text: `Your role in ${n.entityName} changed from ${n.fromRole} to ${n.role}.`, meta: `Role changed · ${when}`, button: null } : null;
   const who = n.subject;
   if (!who) return null;
   switch (n.kind) {
@@ -37,6 +39,10 @@ export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Op
       return { text: `Your offer of the ${n.role} role to ${who} on ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, button: null };
   }
 }
+
+/** A tick for what happened as asked and for every seat line; the info mark for a line the owner may act on (DESIGN § Notifications panel). */
+const TICK: ReadonlySet<Notice['kind']> = new Set(['joined', 'offer_accepted', 'member_joined', 'member_role_changed', 'member_removed', 'access_ended', 'own_role_changed']);
+export const noticeIcon = (kind: Notice['kind']): 'check' | 'info' => (TICK.has(kind) ? 'check' : 'info');
 
 /** An accepted offer waiting for set-up no longer expires. */
 const expiry = (o: MyOffer): string => (o.waiting ? '' : ` · expires ${day(o.expiresAt)}`);

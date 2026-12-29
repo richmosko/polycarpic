@@ -280,12 +280,18 @@ describe('the table itself (POLY-305): poly_app reads public.notification with n
   it('a removed member reads only their own access-ended row, cannot mark an earlier row read, and reads nothing thirty days on [red if: a former member keeps reading ids and roles from the table]', async () => {
     const h = household(db);
     const x = named();
-    seat(db, h.entity, x.id, 'viewer');
-    expect(await direct(h.viewer, h.entity), 'the control: seated').toEqual([`member.joined|${x.id}`]);
+    seat(db, h.entity, x.id, 'manager');
+    expect(await asOwner(h.owner, LOWER, [h.entity, x.id, 'viewer'])).toBe(1);
+    expect(await asOwner(h.owner, REMOVE, [h.entity, x.id])).toBe(1);
+    expect(await direct(h.viewer, h.entity), 'the control: seated, one row of each kind about another member').toEqual([`member.joined|${x.id}`, `member.removed|${x.id}`, `member.role_changed|${x.id}`]);
     expect(await asOwner(h.owner, REMOVE, [h.entity, h.viewer])).toBe(1);
     expect(await direct(h.viewer, h.entity)).toEqual([`member.access_ended|${h.viewer}`]);
     const marked = await committed(db, appSession(db, h.viewer, { fresh: false }), async (q) => (await q(`UPDATE public.notification SET read_at = now() WHERE kind = 'member.joined' AND payload ->> 'entity_id' = $1`, [h.entity])).rowCount);
     expect(marked, 'an earlier row is not theirs to write').toBe(0);
+    must(`UPDATE public.notification SET entity_id = NULL WHERE kind = 'member.access_ended' AND recipient_user_id = '${h.viewer}'`, db);
+    expect(await direct(h.viewer, h.entity), 'their own row with no entity in the column').toEqual([]);
+    must(`UPDATE public.notification SET entity_id = '${h.entity}' WHERE kind = 'member.access_ended' AND recipient_user_id = '${h.viewer}'`, db);
+    expect(await direct(h.viewer, h.entity)).toEqual([`member.access_ended|${h.viewer}`]);
     must(`UPDATE public.notification SET created_at = now() - interval '31 days' WHERE kind = 'member.access_ended' AND recipient_user_id = '${h.viewer}'`, db);
     expect(await direct(h.viewer, h.entity)).toEqual([]);
   });
@@ -306,9 +312,10 @@ describe('the table itself (POLY-305): poly_app reads public.notification with n
     const h = household(db);
     const x = named();
     seat(db, h.entity, x.id, 'viewer');
-    expect(await direct(h.manager, h.entity)).toEqual([`member.joined|${x.id}`]);
+    const before = await direct(h.manager, h.entity);
+    expect(before).toContain(`member.joined|${x.id}`);
     must(`UPDATE public.notification SET entity_id = NULL WHERE kind = 'member.joined' AND recipient_user_id = '${h.manager}' AND payload ->> 'user_id' = '${x.id}'`, db);
-    expect(await direct(h.manager, h.entity)).toEqual([]);
+    expect(await direct(h.manager, h.entity), 'the other rows are still read').toEqual(before.filter((r) => r !== `member.joined|${x.id}`));
     expect(await about(h.manager, x.name), 'nor through the reader').toEqual([]);
   });
 
@@ -316,6 +323,8 @@ describe('the table itself (POLY-305): poly_app reads public.notification with n
     const h = household(db);
     const x = named();
     seat(db, h.entity, x.id, 'viewer');
+    const rows = must(`SELECT count(*) FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${h.entity}'`, db).rows[0]![0]!;
+    expect(Number(rows)).toBeGreaterThan(2);
     must(`UPDATE public.notification SET entity_id = NULL WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${h.entity}'`, db);
     must(`INSERT INTO public.notification (recipient_user_id, kind, payload) VALUES ('${h.owner}', 'member.joined', '{"entity_id": "not-a-uuid", "user_id": "x", "role": "viewer"}'),
       ('${h.owner}', 'member.joined', jsonb_build_object('entity_id', gen_random_uuid(), 'user_id', '${x.id}', 'role', 'viewer'))`, db);
@@ -323,9 +332,9 @@ describe('the table itself (POLY-305): poly_app reads public.notification with n
     const part = /-- backfill:begin\n([\s\S]*?)-- backfill:end/.exec(file);
     expect(part, 'the migration marks its backfill').not.toBeNull();
     must(part![1]!.replaceAll('--> statement-breakpoint', ''), db);
-    expect(must(`SELECT count(*) FILTER (WHERE entity_id = '${h.entity}'), count(*) FILTER (WHERE entity_id IS NULL) FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${h.entity}'`, db).rows[0]).toEqual(['3', '0']);
+    expect(must(`SELECT count(*) FILTER (WHERE entity_id = '${h.entity}'), count(*) FILTER (WHERE entity_id IS NULL) FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${h.entity}'`, db).rows[0]).toEqual([rows, '0']);
     expect(must(`SELECT count(*) FROM public.notification WHERE kind = 'member.joined' AND recipient_user_id = '${h.owner}' AND entity_id IS NULL`, db).rows[0]![0]).toBe('2');
-    expect(must(`SELECT relforcerowsecurity::text FROM pg_class WHERE oid = 'public.notification'::regclass`, db).rows[0]![0], 'the force is back on').toBe('true');
+    expect(must(`SELECT string_agg(relforcerowsecurity::text, ',') FROM pg_class WHERE oid IN ('public.notification'::regclass, 'public.entity'::regclass)`, db).rows[0]![0], 'the force is back on, on both tables').toBe('true,true');
   });
 });
 
