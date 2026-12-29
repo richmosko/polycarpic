@@ -141,6 +141,8 @@ test('a new person follows the link, creates an account, sees who invited them t
   await ownerPage.getByTestId('sidebar').getByRole('button', { name: 'Olga Owner' }).click();
   await ownerPage.getByRole('menuitem', { name: 'Notifications' }).click();
   await expect(ownerPage.getByRole('dialog', { name: 'Notifications' })).toContainText('Nia Newcomer joined Offer Trust as a viewer.');
+  // POLY-303: the inviting owner reads one line for the join, not the invitation's and the seat's both.
+  await expect(ownerPage.getByRole('dialog', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Nia Newcomer joined Offer Trust as a viewer.' })).toHaveCount(1);
   await ownerPage.keyboard.press('Escape');
 });
 

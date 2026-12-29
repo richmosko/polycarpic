@@ -1624,6 +1624,15 @@ See `styled-screens/entities.html`.
 | Cancelled (two owners) | Your invitation to <address> for <entity> was cancelled: <entity> now has two owners. | Your offer of the <role> role to <name> on <entity> was cancelled: <entity> now has two owners. | Cancelled · <date> | none |
 | Couldn’t join | <address> couldn’t join <entity>: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. | does not occur (a member already has an account) | Couldn’t join · <date> | Open Entities |
 
+- **Notices of a seat change** go to every seated member of the entity, viewers included, except the member the change is about and the user who made it. They offer no action. Drawn in `entities-access.html#notices-member`.
+
+| Event | Line | Meta |
+|---|---|---|
+| A member joined | <name> joined <entity> as a <role>. | Joined · <date> |
+| A role changed | <name> is now a <role> of <entity>. ("an owner") | Role changed · <date> |
+| A member was removed | <name> was removed from <entity>. | Removed · <date> |
+| To the removed member | Your access to <entity> ended. | Access ended · <date> |
+
 - **Finding an offer in the app.** Notifications (`.notif-panel`, opened from the avatar popover; full width less 12px on a phone, as a bottom sheet; on the waiting page, which has no avatar, "Decline one" opens it centred in the viewport at desktop as a modal over a scrim, Esc or a click outside closing it and returning focus to "Decline one"): one notice per open invitation or offer with View offer, Accept, Decline. Banners (`.link-health-banner.second-step-banner`): on the person's own dashboard for an invitation, on the entity's dashboard for a role offer, and for an accepted invitation waiting for set-up. The member's own row: "Offered <role> by <inviter> · expires <date>". Nothing before sign-in.
 - **Emails.** Fixed text; the inviter's display name and the entity's name are the only variable parts (plain text, control characters stripped, length-capped, never links). One link, to the invitation page. Wording in index.html 5.17; drawn in `invitation-email.html`.
 - **Limits.** Invitations and offers expire after 7 days (an accepted one waiting for set-up does not). One live offer per member per entity. A per-entity cap on live invitations and a per-owner daily send cap answer "You’ve sent as many invitations as you can for now. Try again tomorrow." The new-account cap is checked at account creation: Sign up's `#cap` note, and the owner's "Couldn’t join" status.

@@ -384,6 +384,18 @@ test.describe('the selector, hostile addresses', () => {
 
 test.describe('a viewer, the cluster', () => {
   test.use(state('alexr'));
+  test('POLY-303: a viewer opens Notifications and reads that a member joined, by name and role, with no button on the line  [red if: a seat change is told to owners only, or the line offers an action]', async ({ page }) => {
+    const { crowdTrust } = seed<SeededEntities>('entities.json');
+    await page.goto(`${base}/dashboard?entity=${crowdTrust}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Alex Rivera' }).click();
+    await page.getByRole('menuitem', { name: 'Notifications' }).click();
+    const panel = page.getByRole('dialog', { name: 'Notifications' });
+    const line = panel.getByRole('listitem').filter({ hasText: /joined Zulu Crowd as an? (viewer|manager|owner)\./ }).first();
+    await expect(line).toBeVisible();
+    await expect(line.getByRole('button')).toHaveCount(0);
+    await expect(line.getByRole('link')).toHaveCount(0);
+  });
   test('POLY-198: a viewer of a 4-member entity sees the cluster an owner sees, 3 circles and a "+1" chip, and no address in the page\'s data  [red if: the viewer is cut to their own circle, or an address reaches the page]', async ({ page }) => {
     const { crowdTrust } = seed<SeededEntities>('entities.json');
     await page.goto(`${base}/dashboard?entity=${crowdTrust}`);

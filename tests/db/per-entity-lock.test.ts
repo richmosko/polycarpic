@@ -223,7 +223,7 @@ describe.skipIf(gate.skip)('T7: the definers that check member_role take the loc
   });
   const readers = async () => ({
     list: (await ownerList(db, owner)).map((r) => r.id),
-    notices: (await rowsAs(db, owner, 'SELECT id FROM app.my_notices()')).map((r) => r.id),
+    notices: (await rowsAs(db, owner, "SELECT id FROM app.my_notices() WHERE kind NOT IN ('member_joined', 'member_role_changed', 'member_removed', 'access_ended')")).map((r) => r.id), // POLY-303: the inviter's notice; the seat notices are in seat-change-notices.test.ts
   });
   const rows = () => val(db, `SELECT string_agg(i::text, E'\\n' ORDER BY i.id) FROM public.invitation i WHERE i.entity_id = '${entity}'`);
 

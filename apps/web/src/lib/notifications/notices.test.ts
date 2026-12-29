@@ -36,6 +36,16 @@ describe('an owner’s notice', () => {
     for (const kind of ['joined', 'declined', 'cap_reached', 'cancelled', 'offer_accepted', 'offer_declined', 'offer_cancelled']) expect(noticeSchema.safeParse({ ...row, kind }).success, kind).toBe(true);
     expect(noticeSchema.safeParse({ ...row, kind: 'offer_withdrawn' }).success).toBe(false);
   });
+  it('POLY-303: a seat change reads by the member\u2019s name and role, and opens nothing; the removed member\u2019s own line names no one [red if: a seat notice offers an action, or the access-ended line needs a name]', () => {
+    expect(noticeCopy(notice({ kind: 'member_joined' }))).toEqual({ text: 'Ana Silva joined Family Trust as a viewer.', meta: 'Joined · Dec\u00a01', button: null });
+    expect(noticeCopy(notice({ kind: 'member_role_changed', subject: 'Jo Lee', role: 'owner' }))).toEqual({ text: 'Jo Lee is now an owner of Family Trust.', meta: 'Role changed · Dec\u00a01', button: null });
+    expect(noticeCopy(notice({ kind: 'member_role_changed', subject: 'Jo Lee', role: 'viewer' }))?.text).toBe('Jo Lee is now a viewer of Family Trust.');
+    expect(noticeCopy(notice({ kind: 'member_removed', subject: 'Kai Mosko' }))).toEqual({ text: 'Kai Mosko was removed from Family Trust.', meta: 'Removed · Dec\u00a01', button: null });
+    expect(noticeCopy(notice({ kind: 'access_ended', subject: null }))).toEqual({ text: 'Your access to Family Trust ended.', meta: 'Access ended · Dec\u00a01', button: null });
+    for (const kind of ['member_joined', 'member_role_changed', 'member_removed'] as const) expect(noticeCopy(notice({ kind, subject: null })), kind).toBeNull();
+    const row = { id: '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6e', entityId: '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6f', entityName: 'T', subject: null, role: 'viewer', createdAt: '2026-12-01T12:00:00.000Z', read: false };
+    for (const kind of ['member_joined', 'member_role_changed', 'member_removed', 'access_ended']) expect(noticeSchema.safeParse({ ...row, kind }).success, kind).toBe(true);
+  });
   it('says nothing where it has no name to give', () => {
     expect(noticeCopy(notice({ subject: null }))).toBeNull();
   });

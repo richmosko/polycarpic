@@ -57,7 +57,12 @@ export type NoticeKind =
   | 'cancelled'
   | 'offer_accepted'
   | 'offer_declined'
-  | 'offer_cancelled';
+  | 'offer_cancelled'
+  // POLY-303: a seat change, told to every seated member; `access_ended` goes to the removed member and has no subject.
+  | 'member_joined'
+  | 'member_role_changed'
+  | 'member_removed'
+  | 'access_ended';
 
 export interface Notice {
   id: string;
@@ -215,7 +220,7 @@ export async function entityInvitations(tx: Tx): Promise<PendingInvitation[]> {
   }));
 }
 
-/** The owner's notices about what they sent (A1), the twenty newest. */
+/** The caller's notices, the twenty newest: an owner's about what they sent (A1), and every member's about a seat change (POLY-303). */
 export async function myNotices(tx: Tx): Promise<Notice[]> {
   const r = await tx.execute<{
     id: string;

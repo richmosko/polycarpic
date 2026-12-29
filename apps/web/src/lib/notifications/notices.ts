@@ -9,9 +9,11 @@ export const NO_NOTIFICATIONS = 'No notifications.';
 
 /** Each kind has its own line for an invitation and for a role offer (DESIGN § Invitations, Notices to the owner). A notice sends nothing: its button only opens Entities, whose row offers the send. */
 export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Open Entities' | null } | null {
+  const when = day(n.createdAt);
+  // POLY-303: the removed member's own line names no one.
+  if (n.kind === 'access_ended') return { text: `Your access to ${n.entityName} ended.`, meta: `Access ended · ${when}`, button: null };
   const who = n.subject;
   if (!who) return null;
-  const when = day(n.createdAt);
   switch (n.kind) {
     case 'joined':
       return { text: `${who} joined ${n.entityName} as ${a(n.role)}.`, meta: `Joined · ${when}`, button: null };
@@ -25,6 +27,12 @@ export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Op
       return { text: `${who} accepted your offer of the ${n.role} role on ${n.entityName}.`, meta: `Accepted · ${when}`, button: null };
     case 'offer_declined':
       return { text: `${who} declined your offer of the ${n.role} role on ${n.entityName}.`, meta: `Declined · ${when}`, button: 'Open Entities' };
+    case 'member_joined':
+      return { text: `${who} joined ${n.entityName} as ${a(n.role)}.`, meta: `Joined · ${when}`, button: null };
+    case 'member_role_changed':
+      return { text: `${who} is now ${a(n.role)} of ${n.entityName}.`, meta: `Role changed · ${when}`, button: null };
+    case 'member_removed':
+      return { text: `${who} was removed from ${n.entityName}.`, meta: `Removed · ${when}`, button: null };
     case 'offer_cancelled':
       return { text: `Your offer of the ${n.role} role to ${who} on ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, button: null };
   }

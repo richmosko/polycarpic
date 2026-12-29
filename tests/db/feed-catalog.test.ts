@@ -12,10 +12,10 @@ import { FEED_DEFINERS, FEED_FN, FEED_GUARD, FEED_TABLE, FEED_TRIGGERS, FEED_VIE
 let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
-describe('definers.json (146 since POLY-259) against the catalog', () => {
-  it('146 entries (POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one, POLY-212 one, POLY-204 two, POLY-259 one); the six new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
+describe('definers.json (148 since POLY-303) against the catalog', () => {
+  it('148 entries (POLY-303 adds two; POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one, POLY-212 one, POLY-204 two, POLY-259 one); the six new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
     const allow = loadAllow();
-    expect(allow).toHaveLength(146); // POLY-259 0068: template_treatments (owner poly_journal, EXECUTE poly_app). POLY-204 0065: request_sync (owner poly_authz, EXECUTE poly_app), audit_import_schedule (poly_govern, nobody). POLY-212 0061: move_ledger_account (owner poly_journal, EXECUTE poly_app; ruling §2). POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
+    expect(allow).toHaveLength(148); // POLY-303 0070: seated_user_ids (owner poly_authz, EXECUTE poly_govern), note_seat_change (poly_govern, nobody). Before it: POLY-259 0068: template_treatments (owner poly_journal, EXECUTE poly_app). POLY-204 0065: request_sync (owner poly_authz, EXECUTE poly_app), audit_import_schedule (poly_govern, nobody). POLY-212 0061: move_ledger_account (owner poly_journal, EXECUTE poly_app; ruling §2). POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
     const by = (sig: string) => allow.find((a) => a.function === sig);
     expect(by('app.request_sync(p_entity uuid, p_connection uuid)'), 'Sync now (POLY-204 SC2)').toMatchObject({ owner: 'poly_authz', execute: ['poly_app'] });
     expect(by('app.audit_import_schedule()'), 'the schedule audit (POLY-204)').toMatchObject({ owner: 'poly_govern', execute: [] });
@@ -182,9 +182,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0069 (POLY-198)', () => {
+  it('the journal and the snapshot carry 0070 (POLY-303)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0069_/); // POLY-198 (POLY-259: 0068; POLY-243: 0067; POLY-196: 0066; POLY-204: 0065; POLY-253: 0064; POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
+    expect(journal.at(-1)!.tag).toMatch(/^0070_/); // POLY-303 (POLY-198: 0069; POLY-259: 0068; POLY-243: 0067; POLY-196: 0066; POLY-204: 0065; POLY-253: 0064; POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
   });
 });
 
