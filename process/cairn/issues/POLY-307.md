@@ -1,14 +1,14 @@
 ---
 id: POLY-307
 title: Verify skill: staging read and e2e run as scripts
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/310
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -19,10 +19,10 @@ POLY-282 stays open for architecture and scope-check.
 
 ## Acceptance criteria
 
-- [ ] `.claude/skills/verify/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite an issue in the tracker.
-- [ ] The staging read is a script: one fixed read-only remote command, a verdict on its first line, each verdict tested on a canned answer and shown red by a planted fault.
-- [ ] The e2e run is a script the skill names.
-- [ ] The skill is used on a real issue: the staging read is run against the box in this loop, and its answer recorded here.
+- [x] `.claude/skills/verify/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite an issue in the tracker. — tests/workflow/test_poly307_verify_skill.py: VerifySkill (four tests)
+- [x] The staging read is a script: one fixed read-only remote command, a verdict on its first line, each verdict tested on a canned answer and shown red by a planted fault. — tests/workflow/test_poly307_verify_skill.py: StagingRead and Main; process/cairn/reviews/POLY-307/plants.json, 17 of 17 caught
+- [x] The e2e run is a script the skill names. — .claude/skills/verify/scripts/e2e_run.sh; tests/workflow/test_poly307_verify_skill.py: test_every_file_and_script_it_names_exists. The script itself has no test and was not run in this loop
+- [x] The skill is used on a real issue: the staging read is run against the box in this loop, and its answer recorded here. — the plan comment, "First real use, 2026-12-29 03:38Z"
 
 ## Comments
 
@@ -59,3 +59,7 @@ Fixed: `main` takes its process runner and printer as parameters; five tests cov
 ### @team-lead — 2026-12-28
 
 Second read (reviewer-307, 739584e40): no blocking. Corrections to the record above: the hand run of 2026-12-29 was dispatched with a base (`DISPATCH_BASE: b2e1a4e2f…`), which is why its summary job could not be green; a dispatch with an empty base can be. The POLY-268 event rests on the lead's own operator note of 2026-12-21, which is not in the tree. Also fixed after the first read's full report: an unread log is `refused`; an earlier commit's answer names the later candidate; F25 is the worker's start race, shared by `web` and `auth`.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/310. Closes when it merges.
