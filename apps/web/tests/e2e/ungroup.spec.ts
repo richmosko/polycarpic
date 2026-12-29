@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, type Request } from '@playwright/test'
 import { base, seed, test, typeToFind } from './support.ts';
 import { TRANSFER_NOTE, UNMATCHED_NOTE } from '../../src/lib/transactions/ungroup.ts';
 import type { Posted, SeededUngroup } from './ungroup-fixtures.ts';
+import { REVIEW_NAMES } from './review-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
 const ids = () => seed<SeededUngroup>('ungroup.json');
@@ -261,12 +262,13 @@ test.describe('an owner', () => {
 
 test.describe('a viewer', () => {
   test.use(state('viewer'));
-  test('SC7, POLY-198: no Ungroup anywhere; the page JSON names who ungrouped and holds no actorId and no member\'s user id  [red if: the viewer\'s trail hides the name, or carries an id]', async ({ page }) => {
+  test('SC7, POLY-198: no Ungroup anywhere; the popover names who ungrouped, and the page JSON holds no actorId and no member\'s user id  [red if: the viewer\'s trail hides the name, or carries an id]', async ({ page }) => {
     const { done } = ids();
     expect(done.successors).toHaveLength(2);
     await openPosted(page);
     await popover(page, done.successors[0]!);
     await expect(page.getByRole('button', { name: 'Ungroup', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toContainText(`Ungrouped by ${REVIEW_NAMES.owner} on `);
     const data = await page.request.get(`${base}/transactions/__data.json?entity=${ids().entity}`);
     expect(data.status()).toBe(200);
     const text = await data.text();
@@ -274,6 +276,5 @@ test.describe('a viewer', () => {
     const members = await rows(`SELECT u.id::text, u.name FROM public."user" u JOIN public.membership m ON m.user_id = u.id WHERE m.entity_id = '$ENTITY' AND m.role IN ('owner', 'manager')`);
     expect(members.length).toBeGreaterThan(0);
     for (const [id] of members) expect(text, 'no manager or owner id').not.toContain(id!);
-    expect(members.some(([, n]) => text.includes(n!)), 'the poster is named').toBe(true);
   });
 });

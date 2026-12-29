@@ -1,0 +1,50 @@
+[
+ {
+  "name": "the combined line names no one",
+  "file": "apps/web/src/lib/journal/ImportPopover.svelte",
+  "find": "            Combined by {#if row.postedBy.kind === 'member'}<strong>{row.postedBy.name}</strong>{:else}",
+  "replace": "            Combined by {#if row.postedBy.kind === 'never'}<strong>{row.postedBy.name}</strong>{:else}",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm run e2e --project=chromium tests/e2e/combine.spec.ts -g '#viewer and #viewer-combine-popover' 2>&1"
+  ],
+  "must_match": "names who combined"
+ },
+ {
+  "name": "the ungrouped line names no one",
+  "file": "apps/web/src/lib/journal/ImportPopover.svelte",
+  "find": "            Ungrouped by {#if row.postedBy.kind === 'member'}<strong>{row.postedBy.name}</strong>{:else}",
+  "replace": "            Ungrouped by {#if row.postedBy.kind === 'never'}<strong>{row.postedBy.name}</strong>{:else}",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm run e2e --project=chromium tests/e2e/ungroup.spec.ts -g 'SC7, POLY-198' 2>&1"
+  ],
+  "must_match": "names who ungrouped"
+ },
+ {
+  "name": "the corrected line names no one",
+  "file": "apps/web/src/lib/journal/ImportPopover.svelte",
+  "find": "            Corrected by {#if row.postedBy.kind === 'member'}<strong>{row.postedBy.name}</strong>{:else}",
+  "replace": "            Corrected by {#if row.postedBy.kind === 'never'}<strong>{row.postedBy.name}</strong>{:else}",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm run e2e --project=chromium tests/e2e/correct-imported.spec.ts -g 'POLY-198: no Change category' 2>&1"
+  ],
+  "must_match": "names who corrected"
+ },
+ {
+  "name": "another member's address reaches the page data",
+  "file": "packages/tenancy/src/entities.ts",
+  "find": "name: x.name, role: x.role, founder: x.founder, me: x.me }));",
+  "replace": "name: x.name, role: x.role, founder: x.founder, me: x.me, contact: 'ent-mona@e2e.test' }));",
+  "test": [
+   "sh",
+   "-c",
+   "cd apps/web && pnpm run e2e --project=chromium tests/e2e/entities.spec.ts -g 'a viewer' 2>&1"
+  ],
+  "must_match": "no address of another member"
+ }
+]
