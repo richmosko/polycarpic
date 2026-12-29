@@ -386,7 +386,10 @@ describe('a removal line names a member who really was removed (POLY-305)', () =
     const x = named();
     seat(db, other.entity, x.id, 'viewer');
     expect(await asOwner(other.owner, REMOVE, [other.entity, x.id])).toBe(1);
-    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${x.id}', 'role', 'viewer'))`, db);
+    // Stamped with the moment of that other removal, so only the entity stands between this row and its proof.
+    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload, created_at) SELECT '${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${x.id}', 'role', 'viewer'), a.created_at
+      FROM public.audit_event a WHERE a.entity_id = '${other.entity}' AND a.subject_user_id = '${x.id}' AND a.kind = 'membership.removed'`, db);
+    expect(must(`SELECT count(*) FROM public.notification WHERE recipient_user_id = '${h.manager}' AND kind = 'member.removed' AND payload ->> 'user_id' = '${x.id}'`, db).rows[0]![0], 'the row was planted').toBe('1');
     expect((await seatNotices(h.manager)).filter((r) => r.kind === 'member_removed')).toEqual([]);
   });
 
@@ -394,8 +397,10 @@ describe('a removal line names a member who really was removed (POLY-305)', () =
     const h = household(db);
     const stranger = named();
     // The reader's owner can also read second-step audit rows: one of those, carrying this entity, is the nearest row that is not a removal.
-    must(`INSERT INTO public.audit_event (entity_id, actor, kind, subject_user_id, payload) VALUES ('${h.entity}', 'operator', 'second_step.method_removed', '${stranger.id}', '{}'::jsonb)`, db);
-    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${stranger.id}', 'role', 'viewer'))`, db);
+    // One transaction, so both rows carry the same moment and only the kind stands between the notice and its proof.
+    must(`BEGIN; INSERT INTO public.audit_event (entity_id, actor, kind, subject_user_id, payload) VALUES ('${h.entity}', 'operator', 'second_step.method_removed', '${stranger.id}', '{}'::jsonb);
+      INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${stranger.id}', 'role', 'viewer')); COMMIT;`, db);
+    expect(must(`SELECT count(*) FROM public.notification n JOIN public.audit_event a ON a.created_at = n.created_at AND a.subject_user_id = '${stranger.id}' WHERE n.recipient_user_id = '${h.manager}' AND n.kind = 'member.removed'`, db).rows[0]![0], 'the two rows share their moment').toBe('1');
     expect((await seatNotices(h.manager)).filter((r) => r.kind === 'member_removed')).toEqual([]);
   });
 
