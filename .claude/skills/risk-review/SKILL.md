@@ -81,3 +81,4 @@ A finding with no failure scenario is a note. Say plainly when you found nothing
 - A "nothing was logged" test is blind unless it also asserts that nothing was counted as dropped.
 - A marker based on transaction ids ("no write since") fails open after a dump and restore.
 - A replaced function is compared with its latest earlier body, branch by branch. Builders copy an older one.
+- A new control, threat or risk id is checked free before it is used: grep `docs/SECURITY/index.html` for the id. (POLY-305: C-99 was already taken.)

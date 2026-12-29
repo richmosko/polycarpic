@@ -50,6 +50,8 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - A cross-entity test needs a caller who is a member of both entities, and one who is a member of only the other. A foreign key can hide the leak.
 - A new `tests/db` file needs an entry in `DB_AREAS` (`infra/ci/changes.mjs`) and in `tests/ci/db-areas.test.ts`, or CI never selects it.
 - A new migration: run every `tests/db` file once before the pull request (`pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**'`). Catalog pins and journal fixtures go red far from the change. A new function is pinned by name in several files: grep `tests/db` for the last function added and update each list. CI catches a miss, at the cost of a run. (enforced: `db_gate.py`, POLY-292)
+- That full `tests/db` run goes in batches of about nine files on this Mac: one run of every file fills the container disk, and the reds it then prints are "No space left on device", not the change. The CI `db` shards are the whole-suite check. (POLY-305)
+- Tests share one database connection. A test that changes role writes `BEGIN; SET LOCAL ROLE …; COMMIT;`, never a bare `SET ROLE`, which leaks into every later test. (POLY-305)
 - A new trigger or table moves the typed counts in `tests/db/pgtap/04_tenancy.sql`, `02_rls_catalog.sql` and `drill-trigger-list.test.ts`.
 - Parallel database files must not name `pg_stat_activity`, `pg_locks` or `pg_terminate_backend`. Put such probes in a helper.
 - A browser test that creates data gets its own seeded entity and user. Shared ones collide across the two workers.

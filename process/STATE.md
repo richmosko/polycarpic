@@ -15,7 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-305 (Seat notices: open review notes) merged 2026-12-29 via PR [#312](https://github.com/richmosko/polycarpic/pull/312) — SECURITY 1.85.0, ARCH 1.79.0, DESIGN 0.74.0; no follow-ups filed._
+- **Feature:** Skill badge rule; POLY-305 gotchas
+- **Issue:** POLY-308 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-308-skill-badge-gotchas`
+- **Started:** 2026-12-29
+- **Goal:** CLAUDE.md carries the skill badge rule; three POLY-305 rules land in the skills' Gotchas.
+- **Status:** In Progress
 
 - **Next:** the architecture and scope-check skills as their own issue (POLY-282), then POLY-284, POLY-283, POLY-285 and POLY-302 to close POLY-S; POLY-257 waits for the Principal's names.
 

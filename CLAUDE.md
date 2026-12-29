@@ -88,4 +88,5 @@ Bootstrapped 2026-09-23 from `project_template` v0.12.2 (`process/DECISIONS.md`)
 - **Decisions go in the ledger**: any non-trivial call (stack choice, architectural pivot, scope cut) gets an entry in [`process/DECISIONS.md`](process/DECISIONS.md).
 - **Modular, atomic components with self-contained tests**: prefer a new module over growing a large file; every module carries a test file that runs alone. Parallel feature loops only pay off when features touch disjoint files, and silent semantic conflicts are caught only by tests.
 - **Skills over repetition**: if a process happens twice, extract it into `.claude/skills/`.
+- **Skill badge**: Whenever you invoke a skill, start your first response with `[Active Skill: <skill-name>]`.
 - **Reusable components**: when a substantial component is reused across projects, needs its own release clock, or already lives elsewhere, treat it as its own template instance — spin it off with `/spin-off-component`, or borrow it as a pinned dependency. Don't split for size alone. See [`process/WORKFLOW.md`](process/WORKFLOW.md) → Shared / reusable components.
