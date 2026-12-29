@@ -17,14 +17,14 @@ Notes the two reviewers of POLY-303 (PR #306) left open. None is usable by an at
 
 ## Acceptance criteria
 
-- [ ] The stored seat notices carry an entity id the table's read policy can test, or the direct read of `public.notification` is closed another way, so a locked or removed recipient reads no ids and roles from the table itself.
-- [ ] The reader checks that a removal line's subject held a seat on the entity, with a planted row about a stranger.
-- [ ] One test mixes invitation notices and seat notices past twenty; the Principal rules whether seat lines may push an owner's actionable notices out of the list.
-- [ ] The direct DELETE and UPDATE path on `membership` is shown to lock the entity, or the trigger does: a seat and a removal committing together leave no member untold.
-- [ ] `app.my_notices()` is pinned in `tests/db/replaced-definers.test.ts` against its 0043 body.
-- [ ] SECURITY has a threat row and a control for the seat-change notices.
-- [ ] The Principal rules whether a member whose role changed is told of it themselves.
-- [ ] The built line's icon matches the drawing.
+- [x] The stored seat notices carry an entity id the table's read policy can test, or the direct read of `public.notification` is closed another way, so a locked or removed recipient reads no ids and roles from the table itself. — tests/db/seat-change-notices.test.ts: every seat row carries the entity in the column the read policy tests; a removed member reads only their own access-ended row, cannot mark an earlier row read, and reads nothing thirty days on
+- [x] The reader checks that a removal line's subject held a seat on the entity, with a planted row about a stranger. — tests/db/seat-change-notices.test.ts: a planted removal about a user who never held a seat is not read, beside a real one that is
+- [x] One test mixes invitation notices and seat notices past twenty; the Principal rules whether seat lines may push an owner's actionable notices out of the list. — tests/db/seat-change-notices.test.ts: three unread invitation lines under twenty-five newer seat lines are all still listed, last; ruled "A" on 2026-12-29 (unread invitation lines keep their place)
+- [x] The direct DELETE and UPDATE path on `membership` is shown to lock the entity, or the trigger does: a seat and a removal committing together leave no member untold. — tests/db/seat-change-notices.test.ts: a second seat waits for the first to commit, and the first member is told of the second (the trigger takes the lock)
+- [x] `app.my_notices()` is pinned in `tests/db/replaced-definers.test.ts` against its 0043 body. — tests/db/replaced-definers.test.ts: each condition is in the live body
+- [x] SECURITY has a threat row and a control for the seat-change notices. — docs/SECURITY/index.html: T-121 and C-100 (and R-47); tests/db/seat-change-notices.test.ts is the control's test
+- [x] The Principal rules whether a member whose role changed is told of it themselves. — ruled "A" on 2026-12-29 (told, with the old role); tests/db/seat-change-notices.test.ts: a lowering by an owner
+- [x] The built line's icon matches the drawing. — apps/web/src/lib/notifications/notices.test.ts: is a tick for a join, an accepted offer and every seat line, and the info mark for the rest
 
 ## Comments
 
