@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { FAILED } from '../entities/copy';
   import Icon from '../shell/Icon.svelte';
-  import { NO_NOTIFICATIONS, loadNotifications, markRead, noticeCopy, offerNotice } from './notices';
+  import { NO_NOTIFICATIONS, loadNotifications, markRead, noticeCopy, noticeIcon, offerNotice } from './notices';
   import { holdIntent, type MyOffer } from './offer';
 
   // `sidebar`: over the sidebar's foot, where the avatar is. `center`: the waiting page has no avatar, so at desktop it is a modal over a scrim
@@ -74,7 +74,7 @@
             {@const words = noticeCopy(n)}
             {#if words}
               <li class={item}>
-                <Icon name={n.kind === 'joined' || n.kind === 'offer_accepted' ? 'check' : 'info'} class="text-muted-foreground mt-0.5 size-4" />
+                <Icon name={noticeIcon(n.kind)} class="text-muted-foreground mt-0.5 size-4" />
                 <div><p>{words.text}</p><span class="text-muted-foreground text-xs">{words.meta}</span></div>
                 {#if words.button}
                   <div class="col-start-2"><button type="button" class={outline} onclick={toEntities}>{words.button}</button></div>

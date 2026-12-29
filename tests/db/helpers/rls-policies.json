@@ -697,6 +697,18 @@
   {
    "schema": "public",
    "table": "audit_event",
+   "name": "audit_event_removal_govern",
+   "permissive": "PERMISSIVE",
+   "cmd": "SELECT",
+   "roles": [
+    "poly_govern"
+   ],
+   "qual": "kind = 'membership.removed'",
+   "with_check": null
+  },
+  {
+   "schema": "public",
+   "table": "audit_event",
    "name": "audit_event_select",
    "permissive": "PERMISSIVE",
    "cmd": "SELECT",
@@ -2215,7 +2227,7 @@
    "roles": [
     "poly_app"
    ],
-   "qual": "recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))",
+   "qual": "recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id)) AND (kind NOT LIKE 'member.%' OR (entity_id::text = payload ->> 'entity_id' AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days' WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days' WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer') WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer') ELSE false END))",
    "with_check": null
   },
   {
@@ -2227,7 +2239,7 @@
    "roles": [
     "poly_app"
    ],
-   "qual": "recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))",
+   "qual": "recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id)) AND (kind NOT LIKE 'member.%' OR (entity_id::text = payload ->> 'entity_id' AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days' WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days' WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer') WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer') ELSE false END))",
    "with_check": "recipient_user_id = app.current_user_id()"
   },
   {

@@ -498,7 +498,7 @@ describe('the §4.2.1 matrix rows for these tables (criterion 6), probed as four
     expect(count(`SELECT count(*) FROM public.membership WHERE entity_id = '${E}'`)).toBe(3);
     expect(count(`SELECT count(*) FROM public.invitation WHERE entity_id = '${E}'`)).toBeGreaterThan(0);
     expect(count(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${E}'`)).toBeGreaterThan(0);
-    expect(count(`SELECT count(*) FROM public.notification WHERE entity_id = '${E}'`)).toBe(3);
+    expect(count(`SELECT count(*) FROM public.notification WHERE entity_id = '${E}' AND kind NOT LIKE 'member.%'`)).toBe(3); // the fixture's own three; its seats write seat notices too (POLY-305: they carry the entity)
     expect(F).not.toBe(E);
   });
 });

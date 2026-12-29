@@ -498,6 +498,13 @@
       "when": 1798501853534,
       "tag": "0070_seat_change_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798560394240,
+      "tag": "0071_seat_notice_rules",
+      "breakpoints": true
     }
   ]
 }

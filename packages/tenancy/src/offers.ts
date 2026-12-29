@@ -62,7 +62,9 @@ export type NoticeKind =
   | 'member_joined'
   | 'member_role_changed'
   | 'member_removed'
-  | 'access_ended';
+  | 'access_ended'
+  // POLY-305: the member's own role change; no subject, and `fromRole` holds the old role.
+  | 'own_role_changed';
 
 export interface Notice {
   id: string;
@@ -72,6 +74,8 @@ export interface Notice {
   /** The member's name for `joined`; the invited address for the others. */
   subject: string | null;
   role: Role;
+  /** The old role, on a role change; null on every other line. */
+  fromRole?: Role | null;
   createdAt: string;
   read: boolean;
 }
@@ -231,6 +235,7 @@ export async function myNotices(tx: Tx): Promise<Notice[]> {
     role: Role;
     created_at: Date | string;
     read_at: Date | string | null;
+    from_role: Role | null;
   }>(sql`SELECT * FROM app.my_notices()`);
   return r.rows.map((x) => ({
     id: x.id,
@@ -239,6 +244,7 @@ export async function myNotices(tx: Tx): Promise<Notice[]> {
     entityName: x.entity_name,
     subject: x.subject,
     role: x.role,
+    fromRole: x.from_role ?? null,
     createdAt: iso(x.created_at),
     read: x.read_at !== null,
   }));

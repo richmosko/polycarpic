@@ -1,7 +1,7 @@
 // POLY-174 R4, A1: what the Notifications popover says (wording.md §1 "Owner notices", §2).
 import type { Notice } from '@poly/auth/web';
 import { describe, expect, it, vi } from 'vitest';
-import { loadNotifications, markRead, noticeCopy, offerNotice } from './notices';
+import { loadNotifications, markRead, noticeCopy, noticeIcon, offerNotice } from './notices';
 import { notice as noticeSchema } from '../api/schemas';
 import type { MyOffer } from './offer';
 
@@ -76,5 +76,26 @@ describe('the readers', () => {
     expect(f).not.toHaveBeenCalled();
     await markRead(Array.from({ length: 25 }, (_, i) => notice({ id: `n${i}` })), f);
     expect(JSON.parse(String(f.mock.calls[0]![1]!.body)).ids).toHaveLength(20);
+  });
+});
+
+// POLY-305 (the Principal's ruling, 2026-12-29): a member is told of their own role change, with the old role and the new.
+describe('a member\u2019s own role change', () => {
+  it('reads the entity, the old role and the new, and names no one [red if: the member is not told, or the line names who changed it]', () => {
+    expect(noticeCopy(notice({ kind: 'own_role_changed', subject: null, role: 'viewer', fromRole: 'manager' }))).toEqual({ text: 'Your role in Family Trust changed from manager to viewer.', meta: 'Role changed \u00b7 Dec\u00a01', button: null });
+  });
+  it('with no old role there is no line [red if: a line reads "from undefined"]', () => {
+    expect(noticeCopy(notice({ kind: 'own_role_changed', subject: null, role: 'viewer' }))).toBeNull();
+  });
+  it('the schema takes the kind and the old role [red if: the API drops the line]', () => {
+    expect(noticeSchema.safeParse({ id: '00000000-0000-4000-8000-000000000001', kind: 'own_role_changed', entityId: '00000000-0000-4000-8000-000000000002', entityName: 'Family Trust', subject: null, role: 'viewer', fromRole: 'manager', createdAt: '2026-12-01T12:00:00.000Z', read: false }).success).toBe(true);
+  });
+});
+
+// POLY-305: the drawing (docs/DESIGN/styled-screens/entities-access.html, the Notifications panel) has a tick on every seat line.
+describe('a notice\u2019s icon', () => {
+  it('is a tick for a join, an accepted offer and every seat line, and the info mark for the rest [red if: a seat line shows the info mark]', () => {
+    for (const kind of ['joined', 'offer_accepted', 'member_joined', 'member_role_changed', 'member_removed', 'access_ended', 'own_role_changed'] as const) expect(noticeIcon(kind), kind).toBe('check');
+    for (const kind of ['declined', 'cap_reached', 'cancelled', 'offer_declined', 'offer_cancelled'] as const) expect(noticeIcon(kind), kind).toBe('info');
   });
 });
