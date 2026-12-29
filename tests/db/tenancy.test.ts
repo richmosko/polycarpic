@@ -402,7 +402,7 @@ describe('append-only and insert-only tables (criterion 5)', () => {
 
   // Mutation: grant UPDATE on the whole notification table, or a DELETE policy.
   it('a notification is insert-only except read_at: the recipient may mark it read, nothing else changes, nobody deletes or inserts (42501)', async () => {
-    expect(await tenant(O, async (tx) => (await q(tx, `UPDATE public.notification SET read_at = now() WHERE recipient_user_id = $1 RETURNING 1`, [O])).length)).toBe(1);
+    expect(await tenant(O, async (tx) => (await q(tx, `UPDATE public.notification SET read_at = now() WHERE recipient_user_id = $1 AND kind NOT LIKE 'member.%' RETURNING 1`, [O])).length)).toBe(1); // POLY-303: the fixture's seats are told to O as well
     expect(await tenant(M, async (tx) => (await q(tx, `UPDATE public.notification SET read_at = now() WHERE recipient_user_id = $1 RETURNING 1`, [O])).length), 'another recipient\'s').toBe(0);
     expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.notification SET kind = 'x' WHERE recipient_user_id = $1`, [O])))).toBe('42501');
     expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.notification SET payload = '{}' WHERE recipient_user_id = $1`, [O])))).toBe('42501');

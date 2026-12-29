@@ -1,0 +1,158 @@
+[
+ {
+  "name": "the member the change is about is told too",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "    WHERE s <> v_user AND s IS DISTINCT FROM app.current_user_id();",
+  "replace": "    WHERE s IS DISTINCT FROM app.current_user_id();",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "the joiner"
+ },
+ {
+  "name": "the user who made the change is told",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "    WHERE s <> v_user AND s IS DISTINCT FROM app.current_user_id();",
+  "replace": "    WHERE s <> v_user;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a lowering by an owner"
+ },
+ {
+  "name": "a purged entity is told",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "WHERE e.id = v_entity AND e.purged_at IS NULL) THEN",
+  "replace": "WHERE e.id = v_entity) THEN",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a seat on a purged entity"
+ },
+ {
+  "name": "an unchanged role is told",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "IF TG_OP = 'UPDATE' AND NEW.role = OLD.role THEN",
+  "replace": "IF TG_OP = 'UPDATE' AND false THEN",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "an update that leaves the role"
+ },
+ {
+  "name": "the removed member is not told",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "    IF TG_OP = 'DELETE' THEN",
+  "replace": "    IF false THEN",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "each remaining member reads who was removed"
+ },
+ {
+  "name": "a name is stored in the notice",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "pg_catalog.jsonb_build_object('entity_id', v_entity, 'user_id', v_user, 'role', v_role);",
+  "replace": "pg_catalog.jsonb_build_object('entity_id', v_entity, 'user_id', v_user, 'role', v_role, 'name', (SELECT u.name FROM public.\"user\" u WHERE u.id = v_user));",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "the stored rows carry"
+ },
+ {
+  "name": "the reader returns a row to a user with no seat",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "               ELSE u.id <> n.recipient_user_id AND app.member_role(e.id, n.recipient_user_id) IS NOT NULL END",
+  "replace": "               ELSE u.id <> n.recipient_user_id END",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a notice planted for a user with no seat"
+ },
+ {
+  "name": "the reader skips the lock",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "      AND NOT app.seat_locked(e.id, app.current_user_id())\n      AND CASE WHEN n.kind = 'member.access_ended'",
+  "replace": "      AND CASE WHEN n.kind = 'member.access_ended'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a locked seat reads none"
+ },
+ {
+  "name": "the access-ended line names the member",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "           CASE WHEN n.kind = 'member.access_ended' THEN NULL\n                ELSE pg_catalog.left(",
+  "replace": "           CASE WHEN false THEN NULL\n                ELSE pg_catalog.left(",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "each remaining member reads who was removed"
+ },
+ {
+  "name": "the offering owner reads a second line",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "                             AND coalesce(i.offer_user_id, i.claimed_user_id) = u.id))",
+  "replace": "                             AND coalesce(i.offer_user_id, i.claimed_user_id) = u.id AND false))",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a raise by an accepted offer"
+ },
+ {
+  "name": "the subject skips the strip",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "                ELSE pg_catalog.left(pg_catalog.regexp_replace(u.name, '[[:cntrl:]\\u202A-\\u202E\\u2066-\\u2069]', '', 'g'), 80) END,",
+  "replace": "                ELSE pg_catalog.left(u.name, 80) END,",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "a name with a bidi control"
+ },
+ {
+  "name": "the member lister is open to poly_app",
+  "file": "packages/db/migrations/0070_seat_change_notice.sql",
+  "find": "GRANT EXECUTE ON FUNCTION app.seated_user_ids(uuid) TO poly_govern;",
+  "replace": "GRANT EXECUTE ON FUNCTION app.seated_user_ids(uuid) TO poly_govern, poly_app;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
+  ],
+  "must_match": "poly_app cannot call app.seated_user_ids"
+ },
+ {
+  "name": "the access-ended line needs a name",
+  "file": "apps/web/src/lib/notifications/notices.ts",
+  "find": "  if (n.kind === 'access_ended') return",
+  "replace": "  if (n.kind === 'access_ended' && n.subject) return",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm --filter ./apps/web exec vitest run src/lib/notifications/notices.test.ts 2>&1"
+  ],
+  "must_match": "POLY-303: a seat change reads"
+ }
+]

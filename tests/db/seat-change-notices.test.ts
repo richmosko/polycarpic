@@ -18,6 +18,8 @@ const read = async (user: string): Promise<Row[]> => {
 };
 const SEAT_KINDS = ['member_joined', 'member_role_changed', 'member_removed', 'access_ended'];
 const seatNotices = async (user: string) => (await read(user)).filter((r) => SEAT_KINDS.includes(r.kind));
+/** The household fixture seats its manager and viewer, which is told too: a test reads the notices about its own member. */
+const about = async (user: string, name: string) => (await seatNotices(user)).filter((r) => r.subject === name);
 let n = 0;
 /** A user with a name of their own, so a notice's subject can be told apart. */
 const named = (): { id: string; name: string } => {
@@ -27,7 +29,7 @@ const named = (): { id: string; name: string } => {
   return { id, name };
 };
 const nameOf = (entity: string) => must(`SELECT name FROM public.entity WHERE id = '${entity}'`, db).rows[0]![0]!;
-const stored = (entity: string) => must(`SELECT kind, recipient_user_id::text, payload::text FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${entity}' ORDER BY kind, recipient_user_id`, db).rows;
+const stored = (entity: string, subject?: string) => must(`SELECT kind, recipient_user_id::text, payload::text FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${entity}'${subject ? ` AND payload ->> 'user_id' = '${subject}'` : ''} ORDER BY kind, recipient_user_id`, db).rows;
 const asOwner = (owner: string, sql: string, values: unknown[]) => committed(db, appSession(db, owner, { fresh: true }), async (q) => (await q(sql, values)).rowCount);
 const LOWER = `UPDATE public.membership SET role = $3 WHERE entity_id = $1 AND user_id = $2`;
 const REMOVE = `DELETE FROM public.membership WHERE entity_id = $1 AND user_id = $2`;
@@ -38,7 +40,7 @@ describe('a member joins', () => {
     const x = named();
     seat(db, h.entity, x.id, 'viewer');
     const want = [{ kind: 'member_joined', entity_id: h.entity, entity_name: nameOf(h.entity), subject: x.name, role: 'viewer' }];
-    for (const who of [h.owner, h.manager, h.viewer]) expect(await seatNotices(who), who).toEqual(want);
+    for (const who of [h.owner, h.manager, h.viewer]) expect(await about(who, x.name), who).toEqual(want);
     expect(await seatNotices(x.id), 'the joiner').toEqual([]);
   });
 
@@ -46,7 +48,7 @@ describe('a member joins', () => {
     const h = household(db);
     const x = named();
     seat(db, h.entity, x.id, 'manager');
-    const rows = stored(h.entity);
+    const rows = stored(h.entity, x.id);
     expect(rows.map((r) => r[0])).toEqual(['member.joined', 'member.joined', 'member.joined']);
     expect(rows.map((r) => r[1]).sort()).toEqual([h.owner, h.manager, h.viewer].sort());
     for (const r of rows) {
@@ -59,6 +61,22 @@ describe('a member joins', () => {
   it('the first seat of a new entity writes nothing [red if: the founder is told of their own seat]', () => {
     const b = business(db);
     expect(stored(b.entity)).toEqual([]);
+  });
+});
+
+describe('what writes nothing', () => {
+  it('a seat on a purged entity [red if: the writer skips the purge check]', () => {
+    const h = household(db);
+    must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${h.entity}'`, db);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    expect(stored(h.entity, x.id)).toEqual([]);
+  });
+
+  it('an update that leaves the role as it was [red if: every UPDATE OF role is told]', () => {
+    const h = household(db);
+    must(`UPDATE public.membership SET role = role WHERE entity_id = '${h.entity}' AND user_id = '${h.viewer}'`, db);
+    expect(stored(h.entity, h.viewer).filter((r) => r[0] === 'member.role_changed')).toEqual([]);
   });
 });
 
@@ -104,9 +122,11 @@ describe('who reads a seat notice', () => {
   it('a member of another entity reads none of it [red if: a notice is written or read across entities]', async () => {
     const h = household(db);
     const other = household(db);
-    seat(db, h.entity, named().id, 'viewer');
-    for (const who of [other.owner, other.manager, other.viewer]) expect(await seatNotices(who), who).toEqual([]);
-    expect(stored(other.entity)).toEqual([]);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    for (const who of [other.owner, other.manager, other.viewer]) expect((await seatNotices(who)).filter((r) => r.entity_id === h.entity || r.subject === x.name), who).toEqual([]);
+    expect(stored(other.entity, x.id)).toEqual([]);
+    expect(must(`SELECT count(*) FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${h.entity}' AND recipient_user_id IN ('${other.owner}', '${other.manager}', '${other.viewer}')`, db).rows[0]![0]).toBe('0');
   });
 
   it('a notice planted for a user with no seat on the entity is not read [red if: the reader trusts the stored row]', async () => {
@@ -124,15 +144,16 @@ describe('who reads a seat notice', () => {
     const h = household(db);
     const x = named();
     seat(db, h.entity, x.id, 'viewer');
-    expect(await seatNotices(h.viewer)).toHaveLength(1);
+    expect(await about(h.viewer, x.name)).toHaveLength(1);
     expect(await asOwner(h.owner, REMOVE, [h.entity, h.viewer])).toBe(1);
     expect((await seatNotices(h.viewer)).map((r) => [r.kind, r.subject])).toEqual([['access_ended', null]]);
   });
 
   it('a locked seat reads none; the same member read one before the lock [red if: the reader does not ask seat_locked]', async () => {
     const h = household(db);
-    seat(db, h.entity, named().id, 'viewer');
-    expect(await seatNotices(h.manager)).toHaveLength(1);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    expect(await about(h.manager, x.name)).toHaveLength(1);
     lockOnly(db, h.manager);
     expect(await seatNotices(h.manager)).toEqual([]);
   });

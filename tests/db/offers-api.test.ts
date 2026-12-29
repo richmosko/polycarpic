@@ -422,7 +422,12 @@ describe('PATCH and DELETE members: the offer they withdraw (R3, SC C2.6)', () =
 });
 
 describe('GET /api/v1/me/notices and POST /api/v1/me/notices/read (A1)', () => {
-  const notices = (who: Person) => api('GET', '/api/v1/me/notices', { handle: who.handle });
+  // POLY-303: the fixture's own seats are told to the trio as well; these tests read the inviter's notices.
+  const SEAT = ['member_joined', 'member_role_changed', 'member_removed', 'access_ended'];
+  const notices = async (who: Person) => {
+    const r = await api('GET', '/api/v1/me/notices', { handle: who.handle });
+    return Array.isArray(r.body) ? { ...r, status: r.status, headers: r.headers, text: r.text, body: r.body.filter((n: { kind: string }) => !SEAT.includes(n.kind)) } : r;
+  };
   const markRead = (who: Person, body: unknown) => api('POST', '/api/v1/me/notices/read', { handle: who.handle, body });
   const readAt = (id: string) => must(`SELECT coalesce(read_at::text, '') FROM public.notification WHERE id = '${id}'`, db).rows[0]![0]!;
   async function withNotice() {

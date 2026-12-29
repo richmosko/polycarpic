@@ -34319,7 +34319,11 @@
                           "cancelled",
                           "offer_accepted",
                           "offer_declined",
-                          "offer_cancelled"
+                          "offer_cancelled",
+                          "member_joined",
+                          "member_role_changed",
+                          "member_removed",
+                          "access_ended"
                         ],
                         "type": "string"
                       },

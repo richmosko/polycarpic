@@ -126,6 +126,8 @@ export const FEED_GRANTS = [
   // POLY-204 (0065): the schedule's audit trigger function is poly_govern's, as audit_feed_range
   'poly_govern routine app.audit_import_schedule() [EXECUTE]',
 ];
+// POLY-303 (0070): the seat-change trigger function, and the member lister it calls.
+export const SEAT_NOTICE_GRANTS = ['poly_govern routine app.note_seat_change() [EXECUTE]', 'poly_govern routine app.seated_user_ids(uuid) [EXECUTE]'];
 export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];
 
 export const RESET_CODE_GRANTS = [

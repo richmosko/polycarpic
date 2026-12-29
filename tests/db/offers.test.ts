@@ -862,7 +862,8 @@ describe('set once, and the shape checks', () => {
 });
 
 describe('A1: app.my_notices, the inviter\'s own notices while they still own the entity (seceng N1, N2)', () => {
-  const MY_NOTICES = 'SELECT * FROM app.my_notices()';
+  // POLY-303: the seat-change notices have their own file (seat-change-notices.test.ts); these tests read the inviter's.
+  const MY_NOTICES = "SELECT * FROM app.my_notices() WHERE kind NOT IN ('member_joined', 'member_role_changed', 'member_removed', 'access_ended')";
   const read = async (user: string): Promise<any[]> => {
     const c = await open(db, appSession(db, user, { fresh: false }));
     try { return (await c.q(MY_NOTICES)).rows; } finally { await c.end(); }
@@ -961,7 +962,7 @@ describe('A1: app.my_notices, the inviter\'s own notices while they still own th
 describe('POLY-177 0032: app.my_notices() offer kinds', () => {
   const readOf = async (database: string, user: string): Promise<any[]> => {
     const c = await open(database, appSession(database, user, { fresh: false }));
-    try { return (await c.q('SELECT * FROM app.my_notices()')).rows; } finally { await c.end(); }
+    try { return (await c.q("SELECT * FROM app.my_notices() WHERE kind NOT IN ('member_joined', 'member_role_changed', 'member_removed', 'access_ended')")).rows; } finally { await c.end(); } // POLY-303: the inviter's notices only
   };
   const read = (user: string) => readOf(db, user);
   const rename = (user: string, name: string) => must(`UPDATE public."user" SET name = '${name}' WHERE id = '${user}'`, db);
