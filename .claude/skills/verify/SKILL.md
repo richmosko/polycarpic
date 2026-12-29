@@ -16,9 +16,9 @@ python3 -I .claude/skills/verify/scripts/staging_read.py --sha <merge commit>
 One fixed read-only command over ssh. The first line is the answer: `healthy` (0), `waiting` or `not-seen` (3: read again in a few minutes), `stopped` (1), `refused` (2: no key, or no answer). Then the status line, the containers and the commit's last event.
 
 - Only the log's `candidate` line carries the commit; `verified`, `migrated`, `up` and `healthy` carry the image digest. A commit is deployed when a `healthy` line with its candidate's digest follows (recorded on POLY-307 from the box reads of 2026-12-20 and 2026-12-29; the script does this match).
-- The box polls every five minutes and deploys only a green build: watch the push `build` run on the merge commit to its end before reading, and say nothing about staging until then (recorded on POLY-307: during POLY-303 a hand-dispatched run's summary job was red by design and read like a failure; the pull request's own run and the push build are the ones that count).
+- The box polls every five minutes and deploys only a green build: watch the push `build` run on the merge commit to its end before reading, and say nothing about staging until then (recorded on POLY-307: during POLY-303 the summary job of a run dispatched by hand with a base was red by design and read like a failure; the pull request's own run and the push build are the ones that count).
 - `not-newer` once, with a digest the box has run before, is a stale answer from GitHub's list and clears at the next healthy deploy. A digest it has never run, or a repeat, is not (POLY-298).
-- A deploy can log one `schema.refused` with one restart of `web` a second later: the known start race, F25 in `process/cairn/reviews/POLY-104/staging-deploy.md`, not a fault of the release. The restart count it leaves is on POLY-288.
+- A deploy can log one fatal `schema.refused` from `worker`, `web` or `auth` with one restart a second later (the database is not accepting connections yet): the known start race, F25 in `process/cairn/reviews/POLY-104/staging-deploy.md`, not a fault of the release. The restart count it leaves is on POLY-288.
 - A status that is RED for the disk alone is the images of old releases (POLY-268, whose issue is that every pulled image was kept).
 
 ## What a deploy does not do

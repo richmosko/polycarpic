@@ -55,3 +55,7 @@ Fixed: `main` takes its process runner and printer as parameters; five tests cov
 - 2026-12-21, after POLY-268 merged (the lead's operator note of that date): the lead told the Principal the deploy alone would exercise the new image-removal code; the operator tool changes only by `install.sh`, which the Principal then ran.
 - 2026-12-29, staging `deploy.log`: POLY-303's merge ceb851b, `candidate` 02:36:22Z, `migrated` 02:37:04Z, `healthy` 02:38:08Z.
 - 2026-12-28, POLY-198's loop: a `db_gate.py` run started seconds after a push answered "no CI run"; a CI run on the closing head had a hung checkout, the job was cancelled with every test skipped, and `gh run rerun --failed` went green.
+
+### @team-lead — 2026-12-28
+
+Second read (reviewer-307, 739584e40): no blocking. Corrections to the record above: the hand run of 2026-12-29 was dispatched with a base (`DISPATCH_BASE: b2e1a4e2f…`), which is why its summary job could not be green; a dispatch with an empty base can be. The POLY-268 event rests on the lead's own operator note of 2026-12-21, which is not in the tree. Also fixed after the first read's full report: an unread log is `refused`; an earlier commit's answer names the later candidate; F25 is the worker's start race, shared by `web` and `auth`.
