@@ -85,6 +85,65 @@ class StagingRead(unittest.TestCase):
         self.assertIsNotNone(sr.SHA.fullmatch(OLD))
 
 
+class Done:
+    def __init__(self, returncode=0, stdout="", stderr=""):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def world(key=0, ssh=None):
+    """-> (run, calls). `ssh` is the Done the ssh call returns, or an exception it raises."""
+    calls = []
+
+    def run(argv, **kw):
+        calls.append((argv, kw))
+        if argv[0] == "ssh-add":
+            return Done(key)
+        if isinstance(ssh, Exception):
+            raise ssh
+        return ssh
+
+    return run, calls
+
+
+class Main(unittest.TestCase):
+    def go(self, argv, **kw):
+        run, calls = world(**kw)
+        said = []
+        code = sr.main(argv, run=run, out=said.append)
+        return code, said, calls
+
+    def test_each_verdict_has_its_exit_code_and_is_the_first_line(self) -> None:
+        up = HEALTHY_A[:3]
+        for log, sha, status, want, code in [(HEALTHY_A, OLD[:9], "STATUS GREEN", "healthy", 0), (up, OLD[:9], "STATUS GREEN", "waiting", 3),
+                                             (HEALTHY_A, "c2d04bc68", "STATUS GREEN", "not-seen", 3), (HEALTHY_A, OLD[:9], "STATUS RED: disk", "stopped", 1),
+                                             (HEALTHY_A, None, "STATUS GREEN", "status", 0), (HEALTHY_A, None, "STATUS RED: disk", "stopped", 1)]:
+            with self.subTest(want=want, sha=sha):
+                got, said, _ = self.go(["--sha", sha] if sha else [], ssh=Done(0, answer(log, status=status)))
+                self.assertEqual((got, said[0]), (code, want))
+
+    def test_a_bad_commit_argument_is_refused_before_any_call(self) -> None:
+        code, said, calls = self.go(["--sha", "930e5d3; id"], ssh=Done(0, answer(HEALTHY_A)))
+        self.assertEqual((code, said[0].splitlines()[0], calls), (2, "refused", []))
+
+    def test_no_key_is_refused_before_ssh(self) -> None:
+        code, said, calls = self.go(["--sha", OLD[:9]], key=1, ssh=Done(0, answer(HEALTHY_A)))
+        self.assertEqual((code, said[0].splitlines()[0]), (2, "refused"))
+        self.assertEqual([c[0][0] for c in calls], ["ssh-add"])
+
+    def test_a_failed_or_timed_out_ssh_or_an_unreadable_answer_is_refused_never_healthy(self) -> None:
+        import subprocess
+        for ssh in (Done(255, answer(HEALTHY_A), "Permission denied"), subprocess.TimeoutExpired("ssh", 90), Done(0, "garbage")):
+            with self.subTest(type(ssh).__name__):
+                code, said, _ = self.go(["--sha", OLD[:9]], ssh=ssh)
+                self.assertEqual((code, said[0].splitlines()[0]), (2, "refused"))
+
+    def test_the_ssh_call_is_this_host_this_command_and_nothing_from_the_caller(self) -> None:
+        _, _, calls = self.go(["--sha", OLD[:9]], ssh=Done(0, answer(HEALTHY_A)))
+        self.assertEqual(calls[1][0], ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "polyops@staging.polycarpic.com", sr.REMOTE])
+        self.assertNotIn(OLD[:9], " ".join(calls[1][0]))
+        self.assertEqual(calls[1][1].get("timeout"), 90)
+
+
 class VerifySkill(unittest.TestCase):
     def setUp(self) -> None:
         self.text = SKILL.read_text(encoding="utf-8")

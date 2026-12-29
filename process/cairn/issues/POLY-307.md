@@ -45,3 +45,13 @@ Plan (work-issue, one session). Expected risk: `high` (gate: `.claude/` and `tes
 **First real use, 2026-12-29 03:38Z** (the Principal's `ssh-add`, their word "ssh-add is valid, start POLY-298"): `staging_read.py --sha 1b729343d` answered `healthy`: STATUS GREEN, 5 staging containers healthy, candidate 03:36:05Z, `healthy` 03:37:51Z, digest 9f4ba58204ed.
 
 **Estimate:** 60 minutes, $15.
+
+### @team-lead — 2026-12-28
+
+First read (reviewer-307, d4dd95afe): two blocking. (1) Five rules cited POLY-303, POLY-268 and POLY-198 for failures those records do not hold. (2) No test called `main()`: `refused`, the exit codes and the `--sha` check were untested, and `not-seen` and `status` had no planted fault.
+
+Fixed: `main` takes its process runner and printer as parameters; five tests cover every exit code, each refusal, and the exact ssh argv; seven planted faults added (15 in all). The five rules now cite this comment, which records what happened:
+- 2026-12-29, POLY-303's loop: `db_gate.py --dispatch` started a full run by hand (52416259532). Every real job passed and the run's summary job `app` was red, by design: "only a full dispatch (empty base) or a pull_request run can be green".
+- 2026-12-21, after POLY-268 merged (the lead's operator note of that date): the lead told the Principal the deploy alone would exercise the new image-removal code; the operator tool changes only by `install.sh`, which the Principal then ran.
+- 2026-12-29, staging `deploy.log`: POLY-303's merge ceb851b, `candidate` 02:36:22Z, `migrated` 02:37:04Z, `healthy` 02:38:08Z.
+- 2026-12-28, POLY-198's loop: a `db_gate.py` run started seconds after a push answered "no CI run"; a CI run on the closing head had a hung checkout, the job was cancelled with every test skipped, and `gh run rerun --failed` went green.

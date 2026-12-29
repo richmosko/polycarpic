@@ -94,5 +94,89 @@
    "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
   ],
   "must_match": "test_an_answer_missing_a_part_is_refused_not_read"
+ },
+ {
+  "name": "a commit with no candidate reads as healthy",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "        return (\"stopped\" if red or sick else \"not-seen\"), out",
+  "replace": "        return (\"stopped\" if red or sick else \"healthy\"), out",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_commit_with_no_candidate_line_is_not_seen"
+ },
+ {
+  "name": "with no commit a red status passes",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "        return (\"stopped\" if red or sick else \"status\"), out",
+  "replace": "        return \"status\", out",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_with_no_commit_the_status_and_containers_alone_answer"
+ },
+ {
+  "name": "a bad commit argument is not refused",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if args.sha is not None and not SHA.fullmatch(args.sha):\n        out(\"refused\\n--sha takes 7 to 40 hex characters\")\n        return 2\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_bad_commit_argument_is_refused_before_any_call"
+ },
+ {
+  "name": "the key check is skipped",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if run([\"ssh-add\", \"-l\"], capture_output=True).returncode != 0:",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_no_key_is_refused_before_ssh"
+ },
+ {
+  "name": "a failed ssh is read anyway",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if r.returncode != 0:",
+  "replace": "    if False:",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_failed_or_timed_out_ssh"
+ },
+ {
+  "name": "waiting exits 0",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "\"waiting\": 3,",
+  "replace": "\"waiting\": 0,",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_each_verdict_has_its_exit_code"
+ },
+ {
+  "name": "the ssh call drops batch mode",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "SSH = [\"ssh\", \"-o\", \"BatchMode=yes\", \"-o\",",
+  "replace": "SSH = [\"ssh\", \"-o\",",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_the_ssh_call_is_this_host"
  }
 ]

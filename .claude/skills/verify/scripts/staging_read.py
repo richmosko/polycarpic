@@ -77,33 +77,37 @@ def parse(text: str, sha: str | None) -> tuple[str, list[str]]:
 CODES = {"healthy": 0, "status": 0, "stopped": 1, "waiting": 3, "not-seen": 3}
 
 
-def main() -> int:
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", HOST, REMOTE]
+
+
+def main(argv: list[str], run=subprocess.run, out=print) -> int:
+    """`run` and `out` are parameters so every refusal and exit code is tested without a key or a box."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--sha")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     if args.sha is not None and not SHA.fullmatch(args.sha):
-        print("refused\n--sha takes 7 to 40 hex characters")
+        out("refused\n--sha takes 7 to 40 hex characters")
         return 2
-    if subprocess.run(["ssh-add", "-l"], capture_output=True).returncode != 0:
-        print("refused\nno key is loaded: the Principal runs ssh-add and gives the go-ahead")
+    if run(["ssh-add", "-l"], capture_output=True).returncode != 0:
+        out("refused\nno key is loaded: the Principal runs ssh-add and gives the go-ahead")
         return 2
     try:
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", HOST, REMOTE], capture_output=True, text=True, timeout=90)
+        r = run(SSH, capture_output=True, text=True, timeout=90)
     except subprocess.TimeoutExpired:
-        print("refused\nthe ssh call timed out")
+        out("refused\nthe ssh call timed out")
         return 2
     if r.returncode != 0:
-        print("refused\nssh exited %d: %s" % (r.returncode, (r.stderr.strip().splitlines() or [""])[-1][:160]))
+        out("refused\nssh exited %d: %s" % (r.returncode, (r.stderr.strip().splitlines() or [""])[-1][:160]))
         return 2
     try:
         verdict, lines = parse(r.stdout, args.sha)
     except ValueError as e:
-        print("refused\n%s" % e)
+        out("refused\n%s" % e)
         return 2
-    print(verdict)
-    print("\n".join(lines))
+    out(verdict)
+    out("\n".join(lines))
     return CODES[verdict]
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
