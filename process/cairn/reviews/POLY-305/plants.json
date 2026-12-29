@@ -2,8 +2,8 @@
  {
   "name": "the table lets every seat row through",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (true\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (true\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -12,10 +12,22 @@
   "must_match": "a removed member reads only their own access-ended row"
  },
  {
+  "name": "the table reads a seat row on its column alone (no entity in the column, or another in the payload)",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a seat row whose column and payload name different entities"
+ },
+ {
   "name": "the table reads a seat row with no entity in the column",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (true\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (true\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -26,8 +38,8 @@
  {
   "name": "the table reads the removed member's row without end",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN true\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN true\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -38,8 +50,8 @@
  {
   "name": "the table reads a removal row without end",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -50,8 +62,8 @@
  {
   "name": "the table reads a removal row with no seat",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -62,8 +74,8 @@
  {
   "name": "the table reads a joined row with no seat",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN true\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN true\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -74,8 +86,8 @@
  {
   "name": "the table reads a role-changed row with no seat",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
-  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN true\n                                ELSE false END)));--> statement-breakpoint\n",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN true\n                                ELSE false END)));--> statement-breakpoint\n",
   "test": [
    "sh",
    "-c",
@@ -84,10 +96,34 @@
   "must_match": "a removed member reads only their own access-ended row"
  },
  {
+  "name": "the table reads a seat row of a kind it does not name",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)));--> statement-breakpoint\n",
+  "replace": "CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE true END)));--> statement-breakpoint\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a seat row of a kind the policy does not name"
+ },
+ {
   "name": "the update policy lets every seat row through (under the select policy, so only the catalog pin sees it)",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
-  "replace": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (true\n              OR (entity_id IS NOT NULL\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
+  "find": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
+  "replace": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (true\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/rls-policy-pin.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "every policy in public and app"
+ },
+ {
+  "name": "the update policy ends in true for a kind it does not name (under the select policy, so only the catalog pin sees it)",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE false END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
+  "replace": "CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app\n  USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))\n         AND (kind NOT LIKE 'member.%'\n              -- A row with no entity in the column equals nothing here, and is read by no one.\n              OR (entity_id::text = payload ->> 'entity_id'\n                  AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'\n                                WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')\n                                WHEN 'member.role_changed' THEN app.has_role(entity_id, 'viewer')\n                                ELSE true END)))\n  WITH CHECK (recipient_user_id = app.current_user_id());--> statement-breakpoint\n\n",
   "test": [
    "sh",
    "-c",
@@ -168,9 +204,21 @@
   "must_match": "a seat row with no entity in the column is not read from the table"
  },
  {
+  "name": "the reader ignores the payload's entity",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "JOIN public.entity e ON e.id::text = n.payload ->> 'entity_id' AND e.id = n.entity_id",
+  "replace": "JOIN public.entity e ON e.id = n.entity_id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a seat row whose column and payload name different entities"
+ },
+ {
   "name": "the reader takes a removal from the stored row alone",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "                    AND EXISTS (SELECT 1 FROM public.audit_event a\n                                WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed')\n",
+  "find": "                    AND EXISTS (SELECT 1 FROM public.audit_event a\n                                WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'\n                                  -- That removal, not an earlier one: both rows are written in the removal's own transaction.\n                                  AND a.created_at = n.created_at)\n",
   "replace": "",
   "test": [
    "sh",
@@ -182,8 +230,8 @@
  {
   "name": "the removal proof is not tied to the entity",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'",
-  "replace": "WHERE a.subject_user_id = u.id AND a.kind = 'membership.removed'",
+  "find": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'\n",
+  "replace": "WHERE a.subject_user_id = u.id AND a.kind = 'membership.removed'\n",
   "test": [
    "sh",
    "-c",
@@ -194,14 +242,26 @@
  {
   "name": "the removal proof takes any audit row about the user",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
-  "find": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'",
-  "replace": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id",
+  "find": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'\n",
+  "replace": "WHERE a.entity_id = e.id AND a.subject_user_id = u.id\n",
   "test": [
    "sh",
    "-c",
    "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "an audit row of another kind about the same user and entity does not vouch"
+ },
+ {
+  "name": "any past removal of the member vouches",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "                                  AND a.created_at = n.created_at)",
+  "replace": "                                  )",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a removal vouches for its own line only"
  },
  {
   "name": "the own line takes any old role",
@@ -214,6 +274,18 @@
    "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "a planted own line with an old role outside the three"
+ },
+ {
+  "name": "a line about another member carries the stored old role",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "           CASE WHEN n.kind = 'member.role_changed' AND n.payload ->> 'from_role' IN ('viewer', 'manager', 'owner') THEN n.payload ->> 'from_role' END,",
+  "replace": "           n.payload ->> 'from_role',",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a line about another member never carries an old role"
  },
  {
   "name": "one newest-twenty cap covers both kinds",
@@ -288,10 +360,46 @@
   "must_match": "the migration fills the column of the rows written before it"
  },
  {
+  "name": "the backfill runs with the force still on the notices",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "ALTER TABLE public.notification NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the migration fills the column of the rows written before it"
+ },
+ {
+  "name": "the backfill runs with the force still on the entities",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "ALTER TABLE public.entity NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/seat-change-notices.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the migration fills the column of the rows written before it"
+ },
+ {
   "name": "the reader drops the inviter check of the 0043 body",
   "file": "packages/db/migrations/0071_seat_notice_rules.sql",
   "find": "      AND i.inviter_user_id = n.recipient_user_id AND i.entity_id::text = n.payload ->> 'entity_id'\n",
   "replace": "      AND i.entity_id::text = n.payload ->> 'entity_id'\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/replaced-definers.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "each condition is in the live body"
+ },
+ {
+  "name": "the invitation branch drops its recipient check (the seat branch keeps the same line)",
+  "file": "packages/db/migrations/0071_seat_notice_rules.sql",
+  "find": "    JOIN public.entity e ON e.id = i.entity_id AND e.purged_at IS NULL\n    WHERE n.recipient_user_id = app.current_user_id()\n",
+  "replace": "    JOIN public.entity e ON e.id = i.entity_id AND e.purged_at IS NULL\n    WHERE true\n",
   "test": [
    "sh",
    "-c",

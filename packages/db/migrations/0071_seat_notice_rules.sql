@@ -26,13 +26,14 @@ ALTER TABLE public.notification FORCE ROW LEVEL SECURITY;--> statement-breakpoin
 -- backfill:end
 
 -- (3) What poly_app reads and marks in the table itself. 0043's two conditions are kept; a seat row (kind member.*) is added to:
--- it needs its entity in the column, a seat on that entity for the three lines about another member, and thirty days for a
+-- it needs its entity in the column and the same entity in its payload, a seat on that entity for the three lines about another member, and thirty days for a
 -- removal and for the removed member's own line, as the reader has them. A member.* kind not named here is read by no one.
 DROP POLICY notification_select ON public.notification;--> statement-breakpoint
 CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app
   USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))
          AND (kind NOT LIKE 'member.%'
-              OR (entity_id IS NOT NULL
+              -- A row with no entity in the column equals nothing here, and is read by no one.
+              OR (entity_id::text = payload ->> 'entity_id'
                   AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'
                                 WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'
                                 WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')
@@ -42,7 +43,8 @@ DROP POLICY notification_update ON public.notification;--> statement-breakpoint
 CREATE POLICY notification_update ON public.notification FOR UPDATE TO poly_app
   USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))
          AND (kind NOT LIKE 'member.%'
-              OR (entity_id IS NOT NULL
+              -- A row with no entity in the column equals nothing here, and is read by no one.
+              OR (entity_id::text = payload ->> 'entity_id'
                   AND CASE kind WHEN 'member.access_ended' THEN created_at > pg_catalog.now() - interval '30 days'
                                 WHEN 'member.removed' THEN app.has_role(entity_id, 'viewer') AND created_at > pg_catalog.now() - interval '30 days'
                                 WHEN 'member.joined' THEN app.has_role(entity_id, 'viewer')
@@ -163,7 +165,9 @@ CREATE FUNCTION app.my_notices()
                THEN n.created_at > pg_catalog.now() - interval '30 days'
                     -- The stored row is not the proof that the member was ever on the entity: the audit row of the removal is.
                     AND EXISTS (SELECT 1 FROM public.audit_event a
-                                WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed')
+                                WHERE a.entity_id = e.id AND a.subject_user_id = u.id AND a.kind = 'membership.removed'
+                                  -- That removal, not an earlier one: both rows are written in the removal's own transaction.
+                                  AND a.created_at = n.created_at)
                ELSE app.member_role(e.id, u.id) IS NOT NULL END
       -- The owner who invited or offered already reads that line (above) for the same write: one line, not two.
       AND NOT (n.kind IN ('member.joined', 'member.role_changed')

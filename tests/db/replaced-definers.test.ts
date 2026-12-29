@@ -87,8 +87,10 @@ describe('S7: the replaced definers keep every earlier refusal', () => {
 
 describe('POLY-305: app.my_notices() keeps every condition of its 0043 body', () => {
   it('each condition is in the live body  [red if: a later replacement drops a check of the invitation branch]', () => {
-    const body = fold(src(cloneMigrated(), 'app.my_notices()'));
-    for (const t of MY_NOTICES) expect(body, t).toContain(t);
+    // Only the invitation and offer branches: the seat branch repeats some of these lines, and would vouch for a dropped one.
+    const parts = fold(src(cloneMigrated(), 'app.my_notices()')).split('-- A seat change, told to');
+    expect(parts).toHaveLength(2);
+    for (const t of MY_NOTICES) expect(parts[0], t).toContain(t);
   });
   it('it is a definer of poly_govern with an empty search_path, and EXECUTE is poly_app\'s and the owner\'s alone  [red if: the drop and create loses an attribute or widens the grant]', () => {
     const rows = must(`SELECT p.prosecdef, coalesce(array_to_string(p.proconfig, ','), '-'), pg_get_userbyid(p.proowner),

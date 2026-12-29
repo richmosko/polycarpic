@@ -33,9 +33,9 @@ const nameOf = (entity: string) => must(`SELECT name FROM public.entity WHERE id
 const stored = (entity: string, subject?: string) => must(`SELECT kind, recipient_user_id::text, payload::text FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${entity}'${subject ? ` AND payload ->> 'user_id' = '${subject}'` : ''} ORDER BY kind, recipient_user_id`, db).rows;
 const asOwner = (owner: string, sql: string, values: unknown[]) => committed(db, appSession(db, owner, { fresh: true }), async (q) => (await q(sql, values)).rowCount);
 /** With the old role, which only the member's own line carries. */
-const own = async (user: string) => {
+const own = async (user: string, kind = 'own_role_changed') => {
   const c = await open(db, appSession(db, user, { fresh: false }));
-  try { return (await c.q(`SELECT kind, entity_id, entity_name, subject, role, from_role FROM app.my_notices() WHERE kind = 'own_role_changed'`)).rows; } finally { await c.end(); }
+  try { return (await c.q(`SELECT kind, entity_id, entity_name, subject, role, from_role FROM app.my_notices() WHERE kind = $1`, [kind])).rows; } finally { await c.end(); }
 };
 /** What poly_app reads from the table itself, with no definer in between: `kind|subject user id` of an entity's seat rows. */
 const direct = async (user: string, entity: string): Promise<string[]> => {
@@ -170,7 +170,11 @@ describe('who reads a seat notice', () => {
     const x = named();
     seat(db, h.entity, x.id, 'viewer');
     expect(await asOwner(h.owner, REMOVE, [h.entity, x.id])).toBe(1);
-    const age = (days: string) => must(`UPDATE public.notification SET created_at = now() - interval '${days}' WHERE kind IN ('member.removed', 'member.access_ended') AND payload ->> 'entity_id' = '${h.entity}' AND payload ->> 'user_id' = '${x.id}'`, db);
+    // The removal's audit row ages with its notices, in one transaction: the reader takes the proof from the row of the same moment.
+    const age = (days: string) => must(`BEGIN; SET LOCAL session_replication_role = replica;
+      UPDATE public.notification SET created_at = now() - interval '${days}' WHERE kind IN ('member.removed', 'member.access_ended') AND payload ->> 'entity_id' = '${h.entity}' AND payload ->> 'user_id' = '${x.id}';
+      UPDATE public.audit_event SET created_at = now() - interval '${days}' WHERE kind = 'membership.removed' AND entity_id = '${h.entity}' AND subject_user_id = '${x.id}';
+      COMMIT;`, db);
     const seen = async () => [(await seatNotices(x.id)).map((r) => r.kind), (await about(h.manager, x.name)).map((r) => r.kind)];
     age('29 days');
     expect(await seen()).toEqual([['access_ended'], ['member_removed']]);
@@ -319,6 +323,27 @@ describe('the table itself (POLY-305): poly_app reads public.notification with n
     expect(await about(h.manager, x.name), 'nor through the reader').toEqual([]);
   });
 
+  it('a seat row whose column and payload name different entities is read neither from the table nor through the reader [red if: either trusts the column alone]', async () => {
+    const h = household(db);
+    const other = household(db);
+    const before = await direct(h.manager, other.entity);
+    // The column names the reader's entity, the payload another: about a member who holds a seat on the reader's entity, so nothing else refuses it.
+    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.joined', jsonb_build_object('entity_id', '${other.entity}', 'user_id', '${h.viewer}', 'role', 'viewer'))`, db);
+    expect(await direct(h.manager, other.entity)).toEqual(before);
+    const names = must(`SELECT name FROM public."user" WHERE id = '${h.viewer}'`, db).rows[0]![0]!;
+    const lines = (await about(h.manager, names)).length;
+    must(`UPDATE public.notification SET payload = payload || jsonb_build_object('entity_id', '${h.entity}') WHERE recipient_user_id = '${h.manager}' AND entity_id = '${h.entity}' AND payload ->> 'entity_id' = '${other.entity}'`, db);
+    expect((await about(h.manager, names)).length, 'the control: the same row with one entity in both is read').toBe(lines + 1);
+  });
+
+  it('a seat row of a kind the policy does not name is read by no one, with its entity in the column and a seated recipient [red if: the policy ends in anything but false]', async () => {
+    const h = household(db);
+    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.invented', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${h.viewer}', 'role', 'viewer'))`, db);
+    const read = await direct(h.manager, h.entity);
+    expect(read.length, 'the control: the same member reads their other rows').toBeGreaterThan(0);
+    expect(read.filter((r) => r.startsWith('member.invented'))).toEqual([]);
+  });
+
   it('the migration fills the column of the rows written before it, and leaves a row it cannot read alone [red if: the backfill is dropped, or raises on a bad payload]', () => {
     const h = household(db);
     const x = named();
@@ -331,7 +356,8 @@ describe('the table itself (POLY-305): poly_app reads public.notification with n
     const file = readFileSync(new URL('../../packages/db/migrations/0071_seat_notice_rules.sql', import.meta.url), 'utf8');
     const part = /-- backfill:begin\n([\s\S]*?)-- backfill:end/.exec(file);
     expect(part, 'the migration marks its backfill').not.toBeNull();
-    must(part![1]!.replaceAll('--> statement-breakpoint', ''), db);
+    // As the tables' owner, which is who runs a migration: forced row security hides every row from it until the force is lifted.
+    must(`BEGIN; SET LOCAL ROLE poly_owner;\n${part![1]!.replaceAll('--> statement-breakpoint', '')}\nCOMMIT;`, db);
     expect(must(`SELECT count(*) FILTER (WHERE entity_id = '${h.entity}'), count(*) FILTER (WHERE entity_id IS NULL) FROM public.notification WHERE kind LIKE 'member.%' AND payload ->> 'entity_id' = '${h.entity}'`, db).rows[0]).toEqual([rows, '0']);
     expect(must(`SELECT count(*) FROM public.notification WHERE kind = 'member.joined' AND recipient_user_id = '${h.owner}' AND entity_id IS NULL`, db).rows[0]![0]).toBe('2');
     expect(must(`SELECT string_agg(relforcerowsecurity::text, ',') FROM pg_class WHERE oid IN ('public.notification'::regclass, 'public.entity'::regclass)`, db).rows[0]![0], 'the force is back on, on both tables').toBe('true,true');
@@ -371,6 +397,15 @@ describe('a removal line names a member who really was removed (POLY-305)', () =
     must(`INSERT INTO public.audit_event (entity_id, actor, kind, subject_user_id, payload) VALUES ('${h.entity}', 'operator', 'second_step.method_removed', '${stranger.id}', '{}'::jsonb)`, db);
     must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${stranger.id}', 'role', 'viewer'))`, db);
     expect((await seatNotices(h.manager)).filter((r) => r.kind === 'member_removed')).toEqual([]);
+  });
+
+  it('a removal vouches for its own line only: a later planted line about the same member is not read [red if: any past removal of that member is the proof]', async () => {
+    const h = household(db);
+    const x = named();
+    seat(db, h.entity, x.id, 'viewer');
+    expect(await asOwner(h.owner, REMOVE, [h.entity, x.id])).toBe(1);
+    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload, created_at) VALUES ('${h.entity}', '${h.manager}', 'member.removed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${x.id}', 'role', 'owner'), now() + interval '1 second')`, db);
+    expect((await seatNotices(h.manager)).filter((r) => r.kind === 'member_removed').map((r) => `${r.subject}|${r.role}`)).toEqual([`${x.name}|viewer`]);
   });
 });
 
@@ -414,7 +449,7 @@ describe('two seat changes at once (POLY-305)', () => {
     expect((await about(x.id, y.name)).map((r) => r.kind)).toEqual(['member_joined']);
   });
 
-  it('a removal by an owner waits for a seat that is not yet committed, and the one who joined is told of it [red if: the direct path stops locking the entity]', async () => {
+  it('a removal by an owner waits for a seat that is not yet committed, and the one who joined is told of it [red if: the removal reads the seats before the seat it waits for is committed]', async () => {
     const h = household(db);
     const x = named();
     const a = await open(db, { role: 'super' });
@@ -456,6 +491,15 @@ describe('a member\'s own role change (the Principal\'s ruling, 2026-12-29)', ()
     expect(await asOwner(h.owner, LOWER, [h.entity, m.id, 'viewer'])).toBe(1);
     must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${m.id}', 'member.role_changed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${m.id}', 'role', 'viewer', 'from_role', '<b>admin</b>'))`, db);
     expect((await own(m.id)).map((r: any) => r.from_role)).toEqual(['manager']);
+  });
+
+  it('a line about another member never carries an old role outside the three [red if: the reader returns the stored old role unchecked]', async () => {
+    const h = household(db);
+    const m = named();
+    seat(db, h.entity, m.id, 'manager');
+    must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${h.entity}', '${h.manager}', 'member.role_changed', jsonb_build_object('entity_id', '${h.entity}', 'user_id', '${m.id}', 'role', 'viewer', 'from_role', '<b>admin</b>'))`, db);
+    const rows = (await own(h.manager, 'member_role_changed')).filter((r: any) => r.subject === m.name);
+    expect(rows.map((r: any) => r.from_role)).toEqual([null]);
   });
 });
 
