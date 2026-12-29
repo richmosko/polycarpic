@@ -39,7 +39,7 @@
   "name": "another member's address reaches the page data",
   "file": "packages/tenancy/src/entities.ts",
   "find": "name: x.name, role: x.role, founder: x.founder, me: x.me }));",
-  "replace": "name: x.me ? x.name : `${x.name} ent-mona@e2e.test`, role: x.role, founder: x.founder, me: x.me }));",
+  "replace": "name: x.name, role: x.role, founder: x.founder, me: x.me, contact: 'ent-mona@e2e.test' }));",
   "test": [
    "sh",
    "-c",
