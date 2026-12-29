@@ -171,6 +171,17 @@ class BoxCheck(unittest.TestCase):
         self.git("commit", "-q", "-am", "an installer that fails")
         self.assertEqual(self.install(), (3, "own out\n", "own err\n"))
 
+    def test_an_installer_killed_by_a_signal_reaches_the_operator_as_128_plus_the_signal(self):  # ruling 11, POLY-287
+        import signal
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            with self.subTest(sig.name):
+                (self.repo / "infra" / "ops" / "install_box.py").write_text("import os\nos.kill(os.getpid(), %d)\n" % sig)
+                self.git("commit", "-q", "-am", "an installer killed by %s" % sig.name)
+                rc, out, err = self.install()
+                self.assertEqual(len(self.lines("ran")), 1, "the installer did not start: this test would prove nothing")
+                self.assertEqual(rc, 128 + sig, out + err)
+                self.clear_log()
+
     # --- a swap during the ssh window
 
     def test_a_swapped_installer_is_refused_and_never_runs(self):  # rulings 6, 10
@@ -297,6 +308,14 @@ class BoxCheck(unittest.TestCase):
                 self.assertEqual(self.commands(), [], "ssh was called without a usable hash")
                 self.assertNotEqual(rc, 0)
                 self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: ")], err)
+
+    def test_a_hash_tool_that_prints_the_right_hash_and_exits_non_zero_stops_before_any_ssh(self):  # ruling 2, POLY-287
+        for name in ("sha256sum", "shasum"):
+            self.script(self.bin / name, '#!/bin/sh\n"%s" -c "import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest() + chr(32) * 2 + chr(45))"\nexit 3\n' % sys.executable)
+        rc, out, err = self.install()
+        self.assertEqual(self.commands(), [], "ssh was called although the hash tool failed")
+        self.assertNotEqual(rc, 0)
+        self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: could not take the sha256")], err)
 
     def test_a_bad_hash_of_the_bundle_alone_stops_before_the_first_ssh(self):  # ruling 2: both are checked before session 1
         want = sha(self.installer())
