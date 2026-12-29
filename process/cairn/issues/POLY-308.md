@@ -18,5 +18,5 @@ Parent: POLY-282 (skills flow). The Principal asked (2026-12-29): "Whenever you 
 ## Acceptance criteria
 
 - [x] CLAUDE.md states the badge rule in the Principal's wording. — CLAUDE.md: Working principles, "Skill badge"
-- [x] The testing skill's Gotchas say a full local tests/db run is done in batches, and that a test changing role on the shared connection uses SET LOCAL ROLE inside a transaction. — .claude/skills/testing/SKILL.md: Gotchas, the two lines marked (POLY-305)
+- [x] The testing skill's Gotchas say a full local tests/db run is done in batches, and that a test changing role on the shared connection ends the role in the same test (a finally, or SET LOCAL ROLE inside a transaction for writes). — .claude/skills/testing/SKILL.md: Gotchas, the two lines marked (POLY-305)
 - [x] The risk-review skill's Gotchas say a new control or risk id is checked free before use. — .claude/skills/risk-review/SKILL.md: Gotchas, last line
