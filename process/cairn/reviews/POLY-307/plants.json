@@ -178,5 +178,29 @@
    "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
   ],
   "must_match": "test_the_ssh_call_is_this_host"
+ },
+ {
+  "name": "an unread log is a commit not seen",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if not events:  # a log that could not be read is not a commit that has not arrived\n        raise ValueError(\"the answer holds no line of the deploy log\")\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_an_empty_log_part_is_refused"
+ },
+ {
+  "name": "a later candidate is not named",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if later:\n        out.append(",
+  "replace": "    if False:\n        out.append(",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_an_earlier_commit_stays_healthy"
  }
 ]

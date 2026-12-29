@@ -4,7 +4,8 @@
     python3 -I .claude/skills/verify/scripts/staging_read.py [--sha <commit>]
 
 First line of the answer, and the exit code:
-    healthy   0   the commit's build was deployed and reached `healthy`; the status is not RED
+    healthy   0   the commit's build was deployed and reached `healthy`; the status is not RED. A later commit may run
+                  now: the answer then names it (a later commit of main holds this one)
     waiting   3   the commit's build is a candidate and has not reached `healthy` yet
     not-seen  3   the log's tail holds no candidate line for the commit
     stopped   1   the commit's build was refused, or the status is RED, or a container is not healthy
@@ -56,6 +57,8 @@ def parse(text: str, sha: str | None) -> tuple[str, list[str]]:
         return ("stopped" if red or sick else "status"), out
 
     events = [m.groups() for m in (LINE.fullmatch(l.strip()) for l in log.splitlines()) if m]
+    if not events:  # a log that could not be read is not a commit that has not arrived
+        raise ValueError("the answer holds no line of the deploy log")
     digest = when = None
     for at, event, fields in events:  # only the candidate line carries the commit; the last one for this commit counts
         parts = fields.split()
@@ -67,6 +70,9 @@ def parse(text: str, sha: str | None) -> tuple[str, list[str]]:
     after = [(at, event) for at, event, fields in events if at >= when and digest in fields.split()]
     last_at, last = after[-1]
     out.append("%s: candidate %s, last event `%s` at %s, digest %s" % (sha, when, last, last_at, digest[7:19]))
+    later = [fields.split()[1][:9] for at, event, fields in events if event == "candidate" and at > when and len(fields.split()) == 2 and fields.split()[0] != digest]
+    if later:
+        out.append("a later candidate follows: %s" % later[-1])
     if any(event not in PROGRESS for _, event in after):
         return "stopped", out
     if last != "healthy":

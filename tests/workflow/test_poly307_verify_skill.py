@@ -44,6 +44,18 @@ class StagingRead(unittest.TestCase):
         self.assertEqual(sr.parse(answer(log), OLD[:9])[0], "waiting")
         self.assertEqual(sr.parse(answer(log), NEW[:9])[0], "healthy")
 
+    def test_an_earlier_commit_stays_healthy_and_the_answer_names_the_later_candidate(self) -> None:
+        log = HEALTHY_A + [f"2026-12-29T03:36:05Z candidate {B} {NEW}", f"2026-12-29T03:37:51Z healthy {B}"]
+        verdict, lines = sr.parse(answer(log), OLD[:9])
+        self.assertEqual((verdict, lines[-1]), ("healthy", "a later candidate follows: " + NEW[:9]))
+        self.assertNotIn("a later candidate", " ".join(sr.parse(answer(log), NEW[:9])[1]))
+
+    def test_an_empty_log_part_is_refused_not_read_as_not_seen(self) -> None:
+        with self.assertRaises(ValueError):
+            sr.parse(answer([]), OLD[:9])
+        with self.assertRaises(ValueError):
+            sr.parse(answer(["tail: cannot open the file"]), OLD[:9])
+
     def test_a_commit_with_no_candidate_line_is_not_seen(self) -> None:
         verdict, lines = sr.parse(answer(HEALTHY_A), "c2d04bc68")
         self.assertEqual(verdict, "not-seen")
