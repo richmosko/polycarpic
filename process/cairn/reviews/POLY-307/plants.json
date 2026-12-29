@@ -1,0 +1,98 @@
+[
+ {
+  "name": "an up line counts as healthy",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if last != \"healthy\":\n",
+  "replace": "    if last not in (\"healthy\", \"up\"):\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_candidate_that_is_only_up_is_waiting"
+ },
+ {
+  "name": "any commit's healthy line counts",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "if at >= when and digest in fields.split()]",
+  "replace": "if at >= when]",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_refusal_after_the_candidate_is_stopped"
+ },
+ {
+  "name": "a refusal is read as progress",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if any(event not in PROGRESS for _, event in after):\n        return \"stopped\", out\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_refusal_after_the_candidate_is_stopped"
+ },
+ {
+  "name": "a red status is ignored",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    return (\"stopped\" if red or sick else \"healthy\"), out",
+  "replace": "    return (\"stopped\" if sick else \"healthy\"), out",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_red_status_or_a_sick_container"
+ },
+ {
+  "name": "a sick container is ignored",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    return (\"stopped\" if red or sick else \"healthy\"), out",
+  "replace": "    return (\"stopped\" if red else \"healthy\"), out",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_red_status_or_a_sick_container"
+ },
+ {
+  "name": "the commit reaches the remote command",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "\"echo '---PS'; sudo -n docker ps",
+  "replace": "\"echo '---PS'; sudo -n docker ps %s",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_the_remote_command_is_fixed_and_only_reads"
+ },
+ {
+  "name": "a commit argument takes any text",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "SHA = re.compile(r\"[0-9a-f]{7,40}\")",
+  "replace": "SHA = re.compile(r\".{7,40}\")",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_a_commit_argument_is_hex_only"
+ },
+ {
+  "name": "an answer with no staging container is read",
+  "file": ".claude/skills/verify/scripts/staging_read.py",
+  "find": "    if not staging:\n        raise ValueError(\"the answer lists no staging container\")\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
+  ],
+  "must_match": "test_an_answer_missing_a_part_is_refused_not_read"
+ }
+]

@@ -1,0 +1,47 @@
+---
+id: POLY-307
+title: Verify skill: staging read and e2e run as scripts
+status: in-progress
+milestone: POLY-S
+parent: null
+blocked_by: []
+assignee: team-lead
+labels: []
+priority: null
+pr: null
+created: 2026-12-28
+updated: 2026-12-28
+---
+
+Third slice of POLY-282 (domain skills, written as gaps show). POLY-298 read staging by hand over ssh and matched the log's lines by eye; POLY-304 ran browser tests by a command retyped each time. This slice writes the `verify` skill and the two scripts POLY-282 asks for.
+
+POLY-282 stays open for architecture and scope-check.
+
+## Acceptance criteria
+
+- [ ] `.claude/skills/verify/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite an issue in the tracker.
+- [ ] The staging read is a script: one fixed read-only remote command, a verdict on its first line, each verdict tested on a canned answer and shown red by a planted fault.
+- [ ] The e2e run is a script the skill names.
+- [ ] The skill is used on a real issue: the staging read is run against the box in this loop, and its answer recorded here.
+
+## Comments
+
+### @team-lead — 2026-12-28
+
+Plan (work-issue, one session). Expected risk: `high` (gate: `.claude/` and `tests/workflow/`); one general reviewer, then the Principal's word. The script runs ssh to the box, read-only, with the Principal's key: each run needs their go-ahead.
+
+**Files:** `.claude/skills/verify/SKILL.md`, `scripts/staging_read.py`, `scripts/e2e_run.sh`, `tests/workflow/test_poly307_verify_skill.py`.
+
+**Decisions**
+- The remote command is one constant string; the commit is matched on this machine, never sent.
+- `healthy` needs the `healthy` line of the commit's own candidate digest, a status that is not RED, and every staging container healthy. Anything unread is `refused`, never a pass.
+- The e2e script is a thin wrapper: it keeps the full output in `temp/` and prints the result lines.
+
+**Facts recorded here because the skill cites them**
+- Box reads of 2026-12-20 and 2026-12-29: in `deploy.log` only the `candidate` line carries the commit; `verified`, `migrated`, `up` and `healthy` carry the digest.
+- Read of 2026-12-25: `docker ps` and the deploy log as `polyops` answer permission denied without `sudo -n`.
+- The operator key is loaded with a timer (`ssh-add -t`); it ran out mid-session on 2026-12-10.
+
+**First real use, 2026-12-29 03:38Z** (the Principal's `ssh-add`, their word "ssh-add is valid, start POLY-298"): `staging_read.py --sha 1b729343d` answered `healthy`: STATUS GREEN, 5 staging containers healthy, candidate 03:36:05Z, `healthy` 03:37:51Z, digest 9f4ba58204ed.
+
+**Estimate:** 60 minutes, $15.
