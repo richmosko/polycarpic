@@ -21,7 +21,7 @@
    "-c",
    "cd tests/workflow && python3 -m unittest test_poly307_verify_skill 2>&1"
   ],
-  "must_match": "test_a_refusal_after_the_candidate_is_stopped"
+  "must_match": "test_a_later_commits_healthy_line_does_not_make_an_earlier_one_healthy"
  },
  {
   "name": "a refusal is read as progress",

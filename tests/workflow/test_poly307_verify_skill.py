@@ -39,6 +39,11 @@ class StagingRead(unittest.TestCase):
         self.assertEqual(sr.parse(answer(log), NEW[:9])[0], "waiting")
         self.assertEqual(sr.parse(answer(log), OLD[:9])[0], "healthy")
 
+    def test_a_later_commits_healthy_line_does_not_make_an_earlier_one_healthy(self) -> None:
+        log = HEALTHY_A[:3] + [f"2026-12-29T03:36:05Z candidate {B} {NEW}", f"2026-12-29T03:37:51Z healthy {B}"]
+        self.assertEqual(sr.parse(answer(log), OLD[:9])[0], "waiting")
+        self.assertEqual(sr.parse(answer(log), NEW[:9])[0], "healthy")
+
     def test_a_commit_with_no_candidate_line_is_not_seen(self) -> None:
         verdict, lines = sr.parse(answer(HEALTHY_A), "c2d04bc68")
         self.assertEqual(verdict, "not-seen")
