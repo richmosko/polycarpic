@@ -15,7 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-307 (Verify skill: staging read and e2e run as scripts) merged 2026-12-29 via PR [#310](https://github.com/richmosko/polycarpic/pull/310) — no doc versions changed; follow-ups on POLY-282._
+- **Feature:** install.sh: review follow-ups
+- **Issue:** POLY-287 (cairn)
+- **Milestone:** POLY-D
+- **Branch:** `feature/poly-287-install-sh-follow-ups`
+- **Started:** 2026-12-29
+- **Goal:** a failing hash tool stops `install.sh` before any ssh, and a signalled `install_box.py` reaches the operator as 128+N.
+- **Status:** In Progress
 
 - **Next:** product or infra issues under `/work-issue`, with domain skills written as gaps show (POLY-282); POLY-283 waits for POLY-282; POLY-257 waits for the Principal's names.
 
