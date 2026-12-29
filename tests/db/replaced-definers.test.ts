@@ -40,6 +40,19 @@ const SHAPE = [
   'ledger account % tax tag % does not belong to its group',
   'ledger account % under a category group needs a tax tag',
 ];
+/** POLY-305: app.my_notices(), replaced by 0070 and 0071. Every condition of its 0043 body (0043:314-352), read here by hand; spaces are folded. */
+const MY_NOTICES = [
+  "JOIN public.invitation i ON i.id::text = n.payload ->> 'invitation_id'",
+  'JOIN public.entity e ON e.id = i.entity_id AND e.purged_at IS NULL',
+  'WHERE n.recipient_user_id = app.current_user_id()',
+  "n.kind IN ('invitation.joined', 'invitation.declined', 'invitation.cap_reached')",
+  "OR (n.kind = 'invitation.revoked' AND n.payload ->> 'reason' = 'owner_transition')",
+  "AND i.inviter_user_id = n.recipient_user_id AND i.entity_id::text = n.payload ->> 'entity_id'",
+  "AND app.member_role(i.entity_id, n.recipient_user_id) = 'owner'",
+  'AND NOT app.seat_locked(i.entity_id, app.current_user_id())',
+  'AND app.member_role(i.entity_id, i.offer_user_id) IS NOT NULL',
+];
+const fold = (s: string) => s.replace(/\s+/g, ' ');
 /** 0063's new texts (ruling §3), checked in the same bodies. */
 const NEW_TEXTS: [string, string][] = [['app.ledger_account_lifecycle()', 'ledger account % is under an inactive account; it cannot be made active']];
 
@@ -69,6 +82,19 @@ describe('S7: the replaced definers keep every earlier refusal', () => {
       ['app.ledger_account_lifecycle()', 't', 'search_path=""', 'poly_journal', 'poly_journal'],
       ['app.ledger_account_shape()', 'f', 'search_path=""', 'poly_owner', 'poly_owner'], // an invoker owned by poly_owner (0050), as 0061 left it
     ]);
+  });
+});
+
+describe('POLY-305: app.my_notices() keeps every condition of its 0043 body', () => {
+  it('each condition is in the live body  [red if: a later replacement drops a check of the invitation branch]', () => {
+    const body = fold(src(cloneMigrated(), 'app.my_notices()'));
+    for (const t of MY_NOTICES) expect(body, t).toContain(t);
+  });
+  it('it is a definer of poly_govern with an empty search_path, and EXECUTE is poly_app\'s and the owner\'s alone  [red if: the drop and create loses an attribute or widens the grant]', () => {
+    const rows = must(`SELECT p.prosecdef, coalesce(array_to_string(p.proconfig, ','), '-'), pg_get_userbyid(p.proowner),
+        coalesce((SELECT string_agg(g.name, ',' ORDER BY g.name) FROM (SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS name FROM aclexplode(p.proacl) a WHERE a.privilege_type = 'EXECUTE') g), '-')
+      FROM pg_proc p WHERE p.oid = 'app.my_notices()'::regprocedure`, cloneMigrated()).rows;
+    expect(rows).toEqual([['t', 'search_path=""', 'poly_govern', 'poly_app,poly_govern']]);
   });
 });
 
