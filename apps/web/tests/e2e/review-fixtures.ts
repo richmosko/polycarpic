@@ -7,6 +7,9 @@ export type ReviewUsers = Record<'owner' | 'viewer' | 'lone' | 'nobody', string>
 // one entity is that Person, seeded here with a bank transaction, and `nobody`'s is an empty one.
 const PEOPLE: [key: keyof ReviewUsers, name: string][] = [['owner', 'Rhea Owner'], ['viewer', 'Val Viewer'], ['lone', 'Lou Lone'], ['nobody', 'Noa Nobody']];
 
+/** The name each review user is seeded with: what a trail shows for an entry that user posted. */
+export const REVIEW_NAMES = Object.fromEntries(PEOPLE) as ReviewUsers;
+
 export function seedReviewUsers(o: { db: string; hash: string; must: Must }): ReviewUsers {
   return Object.fromEntries(PEOPLE.map(([key, name]) => {
     const id = o.must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', 'rev-${key}@e2e.test', true) RETURNING id`, o.db).rows[0]![0]!;

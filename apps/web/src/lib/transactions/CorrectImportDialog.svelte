@@ -57,7 +57,7 @@
   const custodial = $derived(row.source.accountName);
   const bankName = $derived(row.source.institution ?? row.source.accountName);
   const target = $derived(bankTargetCents(row));
-  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'a former member' : 'a manager');
+  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : 'a former member');
 
   const start = untrack(() => ({ description: row.description, lines: startLines(row).map((l) => editLine(l.accountId, l.memo, l.side, fieldText(l.amount))) }));
   let description = $state(start.description);

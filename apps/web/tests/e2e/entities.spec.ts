@@ -24,6 +24,16 @@ function watchMemberWrites(page: Page): string[] {
   return out;
 }
 
+/** Every seeded address but the signed-in user's own, read from the database: none may reach a page that names other members. */
+async function otherAddresses(own: string): Promise<string[]> {
+  const { db, server } = seed<{ db: string; server: unknown }>('db.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(server);
+  const { must } = await import('../../../../tests/db/helpers/pg.ts');
+  const out = must(`SELECT email FROM public."user" WHERE email <> '${own}'`, db).rows.map((r) => r[0]!);
+  expect(out.length, 'the fixture seeds other users').toBeGreaterThan(2);
+  return out;
+}
+
 const state = (who: string) => ({ storageState: `tests/e2e/.auth/ent-${who}.json` });
 const MULTI_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';
 const OLD_VIEWER_NOTE = 'Owners and managers see the full members list.';
@@ -304,7 +314,7 @@ test.describe('a viewer', () => {
     await expect(card(page, 'Alex Rivera (Person)').getByRole('button', { name: 'Invite member', exact: true })).toBeVisible();
     const data = await (await page.request.get(`${base}/entities/__data.json`)).text();
     for (const other of ['Mona Owner', 'Jo Lee']) expect(data, other).toContain(other);
-    expect(data, 'no address of another member').not.toMatch(/(mona|jolee)[^"\s]*@/i);
+    for (const a of await otherAddresses('ent-alexr@e2e.test')) expect(data.toLowerCase(), 'no address of another member').not.toContain(a.toLowerCase());
   });
 });
 
@@ -404,7 +414,7 @@ test.describe('a viewer, the cluster', () => {
     await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(3);
     await expect(cluster(page).getByTestId('cluster-more')).toHaveText('+1');
     const data = await (await page.request.get(`${base}/dashboard/__data.json?entity=${crowdTrust}`)).text();
-    expect(data, 'no address of another member').not.toMatch(/(mona|jolee|kai)[^"\s]*@/i);
+    for (const a of await otherAddresses('ent-alexr@e2e.test')) expect(data.toLowerCase(), 'no address of another member').not.toContain(a.toLowerCase());
     await switcher(page).click();
     await expect(page.getByRole('menu').getByRole('menuitemradio', { name: /Zulu Crowd/ }), 'A3.1: the own role in the row').toContainText('· Viewer');
   });

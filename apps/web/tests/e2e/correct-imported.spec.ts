@@ -6,6 +6,7 @@
 import { expect, type Page, type Request } from '@playwright/test';
 import { base, seed, sleep, test, typeToFind } from './support.ts';
 import type { Posted, SeededCorrect } from './correct-fixtures.ts';
+import { REVIEW_NAMES } from './review-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
 const ids = () => seed<SeededCorrect>('correct.json');
@@ -453,8 +454,7 @@ test.describe('a viewer', () => {
     await openPosted(page);
     await expect(page.getByRole('button', { name: /Change category$/ })).toHaveCount(0);
     await rowOf(page, corrected.replacement!).getByRole('button', { name: /^JE-\d{6}$/ }).click();
-    await expect(page.getByText(/Corrected by (?!a manager)\S.* on /)).toBeVisible();
-    await expect(page.getByText('Corrected by a manager')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toContainText(`Corrected by ${REVIEW_NAMES.owner} on `);
     await expect(page.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
     const data = await page.request.get(`${base}/transactions/__data.json?entity=${ids().entity}`);
     expect(data.status()).toBe(200);

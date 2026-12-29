@@ -6,6 +6,7 @@ import { expect, type Page, type Request } from '@playwright/test';
 import { base, seed, test } from './support.ts';
 import { ZERO_NOTE } from '../../src/lib/transactions/combine.ts';
 import type { Posted, SeededCombine } from './combine-fixtures.ts';
+import { REVIEW_NAMES } from './review-fixtures.ts';
 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
 const ids = () => seed<SeededCombine>('combine.json');
@@ -364,8 +365,7 @@ for (const w of WIDTHS) {
       const R = await jid(done.entry!);
       await rowOf(page, done.entry!).first().getByRole('button', { name: R }).click();
       const pop = page.getByRole('dialog', { name: `Journal entry ${R}` });
-      await expect(pop).toContainText(/Combined by (?!a manager)\S.* on /);
-      await expect(pop).not.toContainText('Combined by a manager');
+      await expect(pop).toContainText(`Combined by ${REVIEW_NAMES.owner} on `);
       await expect(pop.getByRole('button', { name: 'Ungroup' })).toHaveCount(0);
       await expect(pop.getByRole('button', { name: 'Correct entry' })).toHaveCount(0);
     });

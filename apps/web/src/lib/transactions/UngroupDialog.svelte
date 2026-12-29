@@ -68,7 +68,7 @@
   const jid = $derived(journalId(row.journalNumber));
   const transfer = $derived(row.correctable === 'transfer');
   const custodial = $derived(row.source.accountName);
-  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'a former member' : 'a manager');
+  const who = (by: PostedBy) => (by.kind === 'member' ? by.name : 'a former member');
 
   const lines = untrack(() => ugLines(row, rows));
   const n = lines.length;
