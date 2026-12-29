@@ -1,14 +1,14 @@
 ---
 id: POLY-298
 title: Staging poll handed an old build
-status: in-progress
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/309
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -40,3 +40,7 @@ Finding, 2026-12-29 (work-issue; box read with the Principal's ssh-add, read-onl
 **Decision (default, the Principal can reverse it).** No code change. Recorded as an outside fault in INFRA. One event in roughly ten thousand polls does not earn new code on the path that refuses a replayed build. If it recurs: ask the list a second time before refusing, which leaves a real replay refused and alerted.
 
 Risk forecast: low (INFRA and tracker files). Estimate: 30 minutes, $6.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/309. Closes when it merges.
