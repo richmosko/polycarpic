@@ -45,6 +45,18 @@ class FrontendSkill(unittest.TestCase):
             with self.subTest(rule[:40]):
                 self.assertRegex(rule, r"POLY-\d+")
 
+    def test_every_issue_it_cites_is_in_the_tracker(self) -> None:
+        cited = set(re.findall(r"POLY-\d+", self.text))
+        self.assertGreaterEqual(len(cited), 10)
+        for issue in sorted(cited):
+            with self.subTest(issue):
+                self.assertTrue(list((REPO_ROOT / "process" / "cairn").rglob(f"{issue}.md")), issue)
+
+    def test_no_rule_sits_outside_a_bullet(self) -> None:
+        # the paragraph under the title points at other skills and states no rule of its own
+        lead = self.text.split("# frontend\n", 1)[1].split("\n## ", 1)[0]
+        self.assertNotRegex(lead, r"\b(never|must|before it is)\b")
+
     def test_the_names_it_cites_inside_a_file_are_still_there(self) -> None:
         for rel, word in [
             ("apps/web/src/lib/journal/journal.css", "--pop-max"),
@@ -54,6 +66,9 @@ class FrontendSkill(unittest.TestCase):
             ("apps/web/src/lib/shell/Sidebar.svelte", "rail:sr-only"),
         ]:
             with self.subTest(word):
+                # the skill itself names both, so the pair is the skill's claim and not this test's
+                self.assertIn(f"`{rel}`", self.text)
+                self.assertIn(word, self.text)
                 self.assertIn(word, (REPO_ROOT / rel).read_text(encoding="utf-8"))
 
 

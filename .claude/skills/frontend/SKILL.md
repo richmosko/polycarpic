@@ -5,7 +5,7 @@ description: Use when changing the web app's screens under apps/web/src (a Svelt
 
 # frontend
 
-Screen-side rules, each with a recorded failure behind it. Nothing here is general advice. The test-first loop is in `testing`; server rules are in `backend`; a new page is drawn before it is built (the design doc's styled screens).
+Screen-side rules, each with a recorded failure behind it. Nothing here is general advice. The test-first loop is in `testing`; server rules are in `backend`.
 
 ## Popovers, dialogs and layout
 
@@ -15,14 +15,13 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 - A box-inside-dialog assertion never scrolls the box into view first: that slides the body and passes on the fault. Measure in place, and assert the body has not scrolled sideways (POLY-253: the first plant passed green twice).
 - A styled class is never put on a new element to reuse its script hook: the element takes the class's size. Widen the hook's selector (POLY-218: a text button took a 24px icon size and wrapped to six lines).
 - Whatever depends on a list's height (a scroll cue, the scroll to the chosen row) is read after the fit step and on resize, never once on the row count. The rule lives in a pure function such as `scrollCues` in `apps/web/src/lib/accounts/picker.ts` (POLY-262: the cue stayed off until the first scroll; only an e2e check in CI saw it).
-- A sidebar button with visible text takes its rail name from `rail:sr-only` on the text, never an `aria-label`: the label trips the accessibility check in `apps/web/tests/e2e/shell.spec.ts`. Any shell change runs that spec (POLY-225).
+- A sidebar button with visible text takes its rail name from `rail:sr-only` on the text (`apps/web/src/lib/shell/Sidebar.svelte`), never an `aria-label`: the label trips the accessibility check in `apps/web/tests/e2e/shell.spec.ts`. Any shell change runs that spec (POLY-225).
 
 ## Timers, requests and load data
 
 - A timer's callback is an inline arrow that only writes state; an effect on that state sends the request. `apps/web/src/keepalive-source.test.ts` scans every browser source file and refuses anything else, so a new timer or request means the whole web unit suite, not the touched module's tests (POLY-219, POLY-225).
-- A changing request to `/api/v1` with no body still sends `{}` as JSON: `apps/web/src/hooks.server.ts` answers 415 before the route runs. DELETE is the exception. A mocked fetch does not show it; check one real answer (POLY-204).
+- A changing request to `/api/v1` with no body still sends `{}` as JSON: `apps/web/src/hooks.server.ts` answers 415 `unsupported_media_type` before the route runs. DELETE is the exception. A mocked fetch does not show it; check one real answer (POLY-204).
 - Load data never carries the request's clock: two loads of one page then differ, and the tests that compare two loads go red. The server writes the finished words (POLY-226).
-- A calendar-day word rendered on the server comes out in the server's zone, and hydration does not rewrite it. Match the zones in the e2e, or render the day in the browser (POLY-221).
 - A button that changes from a warning to "save anyway" in place is passed by a double click. Ignore a confirm within 600 ms and a click with `event.detail >= 2` (POLY-192, a blocking security finding).
 - A field the server refuses, not cuts, carries no `maxlength`: a paste would be cut silently. A drawing may carry one; do not copy it (POLY-192).
 
@@ -41,5 +40,5 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 - `--repeat-each` on a spec that creates named rows collides with itself on one database. Use separate single-worker runs (POLY-218).
 - macOS has no `timeout` command: a backgrounded `timeout 600 …` exits 0 having run nothing (POLY-218).
 - A scratch spec written into the e2e folder while a suite run is starting is collected into that run (POLY-218).
-- `pnpm exec tsc` in `apps/web` reports false errors on Svelte imports; the typecheck is `pnpm -r typecheck` (POLY-304).
+- `pnpm exec tsc` in `apps/web` reports false errors on Svelte imports; the typecheck is `pnpm -r typecheck` (recorded on POLY-306: during POLY-304 it printed TS2614 on two `*.svelte` imports the real typecheck passes).
 - Real-route shots catch what stub shots miss: take them before saying a screen is done (POLY-225: labels from two sources, raw enum words).

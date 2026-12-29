@@ -34,3 +34,8 @@ Plan (work-issue, one session). Expected risk: `high` (gate: `.claude/` and `tes
 - Sources: `.claude/agent-memory/frontend-lead/` and `ux-designer/` notes that name an issue, and POLY-304's review. Each mechanism was grepped in the tree before it was written down. Notes about worktrees and hand-offs are left out: the one-session loop has neither.
 - The tests were written with the text: the text is the change.
 - Estimate: 40 minutes, $10.
+
+### @team-lead — 2026-12-28
+
+Gap recorded from POLY-304 (this session): `pnpm exec tsc --noEmit -p .` run in `apps/web` printed TS2614 on `*.svelte` named imports (`category-picker.ssr.test.ts`, `entities/api.ts`); `pnpm -r typecheck` on the same tree was clean. The check for a screen change is `pnpm -r typecheck`.
+First read (reviewer-306, e275196c2): one blocking, the tsc line cited POLY-304, which holds no such record. Fixed: recorded here and cited as such. The POLY-221 zone line is dropped: its source note says it was not checked against the code. The lead sentence's uncited rule is dropped. The test now checks every cited issue is in the tracker and that the five cited names are in both the skill and the file.
