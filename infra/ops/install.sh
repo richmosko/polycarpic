@@ -68,7 +68,10 @@ git_to() { # file, git arguments
   repo_git "$@" > "$out" || rc=$?
   [ "$rc" = 0 ] || git_failed "$rc" "$1"
 }
-sha256_stdin() { if command -v sha256sum > /dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }
+sha256_stdin() { # prints the hash only when the tool exits 0: a pipe into cut would hide its status (POLY-287)
+  line=$(if command -v sha256sum > /dev/null 2>&1; then sha256sum; else shasum -a 256; fi) || return 1
+  printf '%s\n' "${line%% *}"
+}
 git_hash() { # git arguments; sets $hash to the SHA-256 of git's output
   # fd 3 carries git's status past the pipe; it is written before the hash tool sees the end of its input, so it is the first line
   both=$({ { rc=0; repo_git "$@" 3>&- || rc=$?; echo "$rc" >&3; } | sha256_stdin || true; } 3>&1)
@@ -89,7 +92,8 @@ tar_hash=$hash
 
 # The box's checker is part of the ssh command: never a file, never read from this machine's temp folder or from the box. It reads stdin (64 MiB at
 # most), and exits 5 unless its SHA-256 is the one git gave. The text holds no single quote: it is sent inside a pair.
+# An install_box.py killed by signal N has returncode -N there; the checker exits 128+N, as a shell would (POLY-287).
 check='import hashlib,pathlib,subprocess,sys; d=sys.stdin.buffer.read(1<<26); n,want,p=sys.argv[1:4]; got=hashlib.sha256(d).hexdigest(); got==want or (sys.stderr.write("install.sh: the box refused %s: its sha256 is %s, git has %s; nothing was run or unpacked\n"%(n,got,want)),sys.exit(5));'
 incoming=/opt/polycarpic/.incoming
 ssh_run "sudo install -d -m 0700 $incoming && sudo /usr/bin/python3 -I -c '$check pathlib.Path(p).write_bytes(d)' install_box.py $box_hash $incoming/install_box.py" < "$tmp/install_box.py"
-ssh_run "sudo /usr/bin/python3 -I -c '$check sys.exit(subprocess.run([\"/usr/bin/python3\",\"-I\",p]+sys.argv[4:],input=d).returncode)' bundle.tar $tar_hash $incoming/install_box.py $id $host" < "$tmp/bundle.tar"
+ssh_run "sudo /usr/bin/python3 -I -c '$check r=subprocess.run([\"/usr/bin/python3\",\"-I\",p]+sys.argv[4:],input=d).returncode; sys.exit(128-r if r<0 else r)' bundle.tar $tar_hash $incoming/install_box.py $id $host" < "$tmp/bundle.tar"

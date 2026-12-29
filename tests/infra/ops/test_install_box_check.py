@@ -175,12 +175,12 @@ class BoxCheck(unittest.TestCase):
         import signal
         for sig in (signal.SIGTERM, signal.SIGKILL):
             with self.subTest(sig.name):
+                self.clear_log()
                 (self.repo / "infra" / "ops" / "install_box.py").write_text("import os\nos.kill(os.getpid(), %d)\n" % sig)
                 self.git("commit", "-q", "-am", "an installer killed by %s" % sig.name)
                 rc, out, err = self.install()
                 self.assertEqual(len(self.lines("ran")), 1, "the installer did not start: this test would prove nothing")
                 self.assertEqual(rc, 128 + sig, out + err)
-                self.clear_log()
 
     # --- a swap during the ssh window
 
