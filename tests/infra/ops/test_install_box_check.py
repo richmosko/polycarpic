@@ -85,9 +85,9 @@ class BoxCheck(unittest.TestCase):
         path.write_text(text)
         os.chmod(str(path), 0o755)
 
-    def install(self, *args, tmpdir=None, path=None):
+    def install(self, *args, tmpdir=None, path=None, shell="bash"):
         env = dict(os.environ, **ti.ENV_GIT, PATH=path or "%s:%s" % (self.bin, os.environ["PATH"]), LOG=str(self.log), SWAP=str(self.swap), BOX=str(self.box), BOXBIN=str(self.boxbin), TMPDIR=str(tmpdir or self.tmp))
-        p = subprocess.run([shutil.which("bash"), "infra/ops/install.sh", HOST] + list(args), cwd=str(self.repo), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        p = subprocess.run([shutil.which(shell), "infra/ops/install.sh", HOST] + list(args), cwd=str(self.repo), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         return p.returncode, p.stdout, p.stderr
 
     # what git holds, read here and not through install.sh
@@ -312,10 +312,16 @@ class BoxCheck(unittest.TestCase):
     def test_a_hash_tool_that_prints_the_right_hash_and_exits_non_zero_stops_before_any_ssh(self):  # ruling 2, POLY-287
         for name in ("sha256sum", "shasum"):
             self.script(self.bin / name, '#!/bin/sh\n"%s" -c "import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest() + chr(32) * 2 + chr(45))"\nexit 3\n' % sys.executable)
-        rc, out, err = self.install()
-        self.assertEqual(self.commands(), [], "ssh was called although the hash tool failed")
-        self.assertNotEqual(rc, 0)
-        self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: could not take the sha256")], err)
+        for shell in ("bash", "sh"):  # sh is what the operator's #!/bin/sh gives: dash on the CI runner
+            with self.subTest(shell):
+                rc, out, err = self.install(shell=shell)
+                self.assertEqual(self.commands(), [], "ssh was called although the hash tool failed")
+                self.assertEqual(rc, 1, out + err)
+                self.assertTrue([l for l in err.splitlines() if l.startswith("install.sh: could not take the sha256")], err)
+
+    def test_under_sh_unaltered_files_install(self):  # POLY-287: every other test here starts install.sh with bash
+        self.assert_installed(self.install(shell="sh"))
+        self.assertTrue(self.lines("hashed"), "install.sh ran no hash tool")
 
     def test_a_bad_hash_of_the_bundle_alone_stops_before_the_first_ssh(self):  # ruling 2: both are checked before session 1
         want = sha(self.installer())
