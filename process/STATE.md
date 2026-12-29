@@ -15,15 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Seat notices: open review notes
-- **Issue:** POLY-305 (cairn)
-- **Milestone:** POLY-M2
-- **Branch:** `feature/poly-305-seat-notice-follow-ups`
-- **Started:** 2026-12-29
-- **Goal:** the seat notices' stored rows are guarded by the table's own policy, the reader checks a removal's subject, invitation lines keep their place, and a member is told of their own role change.
-- **Status:** In Progress
+_None. POLY-305 (Seat notices: open review notes) merged 2026-12-29 via PR [#312](https://github.com/richmosko/polycarpic/pull/312) — SECURITY 1.85.0, ARCH 1.79.0, DESIGN 0.74.0; no follow-ups filed._
 
-- **Next:** product or infra issues under `/work-issue`, with domain skills written as gaps show (POLY-282); POLY-283 waits for POLY-282; POLY-257 waits for the Principal's names.
+- **Next:** the architecture and scope-check skills as their own issue (POLY-282), then POLY-284, POLY-283, POLY-285 and POLY-302 to close POLY-S; POLY-257 waits for the Principal's names.
 
 ## Releases
 

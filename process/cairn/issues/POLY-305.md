@@ -1,14 +1,14 @@
 ---
 id: POLY-305
 title: Seat notices: open review notes
-status: in-progress
+status: done
 milestone: POLY-M2b
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/312
 created: 2026-12-28
 updated: 2026-12-29
 ---
@@ -68,3 +68,7 @@ Estimate: 150 minutes, $45.
 ### @team-lead — 2026-12-29
 
 Ruling by the Principal, 2026-12-29: "A". The question put: a notice that a member joined or changed role stays readable in the table, by the seated member it was written for, after the member it names has left (entity id, user id, role, no name). Options: A accept it as a recorded risk (recommended); B the removal trigger deletes those rows in this pull request; C the same in a follow-up issue. A is recorded as a risk row in SECURITY.
+
+### @team-lead — 2026-12-29
+
+PR opened: https://github.com/richmosko/polycarpic/pull/312. Closes when it merges.
