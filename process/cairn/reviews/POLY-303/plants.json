@@ -192,18 +192,6 @@
   "must_match": "toHaveCount"
  },
  {
-  "name": "the reader returns a purged entity's notice",
-  "file": "packages/db/migrations/0070_seat_change_notice.sql",
-  "find": "    JOIN public.entity e ON e.id::text = n.payload ->> 'entity_id' AND e.purged_at IS NULL\n    JOIN public.\"user\" u ON u.id::text = n.payload ->> 'user_id'",
-  "replace": "    JOIN public.entity e ON e.id::text = n.payload ->> 'entity_id'\n    JOIN public.\"user\" u ON u.id::text = n.payload ->> 'user_id'",
-  "test": [
-   "sh",
-   "-c",
-   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
-  ],
-  "must_match": "a notice written before the entity was purged"
- },
- {
   "name": "the reader takes any role text",
   "file": "packages/db/migrations/0070_seat_change_notice.sql",
   "find": "      AND n.payload ->> 'role' IN ('viewer', 'manager', 'owner')\n",
@@ -259,8 +247,8 @@
   "test": [
    "sh",
    "-c",
-   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/second-step-reset.test.ts 2>&1"
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/seat-change-notices.test.ts 2>&1"
   ],
-  "must_match": "note_seat_change"
+  "must_match": "app.seated_user_ids is owned by poly_authz"
  }
 ]

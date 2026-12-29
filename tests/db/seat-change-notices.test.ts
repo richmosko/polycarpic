@@ -221,9 +221,9 @@ describe('who reads a seat notice', () => {
 });
 
 describe('the new functions', () => {
-  it('app.seated_user_ids is owned by poly_authz with EXECUTE for poly_govern alone; app.note_seat_change is owned by poly_govern with EXECUTE for no login role; both are definers with an empty search_path [red if: either is granted wider]', () => {
+  it('app.seated_user_ids is owned by poly_authz with EXECUTE for poly_govern alone; app.note_seat_change is owned by poly_govern with EXECUTE for no other role, the table owner included; both are definers with an empty search_path [red if: either is granted wider]', () => {
     const got = must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig @> ARRAY['search_path=""'], false),
-        coalesce((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY 1) FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner AND pg_get_userbyid(a.grantee) <> 'poly_owner'), '')
+        coalesce((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY 1) FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner), '')
       FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('seated_user_ids', 'note_seat_change') ORDER BY p.proname`, db).rows;
     expect(got).toEqual([['note_seat_change', 'poly_govern', 't', 't', ''], ['seated_user_ids', 'poly_authz', 't', 't', 'poly_govern']]);
   });
