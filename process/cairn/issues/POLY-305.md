@@ -1,16 +1,16 @@
 ---
 id: POLY-305
 title: Seat notices: open review notes
-status: backlog
+status: in-progress
 milestone: POLY-M2b
 parent: null
 blocked_by: []
-assignee: null
+assignee: team-lead
 labels: []
 priority: null
 pr: null
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Notes the two reviewers of POLY-303 (PR #306) left open. None is usable by an attacker today; each is a gap in a test, a second layer, or a statement in SECURITY.
@@ -25,3 +25,42 @@ Notes the two reviewers of POLY-303 (PR #306) left open. None is usable by an at
 - [ ] SECURITY has a threat row and a control for the seat-change notices.
 - [ ] The Principal rules whether a member whose role changed is told of it themselves.
 - [ ] The built line's icon matches the drawing.
+
+## Comments
+
+### @team-lead — 2026-12-29
+
+Ruling by the Principal, 2026-12-29 ("A"): a member whose role changed is told of it themselves. The notice reads "Your role in <entity> changed from X to Y."
+
+### @team-lead — 2026-12-29
+
+Ruling by the Principal, 2026-12-29 ("A"): seat notices may not push an owner's invitation notices out of the list. Unread invitation lines always appear; seat lines fill the remaining places, newest first.
+
+### @team-lead — 2026-12-29
+
+Plan (work-issue, one session). Started on the Principal's two rulings of 2026-12-29, recorded above.
+
+Premise checked against the tree: `0070` writes the seat rows with `entity_id` NULL, so `notification_select` (0043) tests only the recipient; `app.my_notices()` takes a removal's subject from the payload alone; one `LIMIT 20` covers both branches; `membership_10_gate_owner_changes` locks the entity for a direct UPDATE or DELETE by `poly_app`, but a seat written by `poly_govern` locks nothing, so the trigger has to; the panel picks the tick for `joined` and `offer_accepted` only, and the drawing (`docs/DESIGN/styled-screens/entities-access.html:2323`) has it on all four seat lines.
+
+One migration, `0071`. Criteria and their tests (`tests/db/seat-change-notices.test.ts` unless named):
+1. Stored rows carry `entity_id`; `notification_select` and `notification_update` hide a seat row from a locked recipient, from a recipient with no seat (the three lines about others), and after thirty days (a removal and the access-ended line). Existing rows are backfilled. Tests: direct reads of `public.notification` as `poly_app`, locked, removed, seated.
+2. The reader shows a removal line or an access-ended line only when the audit trail holds `membership.removed` for that entity and user. Test: a planted row about a stranger beside a real one.
+3. Ruling A: unread invitation lines are chosen first, seat lines fill the rest, and the list is still shown newest first. Test: three unread invitation lines under twenty-five newer seat lines.
+4. The trigger takes a per-entity advisory lock before it reads the seats. Test: a seat held open in one session, a removal in another; the one who joined reads the removal.
+5. `tests/db/replaced-definers.test.ts`: every condition of the 0043 body is in the live `app.my_notices()`, with its definer, search path, owner and grants.
+6. SECURITY: a threat row and a control for the seat notices.
+7. Ruling A: the member whose role changed gets their own row; the reader returns kind `own_role_changed` with the old role in a new `from_role` column; the line reads "Your role in <entity> changed from X to Y." Tests here and in `apps/web/src/lib/notifications/notices.test.ts`.
+8. The icon is chosen in `notices.ts` (`noticeIcon`), a tick for every seat line; tested there.
+
+Files: `packages/db/migrations/0071_*.sql` and its snapshot and journal, `packages/db/sql/definers.json`, `packages/tenancy/src/offers.ts`, `apps/web/src/lib/api/schemas.ts`, `openapi.json`, `apps/web/src/lib/notifications/{notices.ts,notices.test.ts,NotificationsPanel.svelte}`, the two test files above, the pins a new migration moves, `docs/SECURITY`, `docs/ARCH`, `docs/DESIGN`.
+Expected risk: `high` (migrations, tenancy, `docs/SECURITY/`). Two reviewers on Fable, the second briefed from the security brief. The merge needs the Principal's word.
+
+Decisions taken:
+- `app.my_notices()` gains a column, so it is dropped and created again in the same transaction, with the same owner and grant. A running older web image selects by name and ignores the new column.
+- The actor is still not told of a change they made themselves, so an owner who changes their own role gets no line.
+- `poly_govern` gains SELECT on `audit_event (entity_id)` and a policy for `membership.removed` rows only; that is the proof a removal's subject held a seat. Stated in SECURITY.
+- The advisory lock is per entity and held to the end of the transaction. Two sign-ups that each accept invitations to the same two entities in opposite order at the same instant can deadlock; Postgres ends one and it is retried. Stated in ARCH.
+- A joined or role-changed row about a member who has since left stays readable in the table by a seated member (ids and a role, no name); the reader hides it. Stated in SECURITY.
+- The box: a migration, applied by the deploy. No `install.sh`.
+
+Estimate: 150 minutes, $45.
