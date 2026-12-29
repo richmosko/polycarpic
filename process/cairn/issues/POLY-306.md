@@ -1,14 +1,14 @@
 ---
 id: POLY-306
 title: Frontend skill, second slice of the domain skills
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/308
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -19,9 +19,9 @@ POLY-282 stays open for the other domains.
 
 ## Acceptance criteria
 
-- [ ] `.claude/skills/frontend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record.
-- [ ] Every repository file the skill names exists, and each name it cites inside a file is still there, checked by a test.
-- [ ] The skill counts as used only after a real issue loads it.
+- [x] `.claude/skills/frontend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record. — tests/workflow/test_poly306_frontend_skill.py: test_it_is_named_for_its_folder_and_says_when_to_use_it, test_it_is_within_the_size_budget_and_has_gotchas, test_every_rule_cites_the_issue_it_came_from, test_every_issue_it_cites_is_in_the_tracker
+- [x] Every repository file the skill names exists, and each name it cites inside a file is still there, checked by a test. — tests/workflow/test_poly306_frontend_skill.py: test_every_file_it_names_exists, test_the_names_it_cites_inside_a_file_are_still_there
+- [ ] The skill counts as used only after a real issue loads it. — deferred to POLY-305
 
 ## Comments
 
@@ -39,3 +39,7 @@ Plan (work-issue, one session). Expected risk: `high` (gate: `.claude/` and `tes
 
 Gap recorded from POLY-304 (this session): `pnpm exec tsc --noEmit -p .` run in `apps/web` printed TS2614 on `*.svelte` named imports (`category-picker.ssr.test.ts`, `entities/api.ts`); `pnpm -r typecheck` on the same tree was clean. The check for a screen change is `pnpm -r typecheck`.
 First read (reviewer-306, e275196c2): one blocking, the tsc line cited POLY-304, which holds no such record. Fixed: recorded here and cited as such. The POLY-221 zone line is dropped: its source note says it was not checked against the code. The lead sentence's uncited rule is dropped. The test now checks every cited issue is in the tracker and that the five cited names are in both the skill and the file.
+
+### @team-lead — 2026-12-28
+
+PR opened: https://github.com/richmosko/polycarpic/pull/308. Closes when it merges. Criterion 3 is deferred to POLY-305, the next issue that changes a screen.
