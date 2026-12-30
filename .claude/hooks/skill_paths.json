@@ -1,6 +1,14 @@
 {
   "_doc": "POLY-310. skills: an edit to a file matching paths (and no except) needs that skill loaded in the session, by a Skill tool call. A file needs every skill it matches. ** crosses folders, * does not. no_edit_paths: every other skill, with the reason it guards no edit. tests/workflow/test_skill_hooks.py fails when a skill folder is in neither list.",
   "skills": {
+    "architecture": {
+      "paths": [
+        "packages/db/migrations/**",
+        "packages/db/sql/**",
+        "packages/db/src/schema/**",
+        "layers.json"
+      ]
+    },
     "backend": {
       "paths": [
         "packages/**",
