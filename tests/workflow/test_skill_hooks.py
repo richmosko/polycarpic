@@ -1,0 +1,169 @@
+"""POLY-310: two hooks make work-issue's "load the domain skill" step mechanical.
+skill_use_log.py (PostToolUse on Skill) appends one line per skill use; skill_guard.py
+(PreToolUse on Edit, Write, NotebookEdit) refuses an edit to a mapped path until every
+skill mapped to it has a line for this session. Both pass on anything unexpected: a
+broken hook must never stop all edits."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import workflow_helpers
+
+ROOT = workflow_helpers.REPO_ROOT
+HOOKS = ROOT / ".claude" / "hooks"
+LOG_HOOK = HOOKS / "skill_use_log.py"
+GUARD = HOOKS / "skill_guard.py"
+MAP = HOOKS / "skill_paths.json"
+SKILLS = ROOT / ".claude" / "skills"
+
+
+def run(hook: Path, payload, log: Path) -> subprocess.CompletedProcess:
+    data = payload if isinstance(payload, str) else json.dumps(payload)
+    env = dict(os.environ, SKILL_USE_LOG=str(log))
+    return subprocess.run(["python3", str(hook)], input=data, capture_output=True, text=True, env=env)
+
+
+def used(log: Path, session: str, skill: str) -> None:
+    r = run(LOG_HOOK, {"session_id": session, "tool_name": "Skill", "tool_input": {"skill": skill}}, log)
+    assert r.returncode == 0, r.stderr
+
+
+def edit(path: str, session: str = "s1", tool: str = "Edit") -> dict:
+    key = "notebook_path" if tool == "NotebookEdit" else "file_path"
+    return {"session_id": session, "tool_name": tool, "tool_input": {key: str(ROOT / path)}}
+
+
+class SkillHookCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.log = Path(self.tmp.name) / "skill-use.jsonl"
+
+    def lines(self) -> list[dict]:
+        if not self.log.exists():
+            return []
+        return [json.loads(x) for x in self.log.read_text().splitlines() if x.strip()]
+
+
+class SkillUseLogTests(SkillHookCase):
+    def test_a_skill_call_appends_one_line(self):
+        used(self.log, "s1", "backend")
+        used(self.log, "s1", "testing")
+        got = self.lines()
+        self.assertEqual([(x["session"], x["skill"]) for x in got], [("s1", "backend"), ("s1", "testing")], "log lines")
+        self.assertRegex(got[0]["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", "log time is UTC")
+
+    def test_other_tools_and_bad_input_append_nothing(self):
+        for payload in ({"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls"}}, "not json",
+                        {"session_id": "s1", "tool_name": "Skill"}, {"tool_name": "Skill", "tool_input": {"skill": "backend"}},
+                        {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "a\nb"}}):
+            self.assertEqual(run(LOG_HOOK, payload, self.log).returncode, 0, "log hook never fails")
+        self.assertEqual(self.lines(), [], "nothing logged")
+
+    def test_a_log_that_cannot_be_written_does_not_fail_the_call(self):
+        r = run(LOG_HOOK, {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "backend"}}, Path(self.tmp.name))
+        self.assertEqual(r.returncode, 0, "unwritable log")
+
+
+class SkillGuardTests(SkillHookCase):
+    def test_a_mapped_path_is_refused_until_its_skill_is_loaded(self):
+        r = run(GUARD, edit("packages/ledger/src/post.ts"), self.log)
+        self.assertEqual(r.returncode, 2, "backend edit refused")
+        self.assertIn("backend", r.stderr, "names the skill")
+        self.assertIn("Skill tool", r.stderr, "says how")
+        self.assertNotIn("frontend", r.stderr, "names only the missing skill")
+        used(self.log, "s1", "backend")
+        self.assertEqual(run(GUARD, edit("packages/ledger/src/post.ts"), self.log).returncode, 0, "backend edit passes once loaded")
+
+    def test_another_sessions_load_does_not_count(self):
+        used(self.log, "s2", "backend")
+        self.assertEqual(run(GUARD, edit("packages/ledger/src/post.ts"), self.log).returncode, 2, "other session's line")
+
+    def test_a_path_under_two_skills_needs_both(self):
+        used(self.log, "s1", "backend")
+        r = run(GUARD, edit("packages/ledger/src/post.test.ts"), self.log)
+        self.assertEqual(r.returncode, 2, "test under packages needs testing too")
+        self.assertIn("testing", r.stderr, "names testing")
+        self.assertNotIn("backend", r.stderr, "backend already loaded")
+        used(self.log, "s1", "testing")
+        self.assertEqual(run(GUARD, edit("packages/ledger/src/post.test.ts"), self.log).returncode, 0, "both loaded")
+
+    def test_the_web_app_splits_between_frontend_and_backend(self):
+        used(self.log, "s1", "frontend")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/notifications/NotificationsPanel.svelte"), self.log).returncode, 0, "screen needs frontend only")
+        for path in ("apps/web/src/lib/server/db.ts", "apps/web/src/lib/api/schemas.ts", "apps/web/src/routes/api/v1/offers/+server.ts"):
+            r = run(GUARD, edit(path), self.log)
+            self.assertEqual(r.returncode, 2, f"server path {path} needs backend")
+            self.assertIn("backend", r.stderr, f"server path {path} names backend")
+        used(self.log, "s1", "backend")
+        r = run(GUARD, edit("apps/web/src/routes/+layout.svelte", session="s3"), self.log)
+        self.assertEqual(r.returncode, 2, "screen without frontend")
+        self.assertIn("frontend", r.stderr, "screen names frontend")
+        self.assertNotIn("backend", r.stderr, "screen does not name backend")
+
+    def test_tests_need_the_testing_skill_on_each_edit_tool(self):
+        for tool, path in (("Edit", "tests/db/offers.test.ts"), ("Write", "tests/workflow/test_new.py"), ("NotebookEdit", "tests/notes.ipynb"),
+                           ("Write", "apps/web/tests/e2e/shell.spec.ts"), ("Edit", "scripts/cairn/tests/test_x.py")):
+            r = run(GUARD, edit(path, tool=tool), self.log)
+            self.assertEqual(r.returncode, 2, f"{tool} {path} refused")
+            self.assertIn("testing", r.stderr, f"{tool} {path} names testing")
+
+    def test_unmapped_paths_bad_input_and_other_tools_pass(self):
+        for payload in (edit("docs/ARCH/index.html"), edit("process/STATE.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
+                        {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/tmp/elsewhere/packages/x.ts"}},
+                        {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "echo > packages/x.ts"}},
+                        "not json", {"session_id": "s1", "tool_name": "Edit"}, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": 7}},
+                        {"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / "docs/x.md")}}):
+            r = run(GUARD, payload, self.log)
+            self.assertEqual(r.returncode, 0, f"passes: {str(payload)[:80]} {r.stderr}")
+
+    def test_a_relative_path_is_read_against_the_checkout(self):
+        r = run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "packages/ledger/src/post.ts"}, "cwd": str(ROOT)}, self.log)
+        self.assertEqual(r.returncode, 2, "relative path refused")
+
+    def test_a_broken_log_line_is_skipped_not_fatal(self):
+        self.log.write_text('garbage\n{"session": "s1"}\n[1]\n')
+        used(self.log, "s1", "backend")
+        self.assertEqual(run(GUARD, edit("packages/ledger/src/post.ts"), self.log).returncode, 0, "good line after bad ones")
+
+
+class SkillMapTests(unittest.TestCase):
+    def setUp(self):
+        self.map = json.loads(MAP.read_text())
+        self.dirs = {p.parent.name for p in SKILLS.glob("*/SKILL.md")}
+
+    def test_every_named_skill_exists(self):
+        named = set(self.map["skills"]) | set(self.map["no_edit_paths"])
+        self.assertEqual(named - self.dirs, set(), "map names a skill with no SKILL.md")
+
+    def test_every_skill_folder_is_placed(self):
+        named = set(self.map["skills"]) | set(self.map["no_edit_paths"])
+        self.assertEqual(self.dirs - named, set(), "a skill is in neither list: give it paths, or a reason it guards no edit")
+        self.assertEqual(set(self.map["skills"]) & set(self.map["no_edit_paths"]), set(), "a skill is in both lists")
+
+    def test_every_mapped_skill_has_a_path_and_every_other_a_reason(self):
+        for name, entry in self.map["skills"].items():
+            self.assertTrue(entry.get("paths"), f"{name} has no path")
+        for name, reason in self.map["no_edit_paths"].items():
+            self.assertGreater(len(reason.strip()), 10, f"{name} has no reason")
+
+    def test_the_domain_skills_guard_edits(self):
+        self.assertLessEqual({"backend", "frontend", "testing"}, set(self.map["skills"]), "domain skills mapped")
+
+
+class MetricsSyncTests(unittest.TestCase):
+    def test_the_sync_script_commits_the_skill_use_log(self):
+        text = (SKILLS / "work-issue" / "scripts" / "metrics_sync.sh").read_text()
+        both = [x for x in text.splitlines() if "test-runs.jsonl" in x and "token-usage.jsonl" in x]
+        self.assertGreaterEqual(len(both), 3, "the status, add and commit lines")
+        for line in both:
+            self.assertIn("skill-use.jsonl", line, "every line that names the two logs names the third")
+
+
+if __name__ == "__main__":
+    unittest.main()
