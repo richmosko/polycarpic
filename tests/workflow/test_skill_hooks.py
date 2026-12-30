@@ -59,7 +59,7 @@ class SkillUseLogTests(SkillHookCase):
         self.assertRegex(got[0]["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", "log time is UTC")
 
     def test_other_tools_and_bad_input_append_nothing(self):
-        for payload in ({"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls"}}, "not json",
+        for payload in ({"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls", "skill": "backend"}}, "not json",
                         {"session_id": "s1", "tool_name": "Skill"}, {"tool_name": "Skill", "tool_input": {"skill": "backend"}},
                         {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "a\nb"}}):
             self.assertEqual(run(LOG_HOOK, payload, self.log).returncode, 0, "log hook never fails")
@@ -100,7 +100,8 @@ class SkillGuardTests(SkillHookCase):
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"server path {path} needs backend")
             self.assertIn("backend", r.stderr, f"server path {path} names backend")
-        used(self.log, "s1", "backend")
+        used(self.log, "s4", "backend")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/server/db.ts", session="s4"), self.log).returncode, 0, "server path needs backend only")
         r = run(GUARD, edit("apps/web/src/routes/+layout.svelte", session="s3"), self.log)
         self.assertEqual(r.returncode, 2, "screen without frontend")
         self.assertIn("frontend", r.stderr, "screen names frontend")
@@ -130,6 +131,8 @@ class SkillGuardTests(SkillHookCase):
         self.log.write_text('garbage\n{"session": "s1"}\n[1]\n')
         used(self.log, "s1", "backend")
         self.assertEqual(run(GUARD, edit("packages/ledger/src/post.ts"), self.log).returncode, 0, "good line after bad ones")
+        # a reader that gives up on the bad lines would pass everything: the guard fails open on an error
+        self.assertEqual(run(GUARD, edit("tests/db/offers.test.ts"), self.log).returncode, 2, "still refuses after bad lines")
 
 
 class SkillMapTests(unittest.TestCase):

@@ -20,7 +20,7 @@ Split from POLY-285 (which stays blocked by POLY-283 for the size budgets and tr
 - [ ] A PostToolUse hook on the Skill tool appends one line per skill use (time, session, skill) to the metrics branch's skill-use log, and metrics_sync pushes it.
 - [ ] A PreToolUse hook on Edit, Write and NotebookEdit refuses an edit to a mapped path until each skill mapped to that path has a line in the log for this session, and names the skill to load.
 - [ ] The map of paths to skills is one data file, and a test fails when it names a skill that does not exist or a domain skill has no path.
-- [ ] An unmapped path, a broken input or a missing log never blocks an edit.
+- [ ] An unmapped path, a path outside the checkout or a broken input never blocks an edit.
 - [ ] The settings lines are handed to the Principal as one command; nothing in this pull request edits a settings file.
 - [ ] work-issue step 3 says what the guard does and does not catch (a write made from the shell is not caught).
 
