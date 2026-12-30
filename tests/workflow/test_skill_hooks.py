@@ -157,12 +157,42 @@ class SkillMapTests(unittest.TestCase):
 
 
 class MetricsSyncTests(unittest.TestCase):
-    def test_the_sync_script_commits_the_skill_use_log(self):
-        text = (SKILLS / "work-issue" / "scripts" / "metrics_sync.sh").read_text()
-        both = [x for x in text.splitlines() if "test-runs.jsonl" in x and "token-usage.jsonl" in x]
-        self.assertGreaterEqual(len(both), 3, "the status, add and commit lines")
-        for line in both:
-            self.assertIn("skill-use.jsonl", line, "every line that names the two logs names the third")
+    SYNC = SKILLS / "work-issue" / "scripts" / "metrics_sync.sh"
+
+    def sync(self, present: list[str]) -> tuple[subprocess.CompletedProcess, str]:
+        # a throwaway repository with a metrics worktree, an origin to push to, and only the logs named
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        top, origin = Path(tmp.name) / "repo", Path(tmp.name) / "origin.git"
+        git = lambda *a, cwd=top: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=cwd, check=True, capture_output=True, text=True)
+        subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+        top.mkdir()
+        git("init", "-q", "-b", "main")
+        git("commit", "-q", "--allow-empty", "-m", "root")
+        git("remote", "add", "origin", str(origin))
+        git("branch", "metrics")
+        git("push", "-q", "origin", "metrics")
+        m = top / "process" / "cairn" / "metrics"
+        m.parent.mkdir(parents=True)
+        git("worktree", "add", "-q", str(m), "metrics")
+        git("config", "user.name", "t")
+        git("config", "user.email", "t@example.invalid")
+        for name in present:
+            (m / name).write_text('{"n": 1}\n')
+        r = subprocess.run(["bash", str(self.SYNC)], cwd=top, capture_output=True, text=True)
+        pushed = subprocess.run(["git", "--git-dir", str(origin), "ls-tree", "--name-only", "metrics"], capture_output=True, text=True).stdout
+        return r, pushed
+
+    def test_the_sync_pushes_the_skill_use_log(self):
+        r, pushed = self.sync(["test-runs.jsonl", "token-usage.jsonl", "skill-use.jsonl"])
+        self.assertTrue(r.stdout.startswith("synced "), f"sync answer: {r.stdout}{r.stderr}")
+        self.assertIn("skill-use.jsonl", pushed, "skill-use log pushed")
+        self.assertIn("test-runs.jsonl", pushed, "timings pushed")
+
+    def test_the_sync_runs_before_any_skill_was_logged(self):
+        r, pushed = self.sync(["test-runs.jsonl", "token-usage.jsonl"])
+        self.assertTrue(r.stdout.startswith("synced "), f"sync with no skill-use log: {r.stdout}{r.stderr}")
+        self.assertIn("token-usage.jsonl", pushed, "token records pushed without the skill-use log")
 
 
 if __name__ == "__main__":
