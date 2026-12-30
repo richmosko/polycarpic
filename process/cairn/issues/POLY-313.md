@@ -53,3 +53,31 @@ Estimate: 90 minutes, about $25.
 ### @team-lead — 2026-12-30
 
 Principal's decision, 2026-12-30 (option E), on U+FE0F in account names: "E". The mark is allowed only after a symbol that changes appearance with it (an emoji whose default drawing is the plain symbol, such as U+2708 or U+2764) and inside a keycap. It is refused everywhere else, including after an emoji that already draws as an emoji (U+1F3E6), so a name has no identical twin that differs by the mark. This replaces criterion 1's "U+FE00 to U+FE0F" for U+FE0F alone; U+FE00 to U+FE0E are refused everywhere. Known remainder, told to the Principal: on a device whose font draws the plain symbol and the emoji the same, the two could pass as twins.
+
+### @team-lead — 2026-12-30
+
+Criterion 4: every place that writes out a set of refused characters, found by `grep -rnE 'u202a|u202A|u200b|\\p\{Cc\}' packages apps/web/src tests --include=*.ts --include=*.sql` and read one by one.
+
+Changed, and pinned equal by `packages/ledger/src/account-name.test.ts` ("the copies of the rule are one rule"):
+- `packages/db/migrations/0072_account_name_invisibles.sql`: the CHECK and the count.
+- `packages/ledger/src/chart.ts`: `NAME_CONTROLS`, `NAME_BARE_MARK` (account create and rename).
+- `apps/web/src/lib/api/schemas.ts`: `custodialText` (a custodial account's name and institution; the sub-account names are built from them).
+- `packages/import/src/link.ts`: `INSTITUTION_REFUSED`, `INSTITUTION_BARE_MARK` (a provider's institution is stripped to what `custodialText` accepts).
+
+Left as they are, with the reason:
+- `provider_account_institution_name_check` (0064): narrower than the strip above it. The strip is the writer; the CHECK is the floor for another writer. Widening it is a second constraint swap with its own count, and the value never becomes an account name without passing `custodialText`.
+- `TEXT_CONTROLS` (`packages/db/src/schema/ledger.ts:11`) and `BANK_TEXT_CONTROLS` (`schema/import.ts:13`), the provider category checks of 0049 and 0066, `packages/import/src/text.ts`: descriptions, memos and bank category text. They are shown as text beside an account, never as an account's name, and the look-alike this issue closes is between two accounts.
+- The name strips in the mail and notice functions (0043, 0044, 0069 to 0071): they strip entity and person names for display. Widening the exporter-name strip is its own item on POLY-245.
+- Entity names and person names: not account names; not in this issue.
+
+Criterion 5: the architecture skill on its first use.
+- Used, and held: "the latest body" search, applied to the constraint (0063 is the latest; no later migration names it). "A data step": no row is written, so no deferred event; said in the migration's header. "Work every CHECK by hand with NULL": `name` is NOT NULL, said in the header. The checklist's question 2 (count as the owner with FORCE off, bracketed) shaped the count block.
+- Missing: nothing in the skill says a rule that also lives in app code must be found in every copy. The plan listed two copies; the reviewers found a third (`link.ts`). Added to the skill's Gotchas with this issue.
+- Missing: a migration test that expects a raised message must match a value in it. `migrate` prints the failed statement's own text, placeholder included, so a bare match passes with the guard gone (a plant survived on this). Added to the testing skill's Gotchas.
+- Wrong: none found.
+
+Review notes not taken, with the reason:
+- A name holding one of these characters stored between this merge and the deploy stops the migration with a count. Same shape as 0063. Staging is read for such names before the merge is asked.
+- During a rollout, an old app copy with the new constraint answers 500 for such a name until the new image serves. The window is one deploy; the migrator and the app ship in one image.
+- `createCustodialAccount` checks length only; the route schema holds the character rule on that path. Unchanged by this issue; the CHECK is the floor.
+- Still possible look-alikes, told to the Principal: a font that draws a plain symbol and its emoji form alike; non-ASCII spaces; the joiners, which the security document keeps allowed.
