@@ -61,4 +61,12 @@ describe('the copies of the rule are one rule', () => {
     const now = points(all(SQL, /CHECK \(name !~ '\[([^\]]+)\]'/g)[0]!).filter((n) => n > 0x9f);
     for (const c of now.filter((n) => !old.includes(n))) expect(count.includes(c), c.toString(16)).toBe(true);
   });
+  it('the keycap arm: the CHECK, the count, the package and the custodial body spell it alike, and the import strip drops the same mark', () => {
+    const arm = String.raw`[0-9#*]\ufe0f($|[^\u20e3])`;
+    const armJs = String.raw`[0-9#*]\ufe0f(?:$|[^\u20e3])`;
+    expect(SQL.split(arm).length - 1).toBe(2);
+    expect(CHART.split(armJs).length - 1).toBe(1);
+    expect(WEB.split(armJs).length - 1).toBe(1);
+    expect(LINK.split(String.raw`([0-9#*])\ufe0f(?!\u20e3)`).length - 1).toBe(1);
+  });
 });

@@ -81,3 +81,13 @@ Review notes not taken, with the reason:
 - During a rollout, an old app copy with the new constraint answers 500 for such a name until the new image serves. The window is one deploy; the migrator and the app ship in one image.
 - `createCustodialAccount` checks length only; the route schema holds the character rule on that path. Unchanged by this issue; the CHECK is the floor.
 - Still possible look-alikes, told to the Principal: a font that draws a plain symbol and its emoji form alike; non-ASCII spaces; the joiners, which the security document keeps allowed.
+
+### @team-lead — 2026-12-30
+
+Second reads (ceba5d42c..86779e122): no blocking finding from either reviewer. Corrections and records:
+
+- The copies test is `tests/layers/poly-313-name-rule-copies.test.ts` (a package test may not read outside its package). The criterion 4 comment above names its first home; SECURITY now names the right path.
+- The eight ranges beyond the issue's list (U+180B to U+180D and U+180F, U+206A to U+206F, U+2800, U+FFF9 to U+FFFB, U+1BCA0 to U+1BCA3, U+1D173 to U+1D17A, U+E0100 to U+E01EF) were added by team-lead on the security reviewer's first-read note, not by a ruling. Cost, to be told to the Principal with the merge question: U+E0100 to U+E01EF and U+180B to U+180D select a glyph variant, so an account name written with an ideographic variant (some Japanese name characters) or a Mongolian variant is refused `bad_name`. Kept because the variant and the plain character are near twins; U+FE00 to U+FE0E, on the issue's own list, has the same cost.
+- The emoji-property test follows the Unicode version of the Node that runs it (18 today). A newer Unicode that reclassifies a listed symbol turns it red, which is the prompt to regenerate the list.
+- The route cases are a sample (four of the class and every mark case); each member of the class is proven in the package test and the copies test holds the other copies to it.
+- The count now also stops on U+FE0F after an emoji that draws as one, which pasted text can carry. Staging is read for such names before the merge is asked.
