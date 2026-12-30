@@ -61,13 +61,21 @@ class SkillUseLogTests(SkillHookCase):
     def test_other_tools_and_bad_input_append_nothing(self):
         for payload in ({"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls", "skill": "backend"}}, "not json",
                         {"session_id": "s1", "tool_name": "Skill"}, {"tool_name": "Skill", "tool_input": {"skill": "backend"}},
-                        {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "a\nb"}}):
+                        {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "a\nb"}},
+                        {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "backend\n"}}):
             self.assertEqual(run(LOG_HOOK, payload, self.log).returncode, 0, "log hook never fails")
         self.assertEqual(self.lines(), [], "nothing logged")
 
     def test_a_log_that_cannot_be_written_does_not_fail_the_call(self):
         r = run(LOG_HOOK, {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "backend"}}, Path(self.tmp.name))
         self.assertEqual(r.returncode, 0, "unwritable log")
+
+
+    def test_the_default_log_is_the_main_checkouts_metrics_file(self):
+        env = {k: v for k, v in os.environ.items() if k != "SKILL_USE_LOG"}
+        r = subprocess.run(["python3", "-c", "import _skill_shared; print(_skill_shared.log_path())"], cwd=HOOKS, env=env, capture_output=True, text=True)
+        common = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(r.stdout.strip(), str(Path(common).parent / "process" / "cairn" / "metrics" / "skill-use.jsonl"), f"default log path {r.stderr}")
 
 
 class SkillGuardTests(SkillHookCase):
@@ -116,12 +124,36 @@ class SkillGuardTests(SkillHookCase):
 
     def test_unmapped_paths_bad_input_and_other_tools_pass(self):
         for payload in (edit("docs/ARCH/index.html"), edit("process/WORKFLOW.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
-                        {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/tmp/elsewhere/packages/x.ts"}},
+                        {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/nowhere/elsewhere/packages/x.ts"}},
                         {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "echo > packages/x.ts"}},
                         "not json", {"session_id": "s1", "tool_name": "Edit"}, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": 7}},
                         {"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / "docs/x.md")}}):
             r = run(GUARD, payload, self.log)
             self.assertEqual(r.returncode, 0, f"passes: {str(payload)[:80]} {r.stderr}")
+
+    def test_a_file_in_another_repository_is_not_guarded(self):
+        other = Path(self.tmp.name) / "other"
+        (other / "packages").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        r = run(GUARD, {"session_id": "s1", "tool_name": "Write", "tool_input": {"file_path": str(other / "packages" / "x.ts")}}, self.log)
+        self.assertEqual(r.returncode, 0, f"another repository's file passes {r.stderr}")
+
+    def test_an_edit_inside_a_linked_worktree_is_held_to_the_same_map(self):
+        # a linked worktree of this repository, as a teammate's is: its .git is a file that points into the repository's worktrees folder
+        common = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
+        wt = Path(self.tmp.name) / "wt"
+        wt.mkdir()
+        (wt / ".git").write_text(f"gitdir: {common}/worktrees/poly-310-fixture\n")
+        for path, skill in (("packages/ledger/src/post.ts", "backend"), ("tests/db/a.py", "testing")):
+            r = run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(wt / path)}}, self.log)
+            self.assertEqual(r.returncode, 2, f"worktree edit of {path} refused")
+            self.assertIn(skill, r.stderr, f"worktree edit of {path} names {skill}")
+        self.assertEqual(run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(wt / "docs/x.md")}}, self.log).returncode, 0, "worktree unmapped path passes")
+
+    def test_case_and_odd_names_do_not_slip_past(self):
+        for path, why in (("PACKAGES/ledger/src/post.ts", "upper-case folder"), ("packages/ledger/src/po\nst.ts", "newline in the name"),
+                          ("apps/web/src/lib/Panel.test.tsx", "tsx test"), ("apps/web/tests/x.spec.js", "js spec")):
+            self.assertEqual(run(GUARD, edit(path), self.log).returncode, 2, f"{why} refused")
 
     def test_a_relative_path_is_read_against_the_checkout(self):
         # the hook process starts elsewhere: only the payload's cwd places the path in the checkout

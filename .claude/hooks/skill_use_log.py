@@ -10,7 +10,7 @@ import time
 
 import _skill_shared
 
-NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,80}$")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,80}")
 
 
 def main() -> int:
@@ -21,7 +21,7 @@ def main() -> int:
         session = data.get("session_id")
         inp = data.get("tool_input")
         skill = inp.get("skill") if isinstance(inp, dict) else None
-        if not isinstance(session, str) or not session or not isinstance(skill, str) or not NAME.match(skill):
+        if not isinstance(session, str) or not session or not isinstance(skill, str) or not NAME.fullmatch(skill):
             return 0
         line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "session": session, "skill": skill})
         path = _skill_shared.log_path()

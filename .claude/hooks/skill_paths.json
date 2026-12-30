@@ -25,9 +25,8 @@
         "tests/**",
         "apps/web/tests/**",
         "scripts/cairn/tests/**",
-        "**/*.test.ts",
-        "**/*.test.js",
-        "**/*.spec.ts"
+        "**/*.test.*",
+        "**/*.spec.*"
       ]
     }
   },

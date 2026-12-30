@@ -2,7 +2,10 @@
 """PreToolUse hook on Edit, Write and NotebookEdit (POLY-310): an edit to a path that
 skill_paths.json maps to a skill is refused (exit 2, the skill named on stderr) until
 that skill has a line in the skill-use log for this session. A file needs every skill
-its path maps to. Anything unexpected -> exit 0: a broken hook must never stop all edits.
+its path maps to. The path is read against the file's own checkout, so an edit inside a
+linked worktree of this repository is held to the same map; a file in another repository
+is not. Names are matched without regard to case (this Mac's disk ignores it).
+Anything unexpected -> exit 0: a broken hook must never stop all edits.
 
 Not caught: a write made from the shell; an edit by a subagent of a session that loaded
 the skill; a skill loaded before the context was summarized."""
@@ -28,16 +31,37 @@ def glob_re(glob: str) -> "re.Pattern[str]":
             out, i = out + "[^/]*", i + 1
         else:
             out, i = out + re.escape(glob[i]), i + 1
-    return re.compile("^" + out + "$")
+    return re.compile(out, re.IGNORECASE | re.DOTALL)
 
 
 def matches(rel: str, globs) -> bool:
-    return any(glob_re(g).match(rel) for g in globs or [])
+    return any(glob_re(g).fullmatch(rel) for g in globs or [])
 
 
 def needed(rel: str) -> list:
     skills = json.loads(MAP.read_text(encoding="utf-8"))["skills"]
     return sorted(name for name, e in skills.items() if matches(rel, e.get("paths")) and not matches(rel, e.get("except")))
+
+
+def checkout_of(path: Path):
+    # the nearest folder above the file that holds a .git entry: the main checkout or a linked worktree
+    for parent in path.parents:
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def common_dir(root: Path):
+    # the repository a checkout belongs to: .git itself, or for a linked worktree the folder its gitdir line points into
+    git = root / ".git"
+    if git.is_dir():
+        return git.resolve()
+    line = git.read_text(encoding="utf-8").strip()
+    if not line.startswith("gitdir:"):
+        return None
+    target = Path(line[len("gitdir:"):].strip())
+    target = (target if target.is_absolute() else root / target).resolve()
+    return target.parent.parent if target.parent.name == "worktrees" else target
 
 
 def loaded(session: str) -> set:
@@ -70,11 +94,14 @@ def main() -> int:
         if not path.is_absolute():
             cwd = data.get("cwd")
             path = Path(cwd if isinstance(cwd, str) and cwd else _skill_shared.CHECKOUT) / path
-        try:
-            rel = path.resolve().relative_to(_skill_shared.CHECKOUT).as_posix()
-        except ValueError:
+        path = path.resolve()
+        root = checkout_of(path)
+        if root is None or common_dir(root) != common_dir(_skill_shared.CHECKOUT):
             return 0
-        missing = [s for s in needed(rel) if s not in loaded(session)]
+        rel = path.relative_to(root).as_posix()
+        need = needed(rel)
+        have = loaded(session) if need else set()
+        missing = [s for s in need if s not in have]
     except Exception:
         return 0
     if not missing:
