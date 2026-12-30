@@ -203,7 +203,7 @@ COMMIT;`, old);
     rewrite(dir, '0072_account_name_invisibles', noForceOff);
     const blind = migrateCli(old, dir);
     expect(blind.code).not.toBe(0);
-    expect(`${blind.err}\n${blind.out}`, 'the precheck').toMatch(/POLY-313: the count needs the owner with FORCE off on ledger_account/);
+    expect(`${blind.err}\n${blind.out}`, 'the precheck').toMatch(/POLY-313: the count needs the owner with FORCE off on ledger_account \(found 0\)/); // the number: the failed statement's own text is printed too, with its placeholder
     rewrite(dir, '0072_account_name_invisibles', real);
     must(`UPDATE public.ledger_account SET name = 'Old name ' || number WHERE id IN ('${ids.join("', '")}')`, old);
     const good = migrateCli(old, dir);

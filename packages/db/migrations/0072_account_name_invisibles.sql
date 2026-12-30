@@ -26,7 +26,7 @@ BEGIN
    WHERE c.oid = 'public.ledger_account'::regclass
      AND c.relowner = (SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user) AND NOT c.relforcerowsecurity;
   IF v_n <> 1 THEN
-    RAISE EXCEPTION 'POLY-313: the count needs the owner with FORCE off on ledger_account';
+    RAISE EXCEPTION 'POLY-313: the count needs the owner with FORCE off on ledger_account (found %)', v_n;
   END IF;
   SELECT count(*) INTO v_n FROM public.ledger_account a
    WHERE a.name ~ '[\u180b-\u180d\u180e\u180f\u2066-\u206f\u2800\ufff9-\ufffb\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E007F\U000E0100-\U000E01EF\u034f\u115f\u1160\u17b4\u17b5\u2061-\u2064\u3164\ufe00-\ufe0e\uffa0]'

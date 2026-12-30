@@ -36,7 +36,7 @@ describe('providerAccountLabels: the institution name', () => {
   // POLY-313: the emoji mark is dropped where the custodial create body refuses it, and kept where that body keeps it.
   it.each([
     ['after a letter', 'Bank\ufe0f', 'Bank'], ['at the start', '\ufe0fBank', 'Bank'], ['after an emoji that draws as one', '\u{1f3e6}\ufe0f Bank', '\u{1f3e6} Bank'],
-    ['doubled', '\u2708\ufe0f\ufe0f Air', '\u2708\ufe0f Air'], ['a run of marks', 'A\ufe0f\ufe0f\ufe0fB', 'AB'], ['after a digit with no keycap', 'Bank 1\ufe0f', 'Bank 1'],
+    ['doubled', '\u2708\ufe0f\ufe0f Air', '\u2708\ufe0f Air'], ['a run of marks', `A${'\ufe0f'.repeat(7)}B`, 'AB'], ['after a digit with no keycap', 'Bank 1\ufe0f', 'Bank 1'],
     ['a keycap cut at 80', `${'x'.repeat(78)}1\ufe0f\u20e3`, `${'x'.repeat(78)}1`],
   ])('the mark %s is dropped  [red if: a provider institution is stored that the create body refuses]', (_, sent, kept) => {
     expect(providerAccountLabels(info({ institutionName: sent })).institutionName).toBe(kept);
