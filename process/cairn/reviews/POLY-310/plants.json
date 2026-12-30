@@ -146,7 +146,7 @@
  {
   "name": "the log takes any name",
   "file": ".claude/hooks/skill_use_log.py",
-  "find": " or not NAME.match(skill)",
+  "find": " or not NAME.fullmatch(skill)",
   "replace": "",
   "test": [
    "sh",
