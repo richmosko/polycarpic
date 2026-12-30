@@ -122,8 +122,8 @@
  {
   "name": "testing loses the test-file glob",
   "file": ".claude/hooks/skill_paths.json",
-  "find": "\"**/*.test.*\"",
-  "replace": "\"**/*.testx.*\"",
+  "find": "\"**/*.test.ts\"",
+  "replace": "\"**/*.testx.ts\"",
   "test": [
    "sh",
    "-c",
@@ -254,8 +254,8 @@
  {
   "name": "testing loses the spec glob",
   "file": ".claude/hooks/skill_paths.json",
-  "find": "\"**/*.spec.*\"",
-  "replace": "\"**/*.spec.ts\"",
+  "find": "        \"**/*.spec.js\"\n",
+  "replace": "        \"**/*.spec.jsx\"\n",
   "test": [
    "sh",
    "-c",
@@ -266,8 +266,8 @@
  {
   "name": "the test glob is ts only",
   "file": ".claude/hooks/skill_paths.json",
-  "find": "\"**/*.test.*\"",
-  "replace": "\"**/*.test.ts\"",
+  "find": "        \"**/*.test.tsx\",\n",
+  "replace": "",
   "test": [
    "sh",
    "-c",
@@ -286,5 +286,41 @@
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
   ],
   "must_match": "default log path"
+ },
+ {
+  "name": "a link is not followed",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "        path = path.resolve()\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "edit through a link refused"
+ },
+ {
+  "name": "no cwd means the process folder",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": " else _skill_shared.CHECKOUT) / path",
+  "replace": " else Path.cwd()) / path",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "relative path with no cwd refused"
+ },
+ {
+  "name": "any name with test in it is a test",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"**/*.spec.ts\",\n",
+  "replace": "        \"**/*.spec.*\",\n        \"**/*.test.*\",\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "not a test: docs/api.spec.md"
  }
 ]

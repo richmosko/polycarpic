@@ -54,8 +54,9 @@ class SkillUseLogTests(SkillHookCase):
     def test_a_skill_call_appends_one_line(self):
         used(self.log, "s1", "backend")
         used(self.log, "s1", "testing")
+        used(self.log, "s1", "apps/web:deploy")
         got = self.lines()
-        self.assertEqual([(x["session"], x["skill"]) for x in got], [("s1", "backend"), ("s1", "testing")], "log lines")
+        self.assertEqual([(x["session"], x["skill"]) for x in got], [("s1", "backend"), ("s1", "testing"), ("s1", "apps/web:deploy")], "log lines")
         self.assertRegex(got[0]["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", "log time is UTC")
 
     def test_other_tools_and_bad_input_append_nothing(self):
@@ -157,6 +158,20 @@ class SkillGuardTests(SkillHookCase):
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"{why} refused")
             self.assertIn(skill, r.stderr.split("is mapped to")[1], f"{why} names {skill}")
+
+    def test_a_file_that_only_looks_like_a_test_is_not_held(self):
+        for path in ("docs/api.spec.md", "process/cairn/reviews/POLY-100/public-health.test.ts.txt"):
+            self.assertEqual(run(GUARD, edit(path), self.log).returncode, 0, f"not a test: {path}")
+
+    def test_a_link_into_the_checkout_is_followed(self):
+        link = Path(self.tmp.name) / "link"
+        link.symlink_to(ROOT / "packages", target_is_directory=True)
+        r = run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(link / "ledger" / "src" / "post.ts")}}, self.log)
+        self.assertEqual(r.returncode, 2, "edit through a link refused")
+
+    def test_a_relative_path_with_no_cwd_is_read_against_the_hooks_checkout(self):
+        r = run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "packages/ledger/src/post.ts"}}, self.log, cwd=self.tmp.name)
+        self.assertEqual(r.returncode, 2, "relative path with no cwd refused")
 
     def test_a_relative_path_is_read_against_the_checkout(self):
         # the hook process starts elsewhere: only the payload's cwd places the path in the checkout

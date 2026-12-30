@@ -10,7 +10,8 @@ import time
 
 import _skill_shared
 
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,80}")
+# plugin skills are named plugin:skill, directory-scoped ones apps/web:deploy
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9:_./-]{0,120}")
 
 
 def main() -> int:
