@@ -39,7 +39,7 @@ class ArchitectureSkill(unittest.TestCase):
                 self.assertTrue(list((REPO_ROOT / "process" / "cairn").rglob(f"{issue}.md")), f"{issue} is not in the tracker")
 
     def test_every_file_it_names_exists(self) -> None:
-        named = set(re.findall(r"((?:\.claude|infra|process|apps|tests|packages)/[A-Za-z0-9_./-]+\.(?:py|sh|md|ts|json|sql))", self.text))
+        named = set(re.findall(r"((?:\.claude|infra|process|apps|tests|packages)/[A-Za-z0-9_./-]+\.(?:py|sh|md|ts|json|sql|txt))", self.text))
         self.assertGreaterEqual(len(named), 6, f"named files {sorted(named)}")
         for rel in sorted(named):
             with self.subTest(rel):
