@@ -175,11 +175,12 @@ BEGIN; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_c
 INSERT INTO public.entity (id, type_id, name, founding_owner_user_id) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'person'), 'QA 313', '${U}');
 COMMIT;`, old);
     const parent = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND system_key = 'liabilities'`, old).rows[0]![0]!;
-    const ids = [0x034f, 0xfe0f].map((c, i) => must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${E}', '2000-90${i}', 'Old' || chr(${c}) || 'name', 'liability', 'credit', 'USD', '${parent}') RETURNING id`, old).rows[0]![0]!);
+    // One row per arm of the count: the class, the bare mark, a keycap base with no U+20E3.
+    const ids = ["'Old' || chr(847) || 'name'", "'Old' || chr(65039) || 'name'", "'Plan 1' || chr(65039)"].map((nm, i) => must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${E}', '2000-90${i}', ${nm}, 'liability', 'credit', 'USD', '${parent}') RETURNING id`, old).rows[0]![0]!);
     setJournal(dir, full);
     const bad = migrateCli(old, dir);
     expect(bad.code).not.toBe(0);
-    expect(`${bad.err}\n${bad.out}`).toMatch(/POLY-313: 2 account names hold a character that draws nothing/);
+    expect(`${bad.err}\n${bad.out}`).toMatch(/POLY-313: 3 account names hold a character that draws nothing/);
     must(`UPDATE public.ledger_account SET name = 'Old name ' || number WHERE id IN ('${ids.join("', '")}')`, old);
     const good = migrateCli(old, dir);
     expect(good.code, good.err + good.out).toBe(0);
