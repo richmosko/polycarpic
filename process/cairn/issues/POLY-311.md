@@ -1,14 +1,14 @@
 ---
 id: POLY-311
 title: Architecture skill: migrations and database design
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/315
 created: 2026-12-29
 updated: 2026-12-29
 ---
@@ -19,10 +19,10 @@ POLY-282 stays open: the skill counts as done there once a migration issue has b
 
 ## Acceptance criteria
 
-- [ ] `.claude/skills/architecture/SKILL.md` has a trigger description and a Gotchas section, and every rule cites an issue whose tracker record holds the failure.
-- [ ] Every file the skill names exists, and the test fails when one is renamed.
-- [ ] The edit guard asks for `architecture` on a migration, on `packages/db/sql/` and on `layers.json`, shown red by a planted fault.
-- [ ] The skill repeats no question of the reviewer's migration checklist: it points to it.
+- [x] `.claude/skills/architecture/SKILL.md` has a trigger description and a Gotchas section, and every rule cites an issue whose tracker record holds the failure. — tests/workflow/test_poly311_architecture_skill.py: test_it_is_named_for_its_folder_and_says_when_to_use_it, test_it_is_short_and_has_gotchas, test_every_rule_cites_an_issue_that_is_in_the_tracker; that each record holds its failure: the reviewer's read of all 14 citations (process/cairn/reviews/POLY-311/review.md)
+- [x] Every file the skill names exists, and the test fails when one is renamed. — tests/workflow/test_poly311_architecture_skill.py: test_every_file_it_names_exists; plants "a named file is renamed in the skill", "a root file is renamed in the skill"
+- [x] The edit guard asks for `architecture` on a migration, on `packages/db/sql/` and on `layers.json`, shown red by a planted fault. — tests/workflow/test_skill_hooks.py: test_a_migration_the_role_file_and_the_layer_map_need_architecture; tests/workflow/test_poly311_architecture_skill.py: test_every_path_the_guard_maps_to_it_exists; process/cairn/reviews/POLY-311/plants.json, 14 of 14 caught
+- [x] The skill repeats no question of the reviewer's migration checklist: it points to it. — tests/workflow/test_poly311_architecture_skill.py: test_it_points_to_the_reviewers_checklist; the overlap was the reviewer's note and was reworded (review.md)
 
 ## Comments
 
@@ -46,3 +46,13 @@ Plan (work-issue, one session). Expected risk: `high` (gate: `.claude/`); one ge
 - Real use is not a criterion here; it is POLY-282's. The next migration issue is the use.
 
 **Estimate:** 60 minutes, $15.
+
+### @team-lead — 2026-12-29
+
+PR opened: https://github.com/richmosko/polycarpic/pull/315. Closes when it merges. Review: one blocking finding, fixed; second read clean at 5a0eb67f6 (`process/cairn/reviews/POLY-311/review.md`).
+
+Capture (step 8):
+- The neighbouring-guard gotcha in `testing` was missed a third time (the migration case expected `backend` while `architecture` was also missing). The plant run caught it, as it did in POLY-310: the plant run is the check, so no new script.
+- The named-file test copied from POLY-307 could not see a file at the repository root. Fixed here; the POLY-307 test has the same regex and names no root file today.
+- Gap, as on POLY-310: no skill or map entry for `infra/` (`infra/postgres/gate-check.sql`, `infra/backup/always-triggers.txt`).
+- `scope-check` cannot be written yet: the V1 major holds no release sections. Put to the Principal.

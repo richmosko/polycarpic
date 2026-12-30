@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Architecture skill: migrations and database design
-- **Issue:** POLY-311 (cairn), slice of POLY-282
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-311-architecture-skill`
-- **Started:** 2026-12-30
-- **Goal:** the author's design-time rules for a migration, a definer or a new table, as a skill the edit guard asks for.
-- **Status:** In Progress
+_None. POLY-311 (Architecture skill: migrations and database design) merged 2026-12-30 via PR [#315](https://github.com/richmosko/polycarpic/pull/315) — no design doc changed; its first use on a migration issue is owed to POLY-282._
+
+- **Next:** a migration issue worked with the architecture skill loaded (closes POLY-282), then POLY-284, POLY-283, POLY-285 and POLY-302 to close POLY-S; the scope-check skill waits for the Principal's choice; POLY-257 waits for the Principal's names.
 
 ## Releases
 
