@@ -151,9 +151,12 @@ class SkillGuardTests(SkillHookCase):
         self.assertEqual(run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(wt / "docs/x.md")}}, self.log).returncode, 0, "worktree unmapped path passes")
 
     def test_case_and_odd_names_do_not_slip_past(self):
-        for path, why in (("PACKAGES/ledger/src/post.ts", "upper-case folder"), ("packages/ledger/src/po\nst.ts", "newline in the name"),
-                          ("apps/web/src/lib/Panel.test.tsx", "tsx test"), ("apps/web/tests/x.spec.js", "js spec")):
-            self.assertEqual(run(GUARD, edit(path), self.log).returncode, 2, f"{why} refused")
+        # each path names the skill its own glob asks for: a refusal for another skill's sake proves nothing about that glob
+        for path, skill, why in (("PACKAGES/ledger/src/post.ts", "backend", "upper-case folder"), ("packages/ledger/src/po\nst.ts", "backend", "newline in the name"),
+                                 ("apps/web/src/lib/Panel.test.tsx", "testing", "tsx test"), ("packages/ledger/src/x.spec.js", "testing", "js spec")):
+            r = run(GUARD, edit(path), self.log)
+            self.assertEqual(r.returncode, 2, f"{why} refused")
+            self.assertIn(skill, r.stderr.split("is mapped to")[1], f"{why} names {skill}")
 
     def test_a_relative_path_is_read_against_the_checkout(self):
         # the hook process starts elsewhere: only the payload's cwd places the path in the checkout
