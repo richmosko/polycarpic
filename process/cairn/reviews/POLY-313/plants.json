@@ -535,7 +535,7 @@
   "test": [
    "sh",
    "-c",
-   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+   "pnpm exec vitest run tests/layers/poly-313-name-rule-copies.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "\u00d7 .*five copies, equal"
  },
@@ -547,7 +547,7 @@
   "test": [
    "sh",
    "-c",
-   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+   "pnpm exec vitest run tests/layers/poly-313-name-rule-copies.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "\u00d7 .*the count in 0072 looks for every character"
  },
@@ -823,7 +823,7 @@
   "test": [
    "sh",
    "-c",
-   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+   "pnpm exec vitest run tests/layers/poly-313-name-rule-copies.test.ts --exclude '.claude/**' 2>&1"
   ],
   "must_match": "\u00d7 .*five copies, equal"
  },
