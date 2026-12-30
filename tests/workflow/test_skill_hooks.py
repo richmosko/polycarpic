@@ -123,6 +123,21 @@ class SkillGuardTests(SkillHookCase):
             self.assertEqual(r.returncode, 2, f"{tool} {path} refused")
             self.assertIn("testing", r.stderr, f"{tool} {path} names testing")
 
+    def test_a_migration_the_role_file_and_the_layer_map_need_architecture(self):
+        used(self.log, "s1", "backend")
+        for path in ("packages/db/migrations/0072_new.sql", "packages/db/migrations/meta/_journal.json", "packages/db/sql/definers.json",
+                     "packages/db/src/schema/ledger.ts", "layers.json"):
+            r = run(GUARD, edit(path), self.log)
+            self.assertEqual(r.returncode, 2, f"{path} refused without architecture")
+            self.assertIn("architecture", r.stderr, f"{path} names architecture")
+            self.assertNotIn("backend", r.stderr, f"{path}: backend is loaded")
+        self.assertEqual(run(GUARD, edit("packages/db/src/migrate.ts"), self.log).returncode, 0, "the runner needs backend only")
+        self.assertEqual(run(GUARD, edit("apps/web/layers.json"), self.log).returncode, 0, "only the root layer map")
+        used(self.log, "s1", "architecture")
+        self.assertEqual(run(GUARD, edit("packages/db/migrations/0072_new.sql"), self.log).returncode, 0, "a migration passes with both loaded")
+        self.assertEqual(run(GUARD, edit("layers.json"), self.log).returncode, 0, "the layer map passes once loaded")
+        self.assertEqual(run(GUARD, edit("packages/db/migrations/0072_new.sql", session="s5"), self.log).returncode, 2, "a migration needs backend too")
+
     def test_unmapped_paths_bad_input_and_other_tools_pass(self):
         for payload in (edit("docs/ARCH/index.html"), edit("process/WORKFLOW.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
                         {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/nowhere/elsewhere/packages/x.ts"}},
