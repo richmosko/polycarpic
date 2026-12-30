@@ -22,10 +22,10 @@ MAP = HOOKS / "skill_paths.json"
 SKILLS = ROOT / ".claude" / "skills"
 
 
-def run(hook: Path, payload, log: Path) -> subprocess.CompletedProcess:
+def run(hook: Path, payload, log: Path, cwd: str | None = None) -> subprocess.CompletedProcess:
     data = payload if isinstance(payload, str) else json.dumps(payload)
     env = dict(os.environ, SKILL_USE_LOG=str(log))
-    return subprocess.run(["python3", str(hook)], input=data, capture_output=True, text=True, env=env)
+    return subprocess.run(["python3", str(hook)], input=data, capture_output=True, text=True, env=env, cwd=cwd)
 
 
 def used(log: Path, session: str, skill: str) -> None:
@@ -124,7 +124,8 @@ class SkillGuardTests(SkillHookCase):
             self.assertEqual(r.returncode, 0, f"passes: {str(payload)[:80]} {r.stderr}")
 
     def test_a_relative_path_is_read_against_the_checkout(self):
-        r = run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "packages/ledger/src/post.ts"}, "cwd": str(ROOT)}, self.log)
+        # the hook process starts elsewhere: only the payload's cwd places the path in the checkout
+        r = run(GUARD, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "packages/ledger/src/post.ts"}, "cwd": str(ROOT)}, self.log, cwd=self.tmp.name)
         self.assertEqual(r.returncode, 2, "relative path refused")
 
     def test_a_broken_log_line_is_skipped_not_fatal(self):
