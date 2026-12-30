@@ -1,0 +1,134 @@
+[
+ {
+  "name": "migrations glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/migrations/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "packages/db/migrations/0072_new.sql refused without architecture"
+ },
+ {
+  "name": "role and definer files glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/sql/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "packages/db/sql/definers.json refused without architecture"
+ },
+ {
+  "name": "schema glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/src/schema/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "packages/db/src/schema/ledger.ts refused without architecture"
+ },
+ {
+  "name": "layer map path removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/src/schema/**\",\n        \"layers.json\"",
+  "replace": "        \"packages/db/src/schema/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "layers.json refused without architecture"
+ },
+ {
+  "name": "layer map path widened to any folder",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"layers.json\"",
+  "replace": "        \"**/layers.json\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "only the root layer map"
+ },
+ {
+  "name": "migrations glob widened to the whole db package",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/migrations/**\",\n",
+  "replace": "        \"packages/db/**\",\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "the runner needs backend only"
+ },
+ {
+  "name": "architecture no longer needs backend on a migration (backend glob narrowed)",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/**\",\n",
+  "replace": "        \"packages/ledger/**\",\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "a migration needs backend too"
+ },
+ {
+  "name": "a named file is renamed in the skill",
+  "file": ".claude/skills/architecture/SKILL.md",
+  "find": "`infra/postgres/gate-check.sql`",
+  "replace": "`infra/postgres/gate-checks.sql`",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "infra/postgres/gate-checks.sql does not exist"
+ },
+ {
+  "name": "a rule loses its issue",
+  "file": ".claude/skills/architecture/SKILL.md",
+  "find": " (POLY-205).\n\n## Gotchas",
+  "replace": ".\n\n## Gotchas",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "a rule with no issue behind it"
+ },
+ {
+  "name": "a rule cites an issue the tracker does not hold",
+  "file": ".claude/skills/architecture/SKILL.md",
+  "find": "(POLY-219:",
+  "replace": "(POLY-99219:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "POLY-99219 is not in the tracker"
+ },
+ {
+  "name": "the pointer to the reviewer's checklist is dropped",
+  "file": ".claude/skills/architecture/SKILL.md",
+  "find": "`.claude/skills/risk-review/references/migrations.md`",
+  "replace": "the reviewer's checklist",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "the reviewer's checklist is named"
+ }
+]
