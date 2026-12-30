@@ -115,7 +115,7 @@ class SkillGuardTests(SkillHookCase):
             self.assertIn("testing", r.stderr, f"{tool} {path} names testing")
 
     def test_unmapped_paths_bad_input_and_other_tools_pass(self):
-        for payload in (edit("docs/ARCH/index.html"), edit("process/STATE.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
+        for payload in (edit("docs/ARCH/index.html"), edit("process/WORKFLOW.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
                         {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/tmp/elsewhere/packages/x.ts"}},
                         {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "echo > packages/x.ts"}},
                         "not json", {"session_id": "s1", "tool_name": "Edit"}, {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": 7}},
