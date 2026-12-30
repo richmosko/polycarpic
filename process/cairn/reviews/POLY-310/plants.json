@@ -1,0 +1,326 @@
+[
+ {
+  "name": "the guard refuses nothing",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "        return 0\n    names = \", \".join(missing)",
+  "replace": "        return 0\n    return 0\n    names = \", \".join(missing)",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "backend edit refused"
+ },
+ {
+  "name": "another session's load counts",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "row.get(\"session\") == session and ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "other session's line"
+ },
+ {
+  "name": "a loaded skill is still asked for",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "missing = [s for s in need if s not in have]",
+  "replace": "missing = [s for s in need]",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "backend edit passes once loaded"
+ },
+ {
+  "name": "the except list is ignored",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": " and not matches(rel, e.get(\"except\"))",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "server path needs backend only"
+ },
+ {
+  "name": "Write is not guarded",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "\"Write\": \"file_path\", ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "Write tests/workflow/test_new.py refused"
+ },
+ {
+  "name": "NotebookEdit is not guarded",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": ", \"NotebookEdit\": \"notebook_path\"",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "NotebookEdit tests/notes.ipynb refused"
+ },
+ {
+  "name": "a relative path is read against the wrong folder",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "            path = Path(cwd if isinstance(cwd, str) and cwd else _skill_shared.CHECKOUT) / path",
+  "replace": "            pass",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "relative path refused"
+ },
+ {
+  "name": "a bad log line ends the read",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "        except Exception:\n            continue",
+  "replace": "        except Exception:\n            raise",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "still refuses after bad lines"
+ },
+ {
+  "name": "backend loses packages",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"packages/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "backend edit refused"
+ },
+ {
+  "name": "frontend loses its except list",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"except\": [",
+  "replace": "\"except_off\": [",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "server path needs backend only"
+ },
+ {
+  "name": "testing loses the test-file glob",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"**/*.test.ts\"",
+  "replace": "\"**/*.testx.ts\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "test under packages needs testing too"
+ },
+ {
+  "name": "the log takes any tool",
+  "file": ".claude/hooks/skill_use_log.py",
+  "find": " or data.get(\"tool_name\") != \"Skill\"",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "nothing logged"
+ },
+ {
+  "name": "the log takes any name",
+  "file": ".claude/hooks/skill_use_log.py",
+  "find": " or not NAME.fullmatch(skill)",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "nothing logged"
+ },
+ {
+  "name": "the log takes a call with no session",
+  "file": ".claude/hooks/skill_use_log.py",
+  "find": "not isinstance(session, str) or not session or ",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "nothing logged"
+ },
+ {
+  "name": "the sync leaves the skill-use log out",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "for f in test-runs.jsonl token-usage.jsonl skill-use.jsonl;",
+  "replace": "for f in test-runs.jsonl token-usage.jsonl;",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "skill-use log pushed"
+ },
+ {
+  "name": "the sync adds a log that does not exist",
+  "file": ".claude/skills/work-issue/scripts/metrics_sync.sh",
+  "find": "do [ -e \"$m/$f\" ] && logs+=(\"$f\"); done",
+  "replace": "do logs+=(\"$f\"); done",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "sync with no skill-use log"
+ },
+ {
+  "name": "a linked worktree is read as outside",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "if root is None or common_dir(root) != common_dir(_skill_shared.CHECKOUT):",
+  "replace": "if root is None or root != _skill_shared.CHECKOUT:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "worktree edit of packages/ledger/src/post.ts refused"
+ },
+ {
+  "name": "any repository is guarded",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "if root is None or common_dir(root) != common_dir(_skill_shared.CHECKOUT):",
+  "replace": "if root is None:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "another repository's file passes"
+ },
+ {
+  "name": "case decides the match",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "re.IGNORECASE | re.DOTALL",
+  "replace": "re.DOTALL",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "upper-case folder refused"
+ },
+ {
+  "name": "a newline ends the match",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "re.IGNORECASE | re.DOTALL",
+  "replace": "re.IGNORECASE",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "newline in the name refused"
+ },
+ {
+  "name": "the log name may end in a newline",
+  "file": ".claude/hooks/skill_use_log.py",
+  "find": "NAME.fullmatch(skill)",
+  "replace": "NAME.match(skill)",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "nothing logged"
+ },
+ {
+  "name": "testing loses the spec glob",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"**/*.spec.js\"\n",
+  "replace": "        \"**/*.spec.jsx\"\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "js spec names testing"
+ },
+ {
+  "name": "the test glob is ts only",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"**/*.test.tsx\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "tsx test names testing"
+ },
+ {
+  "name": "the default log is the hook's own checkout",
+  "file": ".claude/hooks/_skill_shared.py",
+  "find": "    return root / \"process\" / \"cairn\" / \"metrics\" / \"skill-use.jsonl\"",
+  "replace": "    return CHECKOUT / \"process\" / \"cairn\" / \"skill-use.jsonl\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "default log path"
+ },
+ {
+  "name": "a link is not followed",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": "        path = path.resolve()\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "edit through a link refused"
+ },
+ {
+  "name": "no cwd means the process folder",
+  "file": ".claude/hooks/skill_guard.py",
+  "find": " else _skill_shared.CHECKOUT) / path",
+  "replace": " else Path.cwd()) / path",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "relative path with no cwd refused"
+ },
+ {
+  "name": "any name with test in it is a test",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"**/*.spec.ts\",\n",
+  "replace": "        \"**/*.spec.*\",\n        \"**/*.test.*\",\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "not a test: docs/api.spec.md"
+ }
+]

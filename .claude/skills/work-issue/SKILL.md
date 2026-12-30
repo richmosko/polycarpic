@@ -39,7 +39,9 @@ Commit the start and the plan together and push (`git push origin HEAD`, never `
 
 Load the `testing` skill and follow its loop: red tests committed alone, then the code, then a planted fault for every guard the change adds or moves.
 
-Load a domain skill when its description fits the files. Where none exists yet, read the matching agent file's domain sections (`.claude/agents/<role>.md`), and note the gap for step 8.
+Load a domain skill, with the Skill tool, when its description fits the files. Where none exists yet, read the matching agent file's domain sections (`.claude/agents/<role>.md`), and note the gap for step 8.
+
+A hook holds this step for file edits (`.claude/hooks/skill_guard.py`, map in `.claude/hooks/skill_paths.json`): an Edit or Write to a mapped path is refused until each skill mapped to it was loaded with the Skill tool in this session, and the refusal names the skill. Load it and edit again; do not make the change from the shell to get past it. The hook does not see a write made from the shell, an edit by a subagent of a session that loaded the skill, or a skill loaded before the context was summarized: for those the sentence above is the rule. A new skill gets a line in the map, or the map's test fails.
 
 Commit by pathspec, in few commits. Push when a step is whole, not after every edit: each push to an open PR restarts about 14 minutes of CI.
 

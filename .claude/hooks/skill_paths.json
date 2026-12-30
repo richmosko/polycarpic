@@ -1,0 +1,65 @@
+{
+  "_doc": "POLY-310. skills: an edit to a file matching paths (and no except) needs that skill loaded in the session, by a Skill tool call. A file needs every skill it matches. ** crosses folders, * does not. no_edit_paths: every other skill, with the reason it guards no edit. tests/workflow/test_skill_hooks.py fails when a skill folder is in neither list.",
+  "skills": {
+    "backend": {
+      "paths": [
+        "packages/**",
+        "apps/web/src/lib/server/**",
+        "apps/web/src/lib/api/**",
+        "apps/web/src/routes/api/**"
+      ]
+    },
+    "frontend": {
+      "paths": [
+        "apps/web/src/**",
+        "apps/web/tests/e2e/**"
+      ],
+      "except": [
+        "apps/web/src/lib/server/**",
+        "apps/web/src/lib/api/**",
+        "apps/web/src/routes/api/**"
+      ]
+    },
+    "testing": {
+      "paths": [
+        "tests/**",
+        "apps/web/tests/**",
+        "scripts/cairn/tests/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.test.js",
+        "**/*.test.mjs",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.spec.js"
+      ]
+    }
+  },
+  "no_edit_paths": {
+    "cairn": "Starts the board server; guards no source path.",
+    "drive": "Prepares a goal loop; guards no source path.",
+    "export-doc": "Renders a PDF in CI; edits no tracked file.",
+    "finish-doc-update": "Closes a doc branch; a workflow step, not a domain.",
+    "finish-feature": "Closes a feature branch; a workflow step, not a domain.",
+    "generate-archdoc": "Writes ARCH from an interview; a feature's version bump of the doc must not need it.",
+    "generate-designdoc": "Writes DESIGN from an interview; a feature's version bump of the doc must not need it.",
+    "generate-prd": "Writes the PRD from an interview; a later edit of the doc must not need it.",
+    "generate-secdoc": "Writes SECURITY from an interview; a feature's control or risk row must not need it.",
+    "merge-pr": "Merges a pull request; a workflow step, not a domain.",
+    "open-doc": "Opens a doc in a viewer; edits nothing.",
+    "refine-doc": "Works a comments sidecar; a workflow step, not a domain.",
+    "risk-review": "The reviewer's skill: a reviewer is read-only and makes no edit.",
+    "security-read": "The security reviewer's skill: a reviewer is read-only and makes no edit.",
+    "serve": "Starts the local servers; edits nothing.",
+    "serve-docs": "Starts the docs server; edits nothing.",
+    "setup-claude-deploy-key": "One-time key setup on this machine; guards no source path.",
+    "setup-tracker": "One-time tracker bootstrap; guards no source path.",
+    "spin-off-component": "Extracts a component to its own repository; a workflow step, not a domain.",
+    "start-doc-update": "Opens a doc branch; a workflow step, not a domain.",
+    "start-feature": "Opens a feature branch; a workflow step, not a domain.",
+    "sweep-memory": "Audits the memory stores; guards no source path.",
+    "sweep-temp": "Sweeps the temp buffer; guards no source path.",
+    "verify": "Used after a merge to read staging and the build; holds no rule for an edit.",
+    "work-issue": "The loop itself: it is what loads the domain skills."
+  }
+}
