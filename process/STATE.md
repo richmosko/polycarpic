@@ -15,13 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Skill-load hooks: log and edit guard
-- **Issue:** POLY-310 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-310-skill-load-hooks`
-- **Started:** 2026-12-29
-- **Goal:** an edit to a mapped path is refused until its domain skill is loaded in the session; every skill use is logged.
-- **Status:** In Progress
+_None. POLY-310 (Skill-load hooks: log and edit guard) merged 2026-12-30 via PR [#314](https://github.com/richmosko/polycarpic/pull/314) — no design doc changed; the two settings lines are the Principal's commit; follow-up on POLY-309._
 
 - **Next:** the architecture and scope-check skills as their own issue (POLY-282), then POLY-284, POLY-283, POLY-285 and POLY-302 to close POLY-S; POLY-257 waits for the Principal's names.
 
