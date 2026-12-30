@@ -49,3 +49,7 @@ Decisions:
 - Open, for the Principal: U+FE0F is the emoji presentation mark that phone keyboards add to many emoji. Refusing all of U+FE00 to U+FE0F refuses those emoji in account names.
 
 Estimate: 90 minutes, about $25.
+
+### @team-lead — 2026-12-30
+
+Principal's decision, 2026-12-30 (option E), on U+FE0F in account names: "E". The mark is allowed only after a symbol that changes appearance with it (an emoji whose default drawing is the plain symbol, such as U+2708 or U+2764) and inside a keycap. It is refused everywhere else, including after an emoji that already draws as an emoji (U+1F3E6), so a name has no identical twin that differs by the mark. This replaces criterion 1's "U+FE00 to U+FE0F" for U+FE0F alone; U+FE00 to U+FE0E are refused everywhere. Known remainder, told to the Principal: on a device whose font draws the plain symbol and the emoji the same, the two could pass as twins.
