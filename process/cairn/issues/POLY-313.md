@@ -1,14 +1,14 @@
 ---
 id: POLY-313
 title: Account names refuse more invisible characters
-status: in-progress
+status: done
 milestone: null
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [ledger]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/316
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -18,11 +18,11 @@ From POLY-245 (POLY-190 advice A4). The account-name rule of migration `0063` re
 This is the first issue worked with the `architecture` skill loaded (POLY-311), which is the use POLY-282 is owed.
 
 ## Acceptance criteria
-- [ ] The database refuses an account name holding any character of the list above, on insert and on rename, and still accepts an ordinary name beside each refusal.
-- [ ] The app's own check refuses the same set with its existing error, so the screen never shows a bare database error.
-- [ ] The migration fails with a count when an existing account name holds one of the characters, and passes on a clean database.
-- [ ] Every other place that repeats the account-name character set is found by a search and either changed or named with the reason it differs.
-- [ ] The architecture skill's rules used are named on the issue, with any rule that was missing or wrong.
+- [x] The database refuses an account name holding any character of the list above, on insert and on rename, and still accepts an ordinary name beside each refusal. — tests/db/account-name-invisible.test.ts: "POLY-313 in the database: the wider class" (U+FE0F by the Principal's E: refused except after a text-default symbol or in a keycap)
+- [x] The app's own check refuses the same set with its existing error, so the screen never shows a bare database error. — tests/db/account-name-invisible.test.ts: "POLY-313 in the route and the package"; packages/ledger/src/account-name.test.ts
+- [x] The migration fails with a count when an existing account name holds one of the characters, and passes on a clean database. — tests/db/account-name-invisible.test.ts: "POLY-313: migration 0072 over a stored name"
+- [x] Every other place that repeats the account-name character set is found by a search and either changed or named with the reason it differs. — the criterion 4 comment on this issue; tests/layers/poly-313-name-rule-copies.test.ts: "the copies of the rule are one rule"
+- [x] The architecture skill's rules used are named on the issue, with any rule that was missing or wrong. — the criterion 5 comment on this issue; the gotchas added to .claude/skills/architecture/SKILL.md and .claude/skills/testing/SKILL.md
 
 ## Comments
 
@@ -91,3 +91,7 @@ Second reads (ceba5d42c..86779e122): no blocking finding from either reviewer. C
 - The emoji-property test follows the Unicode version of the Node that runs it (18 today). A newer Unicode that reclassifies a listed symbol turns it red, which is the prompt to regenerate the list.
 - The route cases are a sample (four of the class and every mark case); each member of the class is proven in the package test and the copies test holds the other copies to it.
 - The count now also stops on U+FE0F after an emoji that draws as one, which pasted text can carry. Staging is read for such names before the merge is asked.
+
+### @team-lead — 2026-12-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/316. Closes when it merges. Capture: one gotcha each to the architecture and testing skills (commit 38914501c).

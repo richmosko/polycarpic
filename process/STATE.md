@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Account names refuse more invisible characters
-- **Issue:** POLY-313 (cairn)
-- **Milestone:** none (from POLY-245; the architecture skill's first use, owed to POLY-282)
-- **Branch:** `feature/poly-313-account-name-invisibles`
-- **Started:** 2026-12-30
-- **Goal:** the account-name rule refuses the remaining characters that draw nothing, in the database and in the app.
-- **Status:** In Progress
+_None. POLY-313 (Account names refuse more invisible characters) merged 2026-12-30 via PR [#316](https://github.com/richmosko/polycarpic/pull/316) — SECURITY v1.86.0; the scope-check skill is on POLY-312._
+
+- **Next:** POLY-282's loose ends (the ui and deploy skills it names, an infra skill), then POLY-284, POLY-283, POLY-285, POLY-302 and POLY-309 to close POLY-S; POLY-257 waits for the Principal's names.
 
 ## Releases
 
