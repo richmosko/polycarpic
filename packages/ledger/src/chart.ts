@@ -18,8 +18,10 @@ export { moveTargets } from './chart-types.ts';
 export type { GroupKey };
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-/** The database's character class for stored names (ledger_account_name_text_check), plus the C0/C1 controls; POLY-190 C8 adds the five invisible ones. */
-const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u;
+/** The database's character class for stored names (ledger_account_name_text_check): the C0/C1 controls, the bidirectional controls and every character that draws nothing (POLY-190 C8, POLY-313). */
+const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0e\ufeff\uffa0\u{e0000}-\u{e007f}]/u;
+/** U+FE0F, the emoji presentation mark, where it draws nothing: anywhere but straight after a character of the emoji blocks or inside a keycap (POLY-313). The same two patterns as the CHECK. */
+const NAME_BARE_MARK = /(?:^|[^0-9#*\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u21aa\u231a-\u23ff\u24c2\u25aa-\u25fe\u2600-\u27bf\u2934\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299\u{1f000}-\u{1faff}])\ufe0f|[0-9#*]\ufe0f(?:$|[^\u20e3])/u;
 const FOUR = /^[1-7][0-9]{3}$/;
 /** Accounts the system posts to by key, and Expenses (POLY-243 K4: only its three groups sit under it): nothing is added under them (R5). */
 const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'reconciliation_adjustments', 'expenses'];
@@ -30,7 +32,7 @@ export function cleanAccountName(name: unknown): string {
   const n = name.normalize('NFC').trim();
   const len = Array.from(n).length;
   if (len < 1 || len > 120) throw new LedgerInputError('bad_name', 'name is 1 to 120 characters');
-  if (NAME_CONTROLS.test(n)) throw new LedgerInputError('bad_name', 'name takes no control, bidirectional or invisible characters');
+  if (NAME_CONTROLS.test(n) || NAME_BARE_MARK.test(n)) throw new LedgerInputError('bad_name', 'name takes no control, bidirectional or invisible characters');
   return n;
 }
 

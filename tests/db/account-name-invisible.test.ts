@@ -21,13 +21,14 @@ const MSG = 'name takes no control, bidirectional or invisible characters';
 const cp = (n: number) => String.fromCodePoint(n);
 const hex = (n: number) => `U+${n.toString(16).toUpperCase().padStart(4, '0')}`;
 const MORE: [string, string][] = [0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x2061, 0x2064, 0x3164, 0xffa0, 0xfe00, 0xfe0e, 0xe0000, 0xe007f].map((n) => [hex(n), cp(n)]);
-// U+FE0F is the emoji presentation mark: kept after a non-ASCII character and inside a keycap, refused where it would draw nothing.
+// U+FE0F is the emoji presentation mark: kept straight after a character of the emoji blocks and inside a keycap, refused where it would draw nothing.
 const FE0F = cp(0xfe0f);
 const MARK_REFUSED: [string, string][] = [
   ['after a letter', `Cash${FE0F}`], ['at the start', `${FE0F}Cash`], ['after a space', `Cash ${FE0F}x`], ['doubled', `${cp(0x2708)}${FE0F}${FE0F} Trip`],
+  ['after an accented letter', `Caf${cp(0xe9)}${FE0F}`], ['after a CJK letter', `${cp(0x9280)}${FE0F}`],
   ['after a digit with no keycap', `Plan 1${FE0F} x`], ['after a digit at the end', `Plan 1${FE0F}`],
 ];
-const MARK_KEPT: [string, string][] = [['an emoji with its mark', `${cp(0x2708)}${FE0F} Travel`], ['a heart with its mark', `${cp(0x2764)}${FE0F} Gifts`], ['a keycap', `1${FE0F}${cp(0x20e3)} Checking`], ['a keycap on #', `#${FE0F}${cp(0x20e3)} Tagged`]];
+const MARK_KEPT: [string, string][] = [['an emoji with its mark', `${cp(0x2708)}${FE0F} Travel`], ['a heart with its mark', `${cp(0x2764)}${FE0F} Gifts`], ['a keycap', `1${FE0F}${cp(0x20e3)} Checking`], ['a trailing emoji', `Travel ${cp(0x2708)}${FE0F}`], ['a newer emoji with its mark', `${cp(0x1f3d6)}${FE0F} Beach`], ['a keycap on #', `#${FE0F}${cp(0x20e3)} Tagged`]];
 const sqlText = (t: string) => Array.from(t).map((c) => `chr(${c.codePointAt(0)})`).join(' || ');
 
 let db: string;
@@ -128,7 +129,8 @@ describe('POLY-313 in the route and the package', () => {
     expect(refusal(a)).toEqual(refused(422, 'bad_name'));
     expect(one(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`)).toBe(before);
   });
-  it.each([...MORE, ...MARK_REFUSED])('PATCH …/accounts/{id}, %s: 422 bad_name, the name unchanged  [red if: the rename path does not share the rule]', async (label, v) => {
+  // Three cases: one of the class, one past U+FFFF, one of the mark. Every case creates an account, and the route counts creations per user.
+  it.each([MORE[0]!, MORE.at(-1)!, MARK_REFUSED[0]!])('PATCH …/accounts/{id}, %s: 422 bad_name, the name unchanged  [red if: the rename path does not share the rule]', async (label, v) => {
     const made = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: liab(), name: `Rename ${++n}` } });
     expect(made.status, made.text).toBe(201);
     const a = await api('PATCH', `/api/v1/entities/${w.e}/accounts/${made.body.id}`, { handle: w.manager.handle, body: { name: label.startsWith('U+') ? `Re${v}name` : v } });
@@ -136,9 +138,10 @@ describe('POLY-313 in the route and the package', () => {
     expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${made.body.id}'`)).toBe(`Rename ${n}`);
   });
   it.each(MARK_KEPT)('POST …/accounts with %s: 201, stored as sent  [red if: the route refuses an emoji with its mark]', async (_, name) => {
-    const a = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: liab(), name } });
+    const sent = `${name} via route`; // the database cases above hold the bare names under the same parent
+    const a = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.owner.handle, body: { parentId: liab(), name: sent } });
     expect(a.status, a.text).toBe(201);
-    expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${a.body.id}'`)).toBe(name);
+    expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${a.body.id}'`)).toBe(sent);
   });
   it.each([...MORE, ...MARK_REFUSED])('POST …/custodial-accounts, %s in the name: the same 400 answer as a bidi character, nothing written  [red if: custodialText leaves the case out (the sub-account CHECK answers 500)]', async (label, v) => {
     const send = (name: string) => api('POST', `/api/v1/entities/${w.e}/custodial-accounts`, { handle: w.owner.handle, body: { name, institution: 'Bank Q', accountType: 'checking' } });

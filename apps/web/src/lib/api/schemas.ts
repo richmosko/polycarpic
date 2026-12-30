@@ -94,9 +94,12 @@ export const member = z.strictObject({
 export const created = z.strictObject({ id: z.uuid() });
 
 // Custodial accounts (POLY-108 ruling §4, §5; seceng S2). The full account number has no field anywhere: only its last four.
-// POLY-190 C8: a custodial name becomes a sub-account name, so it refuses the five invisible characters the account-name CHECK refuses.
+// POLY-190 C8: a custodial name becomes a sub-account name, so it refuses every character the account-name CHECK refuses.
 /** A name or an institution: the entity-name rule, free text with digits allowed (Principal P1 A). */
-const custodialText = z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]*$/u);
+const custodialText = z.string().trim().min(1).max(80)
+  .regex(/^[^\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0e\ufeff\uffa0\u{e0000}-\u{e007f}]*$/u)
+  // POLY-313: the emoji presentation mark where it draws nothing, as the account-name CHECK refuses it.
+  .refine((v) => !/(?:^|[^0-9#*\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u21aa\u231a-\u23ff\u24c2\u25aa-\u25fe\u2600-\u27bf\u2934\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299\u{1f000}-\u{1faff}])\ufe0f|[0-9#*]\ufe0f(?:$|[^\u20e3])/u.test(v));
 /** Exactly four digits or letters; the route upper-cases it before it is stored (S2.2). */
 const numberLast4 = z.string().regex(/^[0-9A-Za-z]{4}$/);
 export const createCustodialBody = z.strictObject({
