@@ -11,8 +11,10 @@ The reviewer reads the same paths against `.claude/skills/risk-review/references
 
 ## Read the database as it is now
 
-- What a function refuses is in the last migration that defines it, not the one that made its trigger: `grep -n "CREATE OR REPLACE FUNCTION <name>" packages/db/migrations/*.sql`, highest number (POLY-212: a parent lock was cited from 0036 after 0054 had replaced it, and the ruling would have dropped the system-account and root refusals).
-- What a role can do is the last GRANT or REVOKE on that table or column: `grep -nE "(GRANT|REVOKE)[^;]*<name>" packages/db/migrations/*.sql`, highest number (POLY-216: a required lock was built on a grant from 0034 that 0050 had revoked).
+Two of the checklist's questions are answered by a search, never from memory:
+
+- The latest body of a function: `grep -n "CREATE OR REPLACE FUNCTION <name>" packages/db/migrations/*.sql`, highest number (POLY-212: a parent lock was cited from 0036 after 0054 had replaced it, and the ruling would have dropped the system-account and root refusals).
+- The latest grant on a table or column: `grep -nE "(GRANT|REVOKE)[^;]*<name>" packages/db/migrations/*.sql`, highest number (POLY-216: a security condition and a question to the Principal rested on a grant from 0034 that 0050 had revoked).
 - Before designing for a state, name the statement that writes it, file and line, or call it unreachable (POLY-219: the Principal ruled on an imported entry whose bank account is closed; no path can close one).
 
 ## A data step in a migration
@@ -22,15 +24,15 @@ The reviewer reads the same paths against `.claude/skills/risk-review/references
 
 ## A constraint, a trigger form, an index
 
-- A CHECK passes when its expression is NULL. Work it by hand with each nullable column NULL, make every branch non-NULL (`x IS NOT NULL AND x IN (…)`, or a CASE), and make the NULL row the first red test (POLY-216: a plain `IN` admitted the unmarked entry the constraint was written to refuse).
+- Work every CHECK by hand with each nullable column NULL, make every branch non-NULL (`x IS NOT NULL AND x IN (…)`, or a CASE), and make the NULL row the first red test (POLY-216: a plain `IN` admitted the unmarked entry the constraint was written to refuse).
 - Open the PostgreSQL page for a DDL form before building on it (POLY-110: one trigger for INSERT OR UPDATE OR DELETE with transition tables is refused; it took three single-event triggers per table).
-- Under forced row-level security the planner uses an index only for a leakproof operator. Full-text match, LIKE and trigram are not: run EXPLAIN as `poly_app` with the policy in place, never as a superuser (POLY-225: a GIN index sat unused, 130 ms with or without it).
+- Under forced row-level security the planner uses an index only for a leakproof operator. Full-text match and LIKE are not: run EXPLAIN as `poly_app` with the policy in place, never as a superuser (POLY-225: a GIN index sat unused, 130 ms with or without it).
 
 ## A definer or a trigger
 
 - A new definer or catalog object is pinned by name in many lists. Find them by grepping the tree for an existing object of the same shape, outside `docs/` and `process/`; expect `packages/db/sql/definers.json`, `infra/postgres/gate-check.sql`, `layers.json` and several tests (POLY-222: the design listed some pins and missed the definer allowlists and the grants pin, found at the full run).
 - For each step a definer or trigger takes, write down the role it runs as and the grant or policy behind every read and write. An invoker trigger inside a definer runs as the definer's owner (POLY-212: a name check ran as `poly_journal` and an ancestor check as `poly_govern`, and neither role can read what the step needed).
-- A migration that adds or drops a ledger guard trigger changes the restore drill's required list. Tag the trigger in `infra/backup/always-triggers.txt` with the migration count it arrives at, or every backup taken before the migration fails the drill; `tests/db/drill-trigger-list.test.ts` holds the count (POLY-223: nine new triggers, tagged `@59`).
+- A migration that adds or drops an ENABLE ALWAYS trigger in `public` or `app` changes the restore drill's required list. Tag the trigger in `infra/backup/always-triggers.txt` with the migration count it arrives at, or every backup taken before the migration fails the drill; `tests/db/drill-trigger-list.test.ts` holds the count (POLY-223: nine new triggers, tagged `@59`).
 - A "newer than" test between rows of two transactions uses `clock_timestamp()`. `now()` is the transaction's start, and a transaction that waited on a lock carries the earlier time (POLY-205).
 
 ## Gotchas

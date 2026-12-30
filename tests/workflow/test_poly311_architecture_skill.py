@@ -2,6 +2,7 @@
 # every file it names exists, and it points to the reviewer's checklist instead of repeating it.
 from __future__ import annotations
 
+import json
 import re
 import unittest
 
@@ -40,10 +41,23 @@ class ArchitectureSkill(unittest.TestCase):
 
     def test_every_file_it_names_exists(self) -> None:
         named = set(re.findall(r"((?:\.claude|infra|process|apps|tests|packages)/[A-Za-z0-9_./-]+\.(?:py|sh|md|ts|json|sql|txt))", self.text))
-        self.assertGreaterEqual(len(named), 6, f"named files {sorted(named)}")
+        # a file at the repository root has no folder to be found by: every backticked bare file name counts
+        named |= set(re.findall(r"`([A-Za-z0-9_-]+\.(?:py|sh|md|ts|json|sql|txt))`", self.text))
+        self.assertGreaterEqual(len(named), 7, f"named files {sorted(named)}")
         for rel in sorted(named):
             with self.subTest(rel):
                 self.assertTrue((REPO_ROOT / rel).is_file(), f"{rel} does not exist")
+
+    def test_every_path_the_guard_maps_to_it_exists(self) -> None:
+        paths = json.loads((REPO_ROOT / ".claude" / "hooks" / "skill_paths.json").read_text(encoding="utf-8"))["skills"]["architecture"]["paths"]
+        self.assertGreaterEqual(len(paths), 4, "mapped paths")
+        for glob in paths:
+            with self.subTest(glob):
+                if glob.endswith("/**"):
+                    folder = REPO_ROOT / glob[:-3]
+                    self.assertTrue(folder.is_dir() and any(folder.iterdir()), f"{glob} matches no file")
+                else:
+                    self.assertTrue((REPO_ROOT / glob).is_file(), f"{glob} matches no file")
 
     def test_it_points_to_the_reviewers_checklist(self) -> None:
         self.assertIn(CHECKLIST, self.text, "the reviewer's checklist is named")

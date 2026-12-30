@@ -130,5 +130,41 @@
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
   ],
   "must_match": "the reviewer's checklist is named"
+ },
+ {
+  "name": "a root file is renamed in the skill",
+  "file": ".claude/skills/architecture/SKILL.md",
+  "find": "`infra/postgres/gate-check.sql`, `layers.json`",
+  "replace": "`infra/postgres/gate-check.sql`, `layer-map.json`",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "layer-map.json does not exist"
+ },
+ {
+  "name": "a mapped folder that does not exist",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/sql/**\",\n",
+  "replace": "        \"packages/db/sqls/**\",\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "packages/db/sqls/\\*\\* matches no file"
+ },
+ {
+  "name": "a mapped file that does not exist",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"packages/db/src/schema/**\",\n        \"layers.json\"",
+  "replace": "        \"packages/db/src/schema/**\",\n        \"layer.json\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly311*.py' 2>&1"
+  ],
+  "must_match": "layer.json matches no file"
  }
 ]
