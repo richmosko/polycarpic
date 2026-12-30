@@ -136,7 +136,10 @@ class SkillGuardTests(SkillHookCase):
         used(self.log, "s1", "architecture")
         self.assertEqual(run(GUARD, edit("packages/db/migrations/0072_new.sql"), self.log).returncode, 0, "a migration passes with both loaded")
         self.assertEqual(run(GUARD, edit("layers.json"), self.log).returncode, 0, "the layer map passes once loaded")
-        self.assertEqual(run(GUARD, edit("packages/db/migrations/0072_new.sql", session="s5"), self.log).returncode, 2, "a migration needs backend too")
+        used(self.log, "s5", "architecture")
+        r = run(GUARD, edit("packages/db/migrations/0072_new.sql", session="s5"), self.log)
+        self.assertEqual(r.returncode, 2, "a migration needs backend too")
+        self.assertIn("backend", r.stderr, "a migration names backend when only architecture is loaded")
 
     def test_unmapped_paths_bad_input_and_other_tools_pass(self):
         for payload in (edit("docs/ARCH/index.html"), edit("process/WORKFLOW.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
