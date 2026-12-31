@@ -1,0 +1,326 @@
+[
+ {
+  "name": "design folder glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"docs/DESIGN/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "docs/DESIGN/index.html refused without design"
+ },
+ {
+  "name": "svelte glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"apps/web/src/**/*.svelte\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "AdjustDialog.svelte refused without design"
+ },
+ {
+  "name": "css glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"apps/web/src/**/*.css\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "app.css refused without design"
+ },
+ {
+  "name": "css glob narrowed to one folder deep",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.css\"",
+  "replace": "\"apps/web/src/*/*.css\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/app.css refused without design"
+ },
+ {
+  "name": "design glob widened to every doc",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"docs/DESIGN/**\"",
+  "replace": "\"docs/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "another design doc is not mapped"
+ },
+ {
+  "name": "svelte glob widened to scripts",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.svelte\"",
+  "replace": "\"apps/web/src/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "a screen's script needs frontend only"
+ },
+ {
+  "name": "a mapped glob that matches no file",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.css\"",
+  "replace": "\"apps/web/src/**/*.sass\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "\\.sass matches no file"
+ },
+ {
+  "name": "a rule loses its issue",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": " (POLY-192: the security condition ruled out `maxlength=\"4\"` before the build, because it cuts a pasted 16-digit number to its first four).",
+  "replace": ".",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "a rule with no issue behind it"
+ },
+ {
+  "name": "a rule cites an issue the tracker lacks",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "(POLY-192:",
+  "replace": "(POLY-99192:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "POLY-99192 is not in the tracker"
+ },
+ {
+  "name": "the order is no longer the first section",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "## Design before the build",
+  "replace": "## Order of work",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the first section is the order"
+ },
+ {
+  "name": "the Principal's look is dropped from the order",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "3. Show the Principal the screen, as shots or the served page, before any test or code is written. Their answer goes on the issue.\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the Principal sees it before the build"
+ },
+ {
+  "name": "the styled-screens folder is dropped from the order",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "2. Draw every state as a styled screen in `docs/DESIGN/styled-screens/`, with a thumbnail.",
+  "replace": "2. Draw every state, with a thumbnail.",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the styled screen is where the drawing goes"
+ },
+ {
+  "name": "the skill names a file that is not there",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "`docs/DESIGN/screen.css`",
+  "replace": "`docs/DESIGN/screens.css`",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "docs/DESIGN/screens.css does not exist"
+ },
+ {
+  "name": "the reference names a file that is not there",
+  "file": ".claude/skills/design/references/captures.md",
+  "find": "./scripts/serve-docs.sh",
+  "replace": "./scripts/serve-doc.sh",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "scripts/serve-doc.sh does not exist"
+ },
+ {
+  "name": "the pointer to the capture recipes is dropped",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": " Capture commands are in `references/captures.md`.",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the skill points to the capture recipes"
+ },
+ {
+  "name": "the Gotchas heading is dropped",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "## Gotchas\n",
+  "replace": "## Notes\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "Gotchas section"
+ },
+ {
+  "name": "the description no longer says when",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "description: Use when a change",
+  "replace": "description: For when a change",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "description says when"
+ },
+ {
+  "name": "svelte glob narrowed to lib (reviewer)",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.svelte\"",
+  "replace": "\"apps/web/src/lib/**/*.svelte\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/routes/\\+layout.svelte refused without design"
+ },
+ {
+  "name": "svelte glob widened to the whole tree (reviewer)",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.svelte\"",
+  "replace": "\"**/*.svelte\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "dashboard/src/App.svelte: outside the web app"
+ },
+ {
+  "name": "css glob widened to the whole tree",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.css\"",
+  "replace": "\"**/*.css\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "dashboard/src/app.css: outside the web app"
+ },
+ {
+  "name": "a fifth numbered step with no issue (reviewer)",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "4. Build from the drawing. When the build shows the drawing is wrong, change the drawing first.\n",
+  "replace": "4. Build from the drawing. When the build shows the drawing is wrong, change the drawing first.\n5. Always use blue.\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "numbered lines other than the order's four steps"
+ },
+ {
+  "name": "a numbered rule outside the order",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "## Gotchas\n\n",
+  "replace": "## Gotchas\n\n4. Always use blue.\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "numbered line"
+ },
+ {
+  "name": "html glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"apps/web/src/*.html\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/error.html refused without design"
+ },
+ {
+  "name": "html glob widened to every folder (docs/ARCH/index.html is refused first, in the same test)",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/*.html\"",
+  "replace": "\"**/*.html\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "docs/ARCH/index.html.*another design doc is not mapped|another design doc is not mapped"
+ },
+ {
+  "name": "mail templates removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": ",\n        \"packages/mail/src/templates.ts\"\n",
+  "replace": "\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "the mail templates name design"
+ },
+ {
+  "name": "mail entry widened to the package",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"packages/mail/src/templates.ts\"",
+  "replace": "\"packages/mail/src/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "other mail code needs backend only"
+ },
+ {
+  "name": "a mapped file that is not there",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"packages/mail/src/templates.ts\"",
+  "replace": "\"packages/mail/src/template.ts\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "template.ts matches no file"
+ }
+]
