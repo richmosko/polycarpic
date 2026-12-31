@@ -26,4 +26,5 @@ A screen change: drawn first, per the `design` skill.
 
 - [ ] At 390 wide a found category shows its tax treatment.
 - [ ] The Adjust balance note is true with nothing typed and in a search.
+- [ ] The issue's record names the `frontend` skill rules used and any that was missing or wrong (the first recorded use POLY-282 and POLY-306 are owed).
 - [ ] The drawings (`account-picker.html`, `linked-entries.html`, `correct-imported.html`) and the build agree, checked at 1280 and 390.

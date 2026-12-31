@@ -19,8 +19,8 @@ The domain half of each agent file becomes a skill, written when a pilot or late
 
 ## Acceptance criteria
 - [x] Each skill has a trigger description, a Gotchas section, and only rules with a recorded failure behind them. — tests/workflow/test_poly299_backend_skill.py, test_poly306_frontend_skill.py, test_poly311_architecture_skill.py, test_poly314_design_skill.py, test_poly315_infra_skill.py, test_poly307_verify_skill.py: each skill's description, Gotchas and cited-issue tests
-- [x] Each skill is used on at least one real issue before it counts as done. — process/cairn/reviews/POLY-301/review.md: "What the design skill changed" (the last one owed; the others are in this issue's comments)
-- [x] Staging read-back and the e2e run are scripts the verify skill runs. — .claude/skills/verify/scripts/staging_read.py and e2e_run.sh; tests/workflow/test_poly307_verify_skill.py
+- [ ] Each skill is used on at least one real issue before it counts as done. — deferred to POLY-316 for the `frontend` skill alone. Recorded uses: backend POLY-300, architecture POLY-313, infra POLY-315, verify POLY-307, design POLY-301 (process/cairn/reviews/POLY-301/review.md)
+- [x] Staging read-back and the e2e run are scripts the verify skill runs. — .claude/skills/verify/scripts/staging_read.py and e2e_run.sh; tests/workflow/test_poly307_verify_skill.py: test_the_staging_read_and_the_browser_run_are_scripts_it_runs
 
 ## Comments
 

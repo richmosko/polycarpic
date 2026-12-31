@@ -21,7 +21,7 @@ POLY-282 stays open for the other domains.
 
 - [x] `.claude/skills/frontend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record. — tests/workflow/test_poly306_frontend_skill.py: test_it_is_named_for_its_folder_and_says_when_to_use_it, test_it_is_within_the_size_budget_and_has_gotchas, test_every_rule_cites_the_issue_it_came_from, test_every_issue_it_cites_is_in_the_tracker
 - [x] Every repository file the skill names exists, and each name it cites inside a file is still there, checked by a test. — tests/workflow/test_poly306_frontend_skill.py: test_every_file_it_names_exists, test_the_names_it_cites_inside_a_file_are_still_there
-- [ ] The skill counts as used only after a real issue loads it. — deferred to POLY-305
+- [ ] The skill counts as used only after a real issue loads it. — deferred to POLY-316 (POLY-305 changed a screen file, and its record does not say the skill was loaded)
 
 ## Comments
 

@@ -1,0 +1,26 @@
+[
+ {
+  "name": "verify: the browser run is no longer a command in the skill",
+  "file": ".claude/skills/verify/SKILL.md",
+  "find": "sh .claude/skills/verify/scripts/e2e_run.sh tests/e2e/<spec>.ts",
+  "replace": "pnpm exec playwright test tests/e2e/<spec>.ts",
+  "must_match": "the skill gives this script as a command",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly307*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "verify: the staging read is no longer a command in the skill",
+  "file": ".claude/skills/verify/SKILL.md",
+  "find": "python3 -I .claude/skills/verify/scripts/staging_read.py --sha <merge commit>",
+  "replace": "ssh the box and read deploy.log for <merge commit>",
+  "must_match": "the skill gives this script as a command",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly307*.py' 2>&1"
+  ]
+ }
+]

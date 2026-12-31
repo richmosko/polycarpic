@@ -131,7 +131,7 @@ What each push, commit and tracker guard does with one writer, and the one check
 - Ledger dates run UTC: take the date for STATE and DECISIONS from `date -u`.
 - A design doc states what is, never what changed or when. Put history in the issue.
 - A doc PDF is made only when the Principal asks (`/export-doc`): rendered by CI, fetched with `scripts/pdf-fetch.sh <run-id> <DOC>...`, never rendered on this Mac, never committed.
-- A replace that runs to the next heading can delete the rest of a section. Print how many lines a replace removes before writing STATE.md. (enforced: `merge_gate.py` refuses a STATE change outside the Active Feature block; POLY-301 made the slip a second time)
+- A replace that runs to the next heading can delete the rest of a section. Print how many lines a replace removes before writing STATE.md. (enforced at the merge question, for lines outside the Active Feature block: `merge_gate.py`; POLY-301 made the slip a second time)
 - An `rm` on a path built from bare variables (`rm -f $O/$f.png`) is stopped by the harness. Write each variable as `"${O:?}"`, or use a literal path. (POLY-301)
 - zsh does not split an unquoted variable into words, and a `grep` that finds nothing ends an `&&` chain: run checks as separate commands.
 - In the main checkout, a vitest path filter also sweeps `.claude/worktrees/`: add `--exclude '.claude/**'`.

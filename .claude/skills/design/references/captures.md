@@ -32,7 +32,7 @@ Add `?dark` to the address. A screen whose script does not read it gives the lig
 
 Headless Chrome does not lay out narrower than about 500 px. Put the page in a 390 px iframe centred in a 640 px window, then crop the centre: `sips -c <height> 390 <file>`. The docs server refuses to be framed, so the wrapper and the page are both opened as files: write the wrapper to the scratchpad, point it at `file://<checkout>/docs/DESIGN/styled-screens/<screen>.html#<state>`, and add `--allow-file-access-from-files --virtual-time-budget=5000`. Never put a wrapper under `docs/`.
 
-- The window is 640 wide and as tall as the iframe: `--window-size=640,<height>`, with the iframe `display:block;margin:0 auto;width:390px;height:<height>px`. `sips -c` keeps the centre, so an iframe that is not centred is cropped wrong.
+- The window is 640 wide and as tall as the iframe: `--window-size=640,<height>`, with the iframe `display:block;margin:0 auto;width:390px;height:<height>px`. `sips -c` keeps the centre, so an iframe that is not centred is cropped wrong (POLY-301).
 - A dialog taller than the frame is cut at the bottom, and a pop-over low in it is not in the shot. Retake that state with a taller frame (POLY-301: a picker on a dialog's third line sat below 900 px and needed 1,900).
 
 ## Tall pages — from the designer's notes, not run on 2026-12-31
