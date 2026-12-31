@@ -82,3 +82,4 @@ A finding with no failure scenario is a note. Say plainly when you found nothing
 - A marker based on transaction ids ("no write since") fails open after a dump and restore.
 - A replaced function is compared with its latest earlier body, branch by branch. Builders copy an older one.
 - A new control, threat or risk id is checked free before it is used: grep `docs/SECURITY/index.html` for the id. (POLY-305: C-99 was already taken.)
+- A script that copies from a folder someone else can write checks every folder above the file for a symlink, and compares reserved names casefolded: this Mac's disk treats `memory.md` and `MEMORY.md` as one file (POLY-254: both got an outside file into shared memory with exit 0).

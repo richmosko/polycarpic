@@ -11,8 +11,8 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 
 - An entry popover is not portaled: `apps/web/src/lib/journal/ImportPopover.svelte` and `apps/web/src/lib/journal/ManualPopover.svelte` render inside the Journal ID cell and inherit its text rules. A text rule on a shared cell gets a shot of every popover state, the tallest at 1280 and at 390 wide (POLY-222: `nowrap` on the cell stopped popover text wrapping; unit tests and svelte-check passed).
 - A popover variant sets `--pop-max`, never `max-height`: the base rule in `apps/web/src/lib/journal/journal.css` caps the height at the space available. An override put a tall popover above the page top twice (POLY-219, POLY-222).
-- A pop-over placed inside a dialog body that scrolls down is clipped sideways. Fit it on open against the nearest scrolling ancestor (POLY-253).
-- A box-inside-dialog assertion never scrolls the box into view first: that slides the body and passes on the fault. Measure in place, and assert the body has not scrolled sideways (POLY-253: the first plant passed green twice).
+- A pop-over placed inside a dialog body that scrolls down is clipped sideways. Fit it on open against the nearest scrolling ancestor (POLY-253, commit 37aacafa6).
+- A box-inside-dialog assertion never scrolls the box into view first: that slides the body and passes on the fault. Measure in place, and assert the body has not scrolled sideways (POLY-253, commit ae17d3f80).
 - A styled class is never put on a new element to reuse its script hook: the element takes the class's size. Widen the hook's selector (POLY-218: a text button took a 24px icon size and wrapped to six lines).
 - Whatever depends on a list's height (a scroll cue, the scroll to the chosen row) is read after the fit step and on resize, never once on the row count. The rule lives in a pure function such as `scrollCues` in `apps/web/src/lib/accounts/picker.ts` (POLY-262: the cue stayed off until the first scroll; only an e2e check in CI saw it).
 - A sidebar button with visible text takes its rail name from `rail:sr-only` on the text (`apps/web/src/lib/shell/Sidebar.svelte`), never an `aria-label`: the label trips the accessibility check in `apps/web/tests/e2e/shell.spec.ts`. Any shell change runs that spec (POLY-225).
@@ -34,6 +34,8 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 - Never release a held network stub inside the state setup: the loading shot then shows the loaded page (POLY-206).
 - A shot taken right after opening a row waits for its content, or for about 600 ms after a rotating chevron (POLY-221, POLY-262).
 - New connection shows a disabled Save while the provider answers: wait for the cards. A test that opens New connection is a `*-cases.ts` module imported by `apps/web/tests/e2e/connections.spec.ts`, never its own spec (POLY-253).
+- Every window with a Save has a browser test that presses it (POLY-253: New connection sent no feed start, so every Save was refused; found by the Principal on staging).
+- Dialog behaviour is tested in Playwright with `page.route` mocks: the web unit harness renders through `svelte/server` only, where bits-ui `Dialog.Portal` renders nothing (POLY-215: measured on OpeningDialog).
 
 ## Gotchas
 

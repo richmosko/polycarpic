@@ -27,6 +27,7 @@ A code a journal route answers (one mapped in `apps/web/src/lib/server/journal.t
 - A check that follows another check is not made redundant by it without a constructed proof. Two equal lines with their sides swapped still balance (POLY-290, found by the reviewer).
 - A refusal that writes nothing is thrown before the savepoint, and its test asserts that the journal counter (count and highest number) did not move (POLY-290).
 - Refuse by default and list what is allowed. A guard written as a list of refused forms misses the form nobody listed (POLY-294, POLY-296).
+- A hold or refusal placed before an older gate applies only where that gate would pass the row: call the gate's own read (for G5, `lockedLegAccounts`), never a typed list of account types (POLY-221: a no-range hold took over rows G5 refuses, and the fix took two tries).
 
 ## Gotchas
 
@@ -35,3 +36,7 @@ A code a journal route answers (one mapped in `apps/web/src/lib/server/journal.t
 - A passing case must reach the boundary it stands beside. A pass case that is refused or accepted earlier on the path proves nothing about the guard (POLY-294).
 - A doc sentence that cites a control is checked against that control's own text before it is committed (POLY-294).
 - `apps/web` has no `tsx`: run `apps/web/scripts/openapi.ts` with `node` (recorded on POLY-299: during POLY-290 `pnpm exec tsx` exited 1 there and wrote nothing).
+- A job's every reason to run (schedule, user request, pending state, retry) meets every bound, and a run whose failure leaves no record is still counted (POLY-204: a manager can re-cause a first import by remapping; unrecorded failures needed an attempt log).
+- A scanner exemption keyed on a keyword also requires the tokens that must follow it; test the keyword as a variable name (POLY-134: the migration scan exempted `EXECUTE FUNCTION`, `function` is unreserved, and `EXECUTE function;` ran a built string unseen).
+- State with several writers gets one owner. When a fix from a guessed cause does not hold, log fixed fields (reason, ids, state, never input content) and capture a failing run before the next fix (POLY-196: every connection cleared the running child's record).
+- `packages/ledger/src/index.test.ts` pins the exact list of `@poly/ledger` exports. Keep a new helper module-private, or add its name to the pin in the same commit, and run the package's own tests before the push (POLY-215: the first CI run was red on it; recorded on POLY-209).

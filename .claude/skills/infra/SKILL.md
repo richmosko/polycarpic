@@ -18,6 +18,7 @@ The reviewer reads the same paths against `.claude/skills/risk-review/references
 - A check that covers prod and staging is tested with each project's own config (POLY-104: the settings check asked prod's list of staging and failed after a correct deploy; its test had started "staging" with the prod file).
 - Nothing runs as root on bytes another process could have written. Check the content, not the folder (POLY-269: the box ran `install_box.py` as root from a temp folder with no content check).
 - Whatever prints server or bucket output goes through a filter that is pinned by a test, and stays where no row data can reach it (POLY-190: the scratch server's log print is safe only before a load; `tests/infra/restore-log-print.test.ts` holds it to `scratch_wait` in `infra/backup/restore-lib.sh`).
+- A restore check proves where replay ended, not only that the base promoted: compare the segment holding `pg_last_wal_replay_lsn()` with the newest one listed (POLY-190: a segment missing from the middle ends recovery there and the base still promotes).
 
 ## Images
 
@@ -25,6 +26,7 @@ The reviewer reads the same paths against `.claude/skills/risk-review/references
 - A base pinned by digest stays as old as its pin. The image upgrades its packages on top, or the pin has something that refreshes it (POLY-167: `infra/backup/tools.Dockerfile` pinned a digest older than a fix and installed no upgrades; no build of `main` passed).
 - Start a changed image once under the compose settings it ships with: `cap_drop`, `read_only`, the user (POLY-104: the Caddy binary carried a file capability, `infra/compose/edge.yml` drops them all, and the first edge deploy ended in a rollback).
 - Anything a deploy adds, something removes (POLY-268: the box kept every image it pulled and reached 80% of its disk at about 1 GB a deploy).
+- Set a memory cap from how the peak grows with input (measure 1, 4 and 8 MiB), not from one size: a V8 heap flag does not bound Buffers, and `pids_limit` counts threads (POLY-196: the parser server recopied its buffer per chunk and was OOM-killed inside its caps).
 
 ## CI workflows
 

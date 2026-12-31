@@ -32,6 +32,8 @@ python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/
 - `--no-baseline` is for a control only: a row that is expected red before the plant. It is never used to get past red tests.
 - A survivor is one of three things: the plant did nothing, a second guard covers the same case (name both), or the test is missing. Find out which before writing anything down.
 - When one failure can come from several calls, fail each call alone (POLY-269: a test failed every git call at once and two faults survived).
+- When two guards hold one case, name both and also plant both removals together: the case must go red then (POLY-226: the page seat cases stayed green with the shell's entity or row-level security removed alone).
+- Plant a dropped entity filter on the read where a foreign id first enters. A read keyed on ids from rows already loaded under the filter cannot leak, so its plant survives (POLY-222: the cut-group read's term could not go red).
 
 ## Which suite
 
@@ -74,3 +76,14 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - When a fix replaces a check with another, rerun the old check's plants against the new one before pushing: the replacement can refuse less. (POLY-315: a pinned list of known lines replaced a read pattern, and `cat /tmp/*.log`, refused before, passed.)
 - A new `tests/workflow` test that names a ledger path (STATE, DECISIONS, a tracker folder) beside `REPO_ROOT` is flagged by `test_cairn_test_boundary.py`: run that file with the new one. Drop the name if the test does not open the file; a pass-through entry needs a true reason. (enforced: that test, in `pnpm pre-pr`)
 - A migration test that expects a raised message matches a value the message carries, never the bare text: `migrate` prints the failed statement too, RAISE literal and placeholder included, so the bare text matches with the guard removed. (POLY-313: a plant that removed a precheck survived.)
+- When two guards raise the same message, the test asserts `err.where` naming the function, and whether the INSERT or the COMMIT raised, or it switches the sibling off. (POLY-243: with the postable check removed, the import check refused the line with the same text.)
+- A new refusal pattern is run against the existing pass rows and the nearest legitimate shape before it is adopted. (POLY-188: a slot-then-SET anchor refused a pinned pass row and every `UPDATE ${tbl} SET`.)
+- A rule of the form "A is checked before B" gets a test with A failing and B failing at once, for each bad state of A. (POLY-205: a fault that asked for the step-up before the key survived.)
+- A test that compares two values computed from one shared value cannot fail on that value: assert against an independent reading. (POLY-201: a card-payment test compared both sides of the same `owed`, and a wrong-month fault stayed green.)
+- Every fixed number in parsing code (a slice window, a lookahead, a length cap) gets rows one under, at and one over it, in each function that repeats it. (POLY-131: a dollar tag longer than a 4096-character slice hid a later `SET ROLE` from the migration scan, at three sites.)
+- A fixture that ships an expected answer names every answer the rows allow: where two are equally right, the key holds the group, not the generator's pick. (POLY-202: the pinned pairing of two same-amount sends would have failed a correct matcher.)
+- A fixture for code that reads tracker state through git has the real shape: each loop on its own `feature/<id>-*` branch with its own commit, a merged `origin/` ref never pruned, and `main` and `origin/main` at different commits. (POLY-265: the read took status from one checkout, and a merged ref counted as live.)
+- A test that reads query plans strips leading SQL comments, fails on a statement it cannot class, and counts a Bitmap Index Scan's entries against the heap above it. (POLY-244: six reads that open with a comment were never planned.)
+- Code that skips a check where `/proc` or a cgroup is absent is green on this Mac without it. Name in the pull request the CI job or image test that proves the Linux path. (POLY-196: the parser's OOM-score check was skipped here.)
+- Before reading a CI job's time, check the job ran in that run: a skipped job shows green. (POLY-256: the pull request's first run skipped e2e and measured nothing.)
+- A suspected race is reproduced with a planted slow child on the slow side, several times, before the fix. (POLY-256: a receiver test released a held port before a slow child had tried to bind; red twice in CI, reproduced 3 of 3.)
