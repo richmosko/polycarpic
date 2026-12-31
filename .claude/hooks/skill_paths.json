@@ -41,7 +41,7 @@
       "paths": [
         "infra/**",
         ".github/workflows/**",
-        "Dockerfile"
+        "**/Dockerfile"
       ]
     },
     "testing": {

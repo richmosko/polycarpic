@@ -1,5 +1,6 @@
 // POLY-315 (POLY-190 advice A7): on a failed start, scratch_wait prints the scratch server's last log lines. That is safe only while the print
-// runs before anything is loaded into the server: after pg_restore, COPY or the roles file, an ERROR line can carry a row value. So the log is
+// runs before any statement reaches the server: after pg_restore, COPY or the roles file, an ERROR line can carry a row value. (In the base path
+// the data is in place before the start; what the server has logged by then is startup and replay, which carry no row value.) So the log is
 // read in scratch_wait and nowhere else, scratch_wait is called only on the line after the server starts, and the print lets through neither a
 // DETAIL, STATEMENT, CONTEXT or HINT line nor a byte outside printable ASCII. No container: scratch_wait runs with a `docker` that never
 // becomes ready and a planted log.
@@ -9,18 +10,20 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-const INFRA = join(dirname(new URL(import.meta.url).pathname), '..', '..', 'infra');
+const ROOT = join(dirname(new URL(import.meta.url).pathname), '..', '..');
+const INFRA = join(ROOT, 'infra');
+const SCANNED = ['infra', 'bin', 'scripts']; // every folder that holds shell the laptop or the box runs
 const LOG = '/tmp/postgres.log';
 const dir = mkdtempSync(join(tmpdir(), 'poly315-log-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 function files(root: string): string[] {
-  return readdirSync(root).flatMap((n) => { const p = join(root, n); return statSync(p).isDirectory() ? files(p) : [p]; });
+  return readdirSync(root).flatMap((n) => { const p = join(root, n); return statSync(p).isDirectory() ? (n === 'node_modules' || n === 'dist' ? [] : files(p)) : [p]; });
 }
-/** every line of a file under infra/ that holds the needle, as "path:line" -> text */
+/** every line of a file under the scanned folders that holds the needle; file is relative to the folder's parent for bin and scripts, to infra/ for infra */
 function hits(needle: RegExp): { at: string; file: string; n: number; text: string }[] {
-  return files(INFRA).flatMap((f) => {
-    const rel = relative(INFRA, f);
+  return SCANNED.flatMap((d) => files(join(ROOT, d))).flatMap((f) => {
+    const rel = f.startsWith(INFRA) ? relative(INFRA, f) : relative(ROOT, f);
     return readFileSync(f, 'latin1').split('\n').flatMap((text, i) => (needle.test(text) ? [{ at: `${rel}:${i + 1}`, file: rel, n: i, text }] : []));
   });
 }
@@ -42,28 +45,33 @@ describe('the scratch server log is read in scratch_wait only', () => {
     const body = waitBody();
     expect(read.n > body.from && read.n < body.to, `the read is inside scratch_wait: ${read.at}`).toBe(true);
   });
-  it('no other line under infra/ reads a file of the scratch data directory or a log in /tmp of the scratch', () => {
-    const body = waitBody();
-    const reads = hits(/docker exec[^|;]*"\$SC"[^|;]*\b(cat|tail|head|less|grep)\s+[^>|;]*(\/tmp\/|pgdata|\.log)/).filter((h) => !(h.file === 'backup/restore-lib.sh' && h.n > body.from && h.n < body.to));
-    expect(reads.map((h) => `${h.at}: ${h.text.trim()}`), 'a read of the scratch server\'s files outside scratch_wait').toEqual([]);
+  it('every line that names a file of the scratch server is one of the seven known ones', () => {
+    // A read spelled another way (sed, a glob, a loop over $SCRATCHES) names no log but still names the server's folder: any new line that does
+    // is refused until it is added here by hand. A read that names neither (cd /tmp, then a glob) is past this test and is the reviewer's.
+    const KNOWN: [string, RegExp][] = [
+      ['start: the server writes its log', /^scratch_postgres\(\) \{ docker exec -d "\$SC" sh -c 'exec postgres -D \/tmp\/pgdata -c listen_addresses= > \/tmp\/postgres\.log 2>&1'; \}$/],
+      ['wait: the one read', /^docker exec "\$SC" cat \/tmp\/postgres\.log 2> \/dev\/null \| /],
+      ['dump: initdb', /^docker exec "\$SC" initdb -D \/tmp\/pgdata /],
+      ['base: the two folders', /^docker exec "\$SC" sh -c 'mkdir -m 0700 \/tmp\/pgdata \/tmp\/wal' /],
+      ['base: unpack', /\| docker exec -i "\$SC" tar -xf - -C \/tmp\/pgdata /],
+      ['base: a WAL segment written', /\| docker exec -i "\$SC" sh -c "cat > \/tmp\/wal\/\$seg" /],
+      ['base: the recovery settings', /^docker exec "\$SC" sh -c "touch \/tmp\/pgdata\/recovery\.signal && echo /],
+    ];
+    const found = hits(/\/tmp\/(postgres|pgdata|wal)|pgdata\/log/);
+    const unknown = found.filter((h) => !KNOWN.some(([, re]) => re.test(h.text.trim())));
+    expect(unknown.map((h) => `${h.at}: ${h.text.trim()}`), 'a line that names the scratch server\'s files and is not a known one').toEqual([]);
+    for (const [name, re] of KNOWN) expect(found.filter((h) => re.test(h.text.trim())).map((h) => h.file), `${name}: once, in the library`).toEqual(['backup/restore-lib.sh']);
   });
 });
 
-describe('scratch_wait is called straight after the server starts, before any load', () => {
-  const calls = hits(/\bscratch_wait\b/).filter((h) => !h.text.startsWith('scratch_wait() {') && !/^\s*#/.test(h.text) && !/#[^'"]*\bscratch_wait\b/.test(h.text));
+describe('scratch_wait is called straight after the server starts, before any statement', () => {
+  const calls = hits(/\bscratch_wait\b/).filter((h) => !h.text.startsWith('scratch_wait() {') && !/(^|\s)#.*\bscratch_wait\b/.test(h.text));
   it('both restore paths call it', () => {
     expect(calls.map((h) => h.file), 'callers of scratch_wait').toEqual(['backup/restore-lib.sh', 'backup/restore-lib.sh']);
   });
   it.each(calls.map((h) => [h.at, h] as const))('%s follows scratch_postgres on the line before', (_at, h) => {
     expect(h.text.trim(), 'the call').toBe('scratch_wait || return 1');
     expect(lib[h.n - 1].trim(), `the line before ${h.at} starts the server`).toBe('scratch_postgres || return 1');
-  });
-  it('in the dump path nothing is sent to the server before the wait', () => {
-    const from = lib.findIndex((l) => l.startsWith('restore_dump() {'));
-    const wait = lib.findIndex((l, i) => i > from && l.trim() === 'scratch_wait || return 1');
-    const before = lib.slice(from, wait).join('\n');
-    expect(from >= 0 && wait > from, 'restore_dump and its wait are found').toBe(true);
-    for (const load of ['psql', 'pg_restore', 'plain_stream', 'docker exec -i']) expect(before.includes(load), `${load} before the wait in restore_dump`).toBe(false);
   });
 });
 

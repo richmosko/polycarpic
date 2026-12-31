@@ -183,13 +183,14 @@ class SkillGuardTests(SkillHookCase):
         used(self.log, "s1", "backend")
         used(self.log, "s1", "testing")
         for path in ("infra/backup/restore-lib.sh", "infra/ops/install.sh", "infra/compose/staging.yml", "infra/ci/changes.mjs", "infra/caddy/Dockerfile",
-                     "infra/drill.sh", ".github/workflows/ci.yml", ".github/workflows/build.yml", "Dockerfile"):
+                     "infra/drill.sh", "infra/backup/tools.Dockerfile", ".github/workflows/ci.yml", ".github/workflows/build.yml", "Dockerfile",
+                     "tests/db/docker/Dockerfile", "tests/infra/provision/Dockerfile", "tests/infra/backup/tools/Dockerfile"):
             self.assertTrue((ROOT / path).is_file(), f"{path} is a real file")
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"{path} refused without infra")
             self.assertIn("infra", r.stderr.replace(path, ""), f"{path} names infra")
         for path in ("tests/infra/drill-dr3.test.ts", "scripts/serve.sh", "packages/db/src/migrate.ts", "docs/INFRA/index.html", ".github/dependabot.yml",
-                     "apps/web/Dockerfile", ".gitleaksignore"):
+                     "tests/db/docker/init.sql", "docs/Dockerfile.md", ".gitleaksignore"):
             self.assertEqual(run(GUARD, edit(path), self.log).returncode, 0, f"{path}: not the box, a workflow or the image")
         used(self.log, "s1", "infra")
         self.assertEqual(run(GUARD, edit("infra/backup/restore-lib.sh"), self.log).returncode, 0, "an infra file passes once loaded")

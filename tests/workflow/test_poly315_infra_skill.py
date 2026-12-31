@@ -13,7 +13,7 @@ FOLDER = REPO_ROOT / ".claude" / "skills" / "infra"
 SKILL = FOLDER / "SKILL.md"
 CHECKLIST = ".claude/skills/risk-review/references/box.md"
 VERIFY = ".claude/skills/verify/SKILL.md"
-FILES = r"((?:\.claude|docs|scripts|apps|tests|packages|infra|\.github)/[A-Za-z0-9_./-]+\.(?:py|sh|md|ts|json|mjs|yml|txt|sql))"
+FILES = r"((?:\.claude|docs|scripts|apps|tests|packages|infra|\.github)/[A-Za-z0-9_./-]+\.(?:py|sh|md|ts|json|mjs|yml|txt|sql|Dockerfile))"
 
 
 class InfraSkill(unittest.TestCase):
@@ -63,9 +63,8 @@ class InfraSkill(unittest.TestCase):
                 if glob.endswith("/**"):
                     folder = REPO_ROOT / glob[:-3]
                     self.assertTrue(folder.is_dir() and any(folder.iterdir()), f"{glob} matches no file")
-                elif "/**/" in glob:
-                    root, _, tail = glob.partition("/**/")
-                    self.assertTrue(any((REPO_ROOT / root).rglob(tail)), f"{glob} matches no file")
+                elif glob.startswith("**/"):
+                    self.assertTrue(any(p for p in REPO_ROOT.rglob(glob[3:]) if "node_modules" not in p.parts), f"{glob} matches no file")
                 else:
                     self.assertTrue(any(REPO_ROOT.glob(glob)), f"{glob} matches no file")
 

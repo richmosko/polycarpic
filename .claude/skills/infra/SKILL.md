@@ -1,6 +1,6 @@
 ---
 name: infra
-description: Use when changing anything under infra/ (the box's operator tool, the deploy, compose files, provisioning, the backup and restore scripts, CI helper scripts), a workflow under .github/workflows, or a Dockerfile. Holds the author's rules for shell on the box, images, CI jobs and what a merge does not deploy, each from a recorded failure; the reviewer's questions are in risk-review and the read after a merge is in verify.
+description: Use when changing anything under infra/ (the box's operator tool, the deploy, compose files, provisioning, the backup and restore scripts, CI helper scripts), a workflow under .github/workflows, or any Dockerfile, a test image's included. Holds the author's rules for shell on the box, images, CI jobs and what a merge does not deploy, each from a recorded failure; the reviewer's questions are in risk-review and the read after a merge is in verify.
 ---
 
 # infra
@@ -29,7 +29,7 @@ The reviewer reads the same paths against `.claude/skills/risk-review/references
 ## CI workflows
 
 - A job's path filter names everything the job runs or imports (POLY-102: a change to the tenancy package skipped the row-level-security tests, and the `db` job was broken on `main` unseen).
-- A script that `.github/workflows/ci.yml` and `.github/workflows/build.yml` both call is read in both settings before it changes. `build.yml` runs no `pnpm install` (POLY-186: `infra/ci/image.sh` gained an import, every pull request was green, and on `main` the scan, the SBOM and the attestations were skipped).
+- A script that `.github/workflows/ci.yml` and `.github/workflows/build.yml` both call is read in both settings before it changes. The `build.yml` jobs that call `infra/ci/image.sh` run no `pnpm install` (POLY-186: the script gained an import, every pull request was green, and on `main` the scan, the SBOM and the attestations were skipped).
 - A step that runs only on `main` gets one real run before the merge (POLY-132: the first `build.yml` run pushed the image and failed with "No such image"; nothing was scanned or attested).
 - After a change to `infra/ci/changes.mjs` or a new test file, run `tests/ci`: `tests/ci/db-areas.test.ts` fails on a file in no list (POLY-147: a new database test was in no area and nobody had run `tests/ci`).
 - A required job downloads nothing it could carry in the image or the cache (POLY-86: `playwright install --with-deps` could not reach Ubuntu's package hosts on three attempts).
