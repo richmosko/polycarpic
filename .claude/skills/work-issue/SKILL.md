@@ -144,3 +144,4 @@ What each push, commit and tracker guard does with one writer, and the one check
 - A change that removes an artifact a rule describes: grep the design docs for sentences that describe it. (POLY-286: SECURITY still said the PDF is committed.)
 - A sub-issue filed with `--parent` gets a lettered id (`POLY-282a`), which the merge gate cannot read from a branch name. File a plain issue and name the parent in its body. (POLY-299)
 - A reviewer stays alive after its last read: send it a shutdown request once the pull request it read has merged, and check the agent list before the session ends. (POLY-292: five finished reviewers were still running, found by the Principal.)
+- A commit by a folder pathspec leaves a new file in that folder untracked and exits 0; naming the new file itself is refused. `git add` each new file, and read `git status --porcelain` as empty before the push. (POLY-284: both reproduced in a scratch repository.)
