@@ -298,5 +298,29 @@
    "-c",
    "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
   ]
+ },
+ {
+  "name": "the role file spawns a role with no article",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Relaying\n",
+  "replace": "## Relaying\n\n- Spawn backend lead for the build.\n",
+  "must_match": "team-lead.md tells the lead to spawn",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the role file dispatches an agent",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Relaying\n",
+  "replace": "## Relaying\n\n- Then dispatch the frontend agent.\n",
+  "must_match": "team-lead.md tells the lead to spawn",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
  }
 ]
