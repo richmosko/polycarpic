@@ -1,16 +1,16 @@
 ---
 id: POLY-282
 title: Domain skills from the agent files
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-280, POLY-292, POLY-293]
-assignee: null
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
 created: 2026-12-25
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 The domain half of each agent file becomes a skill, written when a pilot or later issue shows the gap, never all at once: architecture, backend, frontend, ui, deploy and verify (staging read-back, `install.sh`), scope-check.
@@ -18,9 +18,9 @@ The domain half of each agent file becomes a skill, written when a pilot or late
 **Effort:** L.
 
 ## Acceptance criteria
-- [ ] Each skill has a trigger description, a Gotchas section, and only rules with a recorded failure behind them.
-- [ ] Each skill is used on at least one real issue before it counts as done.
-- [ ] Staging read-back and the e2e run are scripts the verify skill runs.
+- [x] Each skill has a trigger description, a Gotchas section, and only rules with a recorded failure behind them. — tests/workflow/test_poly299_backend_skill.py, test_poly306_frontend_skill.py, test_poly311_architecture_skill.py, test_poly314_design_skill.py, test_poly315_infra_skill.py, test_poly307_verify_skill.py: each skill's description, Gotchas and cited-issue tests
+- [x] Each skill is used on at least one real issue before it counts as done. — process/cairn/reviews/POLY-301/review.md: "What the design skill changed" (the last one owed; the others are in this issue's comments)
+- [x] Staging read-back and the e2e run are scripts the verify skill runs. — .claude/skills/verify/scripts/staging_read.py and e2e_run.sh; tests/workflow/test_poly307_verify_skill.py
 
 ## Comments
 
@@ -39,3 +39,11 @@ POLY-314 adds the `design` skill (the Principal's word, 2026-12-30: look and fee
 ### @team-lead — 2026-12-30
 
 POLY-315 adds the `infra` skill (deploy and infra as one), first used on the restore-log pin from POLY-245. Left on this issue after it: the `design` skill's first use on a real screen issue, and the check that the browser-test run is a script the verify skill runs (`.claude/skills/verify/scripts/e2e_run.sh` exists).
+
+### @team-lead — 2026-12-31
+
+Closing run, 2026-12-31. The `design` skill had its first real use on POLY-301 (PR #320): five drawings redrawn to the tree picker. It changed what was built: the rule "every state, at both widths" found a picker drawn as a 30 px sliver at 390 in one state, a fault the earlier drawing had; the `cmp` rule settled the thumbnails without a look; the asserted-script rule caught a wrong count. Record: `process/cairn/reviews/POLY-301/review.md`.
+
+Plan for this pull request: the lines that run found (the 390 capture recipe is marked as run, with two additions; the STATE-replace line in `work-issue` is marked enforced by the merge gate after a second slip; one new line on the form of an `rm`), the three criteria ticked, no test added (wording in two skill files). Expected risk: high (skill files), so a reviewer reads it and the Principal decides the merge. Estimate: 30 minutes, about $6.
+
+Not in this issue: the scope-check skill (POLY-312, by the Principal's choice of 2026-12-30). Two findings about the app from POLY-301 are filed as their own issue.
