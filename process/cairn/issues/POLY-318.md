@@ -45,3 +45,12 @@ CLAUDE.md: the Team agents section becomes three lines (the loop is `work-issue`
 Decisions (defaults): the role file keeps its SessionStart print; team mode's settings stay as they are (POLY-319, the Principal's commit), so the text says team mode is unused, not removed. `mcp-broker.md` keeps its text except the two lines that name deleted skills.
 
 Expected risk: high (gate). Estimate: 3 to 4 hours, $40 to $60, two CI runs.
+
+### @team-lead — 2026-12-31
+
+Two changes to the plan, the lead's defaults.
+
+1. `mcp-broker.md` is not touched here. Its text names the deleted skills inside the worktree protocol block, which works with the `EnterWorktree` hook and the `extensions.worktreeConfig` settings line; changing one without the others would leave them out of step. It is a criterion on POLY-319, with the settings change.
+2. The dispatched full CI run before a pull request (`gate=full`, DECISIONS 2026-12-09) is not carried into the new text. `work-issue` opens the pull request and the merge gate reads that pull request's own run on its head, which is the run the 2026-12-09 entry already names as the only one that must be green. `db_gate.py --dispatch` stays for database changes. This goes to the Principal at the merge question.
+
+19 rules from the deleted sections were still true and in no skill (sift by a subagent, checked by grep): 18 are placed in `work-issue`, `testing`, `frontend` and `risk-review`, and one is the item above.

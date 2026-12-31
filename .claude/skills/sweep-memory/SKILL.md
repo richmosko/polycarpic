@@ -1,6 +1,6 @@
 ---
 name: sweep-memory
-description: Audit the persistent memory stores (team-lead auto-memory + every teammate agent-memory dir) for bloat, staleness, and append-drift — each memory gets verified against the current tree and kept, merged, condensed, or deleted, and the MEMORY.md indexes rebuilt to match. Use at session close (same priority class as /sweep-temp), or on demand when memory feels stale. Pass "status" for a read-only inventory without the walk.
+description: Audit the persistent memory stores (the session's own notes, plus any agent-memory folder a past roster loop left) for bloat, staleness, and append-drift — each memory gets verified against the current tree and kept, merged, condensed, or deleted, and the MEMORY.md indexes rebuilt to match. Use at session close (same priority class as /sweep-temp), or on demand when memory feels stale. Pass "status" for a read-only inventory without the walk.
 ---
 
 # sweep-memory
@@ -14,9 +14,9 @@ Counters the structural append-bias of LLM memory: the dedupe rule ("check for a
 | Store | Location | Written by |
 |---|---|---|
 | Team-lead auto-memory | `~/.claude/projects/<project-slug>/memory/` — slug is the project path with every non-alphanumeric character (including `_`) → `-` (e.g. `/Users/mosko/Projects/project_template` → `-Users-mosko-Projects-project-template`) | the main session |
-| Teammate agent-memory | `**/.claude/agent-memory/<role>/` under the repo — **glob the whole tree**, not just the root: agents that ran with a nested cwd leave stray stores (e.g. `scripts/cairn/.claude/agent-memory/`) | each spawned teammate |
+| Leftover agent-memory | `**/.claude/agent-memory/<role>/` under the repo — **glob the whole tree**, not just the root: agents that ran with a nested cwd leave stray stores (e.g. `scripts/cairn/.claude/agent-memory/`) | a past roster loop; nothing writes here now |
 
-Both are workflow surface under `.claude/**` / the lead's project dir — the team-lead owns them and edits directly; no teammate dispatch is needed for hygiene.
+Both are workflow surface under `.claude/**` / the lead's project dir — the team-lead owns them and edits directly.
 
 ## Inputs
 
@@ -30,7 +30,7 @@ Both are workflow surface under `.claude/**` / the lead's project dir — the te
 ```bash
 # team-lead store (slug: every non-alphanumeric char becomes '-', underscores included)
 ls -la "$HOME/.claude/projects/$(pwd | sed 's/[^a-zA-Z0-9]/-/g')/memory/"
-# teammate stores, strays included
+# leftover agent-memory folders, strays included
 find . -type d -path '*/.claude/agent-memory/*' -not -path '*/node_modules/*'
 ```
 
@@ -56,7 +56,7 @@ Read each file and test its claims **against current state, not plausibility**:
 
 - `feedback` and `user` memories encode the user's own guidance — **never delete or condense one on the lead's judgment alone** unless it is plainly superseded (a later ruling reversed it, or the thing it governs no longer exists). Anything short of plainly: batch into one question set for the user, per the role file's Deciding rules.
 - `project` and `reference` memories are the lead's call; state each decision.
-- Teammate stores get the same triage with the same guardrails — their `feedback_*` files record corrections given to that role and are as protected as the lead's.
+- Leftover agent-memory folders get the same triage with the same guardrails.
 
 ### 4. Rebuild the indexes
 

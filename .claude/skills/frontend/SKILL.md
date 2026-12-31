@@ -37,6 +37,7 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 - New connection shows a disabled Save while the provider answers: wait for the cards. A test that opens New connection is a `*-cases.ts` module imported by `apps/web/tests/e2e/connections.spec.ts`, never its own spec (POLY-253).
 - Every window with a Save has a browser test that presses it (POLY-253: New connection sent no feed start, so every Save was refused; found by the Principal on staging).
 - Dialog behaviour is tested in Playwright with `page.route` mocks: the web unit harness renders through `svelte/server` only, where bits-ui `Dialog.Portal` renders nothing (POLY-215: measured on OpeningDialog).
+- A browser finding says how it was established. Visible means `elementFromPoint` at the element's centre, or a shot: an element's own size or style cannot see something covering it. A status code in the network log is not proof of a server answer (an aborted, a refused and a real 304 can all read 503): confirm it in the server's log. A log entry is not proof that a request left the page. (WORKFLOW, moved by POLY-318)
 
 ## Gotchas
 

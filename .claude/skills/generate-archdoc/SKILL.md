@@ -1,11 +1,11 @@
 ---
 name: generate-archdoc
-description: Generates or refines `docs/ARCH/index.html` — the Architecture & Infrastructure document. Use during the Plan phase, or whenever the user asks to "write the architecture doc", "design the system", or "diagram the components". Driven by the `architect` agent. Produces a doc with System Context, Components, Data Flow (Mermaid), Tech Stack & Rationale, Deployment Topology, Integration Points, Trade-offs, and Open Questions. **Supports import mode**: pass an optional path to an existing ARCH artifact and the skill analyzes the legacy content, maps it to the framework, and runs the design process only for gaps.
+description: Generates or refines `docs/ARCH/index.html` — the Architecture & Infrastructure document. Use during the Plan phase, or whenever the user asks to "write the architecture doc", "design the system", or "diagram the components". Produces a doc with System Context, Components, Data Flow (Mermaid), Tech Stack & Rationale, Deployment Topology, Integration Points, Trade-offs, and Open Questions. **Supports import mode**: pass an optional path to an existing ARCH artifact and the skill analyzes the legacy content, maps it to the framework, and runs the design process only for gaps.
 ---
 
 # generate-archdoc
 
-You are populating `docs/ARCH/index.html`. This is the Plan-phase driver activity owned by the `architect` agent.
+You are populating `docs/ARCH/index.html`. This is the Plan-phase driver activity.
 
 ## Two modes
 
@@ -56,15 +56,15 @@ Ask: "Any overrides before I refactor?" Honor user preferences for ambiguous cas
 **e. Apply the ports.** Fill `<section>` blocks in `docs/ARCH/index.html` with classified+refined content. Add Mermaid diagrams where the source had only prose. Add a reference at the bottom of ARCH's Open Questions / Appendix: "Source documents: [docs/archive/...]"
 
 **f. Queue the spillover.** For content marked "Relocate":
-- → PRD: feed to `/generate-prd` or queue for the PM agent
-- → SECURITY: feed to `/generate-secdoc` or queue for the seceng agent
+- → PRD: feed to `/generate-prd` or queue for a later run
+- → SECURITY: feed to `/generate-secdoc` or queue for a later run
 - → `process/DECISIONS.md`: queue as Decision Log entry
 - → tracker: queue as backlog issues (`cairn new … --status backlog`)
 
 Present each queued item for one-shot batch confirmation before writing.
 
 **g. Identify gaps.** Compare what got ported to what the framework needs:
-- Are component responsibilities sentence-form and clearly owned by an Agent type?
+- Are component responsibilities sentence-form and clearly owned?
 - Are trade-offs explicit, or just "we chose X"?
 - Is the deployment topology diagrammed, or only described?
 - Are integration points enumerated with auth, rate limits, failure modes?
@@ -90,7 +90,7 @@ flowchart LR
 Break the system into 3–7 components. For each:
 - Name
 - Responsibility (one sentence)
-- Owner (which agent during Implement: frontend-lead, backend-lead, devops-engineer)
+- Owner (which layer or package holds it)
 - Key interfaces (what it exposes, what it consumes)
 
 Mermaid `flowchart` showing component boundaries.
@@ -121,7 +121,7 @@ Diagram (Mermaid `flowchart`) showing environments (dev, staging, prod), how ser
 
 ### 6. CI/CD Pipeline
 
-High-level: branches, merge strategy, deploy triggers, gates. DevOps fills the details, you sketch the shape.
+High-level: branches, merge strategy, deploy triggers, gates. INFRA holds the details; sketch the shape here.
 
 ### 7. Integration Points
 
@@ -137,7 +137,7 @@ For each major design decision: what we chose, what we rejected, and the reason 
 
 ### 9. Open Questions
 
-Anything we can't pin down yet. Each gets a one-line description and an owner (which agent will resolve it, by when).
+Anything we can't pin down yet. Each gets a one-line description and an owner (which issue or phase will resolve it, by when).
 
 ## Producing diagrams
 
@@ -151,6 +151,6 @@ Update `docs/ARCH/index.html` in place. Preserve the head, stylesheet link, and 
 ## When you finish
 
 1. Cross-check: does every PRD user story have a corresponding data-flow diagram or component responsibility? Flag gaps in Open Questions.
-2. Run `SendMessage` to the `seceng` teammate: "ARCH v1 is ready for joint threat-model review." SecEng will produce SECURITY.
+2. Run `/generate-secdoc` next: ARCH v1 is the input to the threat model.
 3. `/open-doc docs/ARCH/index.html` for user review.
 4. After both ARCH and SECURITY are approved, log the Plan→Implement transition in `process/STATE.md`.
