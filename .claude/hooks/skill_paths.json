@@ -21,7 +21,9 @@
       "paths": [
         "docs/DESIGN/**",
         "apps/web/src/**/*.svelte",
-        "apps/web/src/**/*.css"
+        "apps/web/src/**/*.css",
+        "apps/web/src/*.html",
+        "packages/mail/src/templates.ts"
       ]
     },
     "frontend": {

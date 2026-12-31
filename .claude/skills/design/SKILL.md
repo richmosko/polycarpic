@@ -1,6 +1,6 @@
 ---
 name: design
-description: Use when a change adds or reshapes a screen a user will see, changes how one looks (colour, type, spacing, wording, a dialog's layout) in a Svelte or CSS file under apps/web/src, edits anything under docs/DESIGN, or checks a built screen against its drawing. Holds the look and feel rules - design before the build, a drawing that can be built, the check of a built screen - each from a recorded failure.
+description: Use when a change adds or reshapes a screen a user will see, changes how one looks (colour, type, spacing, wording, a dialog's layout) in a Svelte, CSS or HTML file under apps/web/src or in the mail templates, edits anything under docs/DESIGN, or checks a built screen against its drawing. Holds the look and feel rules - design before the build, a drawing that can be built, the check of a built screen - each from a recorded failure.
 ---
 
 # design

@@ -69,15 +69,17 @@ class DesignSkill(unittest.TestCase):
 
     def test_every_path_the_guard_maps_to_it_matches_a_file(self) -> None:
         paths = json.loads((REPO_ROOT / ".claude" / "hooks" / "skill_paths.json").read_text(encoding="utf-8"))["skills"]["design"]["paths"]
-        self.assertGreaterEqual(len(paths), 3, "mapped paths")
+        self.assertGreaterEqual(len(paths), 5, "mapped paths")
         for glob in paths:
             with self.subTest(glob):
                 if glob.endswith("/**"):
                     folder = REPO_ROOT / glob[:-3]
                     self.assertTrue(folder.is_dir() and any(folder.iterdir()), f"{glob} matches no file")
-                else:
+                elif "/**/" in glob:
                     root, _, tail = glob.partition("/**/")
-                    self.assertTrue(tail and any((REPO_ROOT / root).rglob(tail)), f"{glob} matches no file")
+                    self.assertTrue(any((REPO_ROOT / root).rglob(tail)), f"{glob} matches no file")
+                else:
+                    self.assertTrue(any(REPO_ROOT.glob(glob)), f"{glob} matches no file")
 
 
 if __name__ == "__main__":

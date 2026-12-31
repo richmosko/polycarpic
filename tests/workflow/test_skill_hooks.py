@@ -104,7 +104,7 @@ class SkillGuardTests(SkillHookCase):
 
     def test_the_web_app_splits_between_frontend_and_backend(self):
         used(self.log, "s1", "frontend")
-        self.assertEqual(run(GUARD, edit("apps/web/src/lib/notifications/panel.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/copy.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
         for path in ("apps/web/src/lib/server/db.ts", "apps/web/src/lib/api/schemas.ts", "apps/web/src/routes/api/v1/offers/+server.ts"):
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"server path {path} needs backend")
@@ -144,8 +144,9 @@ class SkillGuardTests(SkillHookCase):
     def test_the_design_folder_and_a_screen_file_need_design(self):
         # POLY-314
         used(self.log, "s1", "frontend")
-        for path in ("apps/web/src/lib/journal/Journal.svelte", "apps/web/src/routes/+layout.svelte", "apps/web/src/routes/(app)/settings/+page.svelte",
-                     "apps/web/src/app.css", "apps/web/src/lib/auth/auth.css"):
+        for path in ("apps/web/src/lib/journal/AdjustDialog.svelte", "apps/web/src/routes/+layout.svelte", "apps/web/src/routes/sign-up/+page.svelte",
+                     "apps/web/src/app.css", "apps/web/src/lib/auth/auth.css", "apps/web/src/error.html", "apps/web/src/app.html"):
+            self.assertTrue((ROOT / path).is_file(), f"{path} is a real file")
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"{path} refused without design")
             self.assertIn("design", r.stderr, f"{path} names design")
@@ -154,13 +155,24 @@ class SkillGuardTests(SkillHookCase):
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"{path} refused without design")
             self.assertIn("design", r.stderr, f"{path} names design")
-        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/requests.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/copy.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
         self.assertEqual(run(GUARD, edit("docs/ARCH/index.html"), self.log).returncode, 0, "another design doc is not mapped")
-        for path in ("scripts/cairn/dashboard/src/App.svelte", "scripts/cairn/dashboard/src/app.css", "docs/_assets/doc.css"):
+        for path in ("scripts/cairn/dashboard/src/App.svelte", "scripts/cairn/dashboard/src/app.css", "docs/_assets/doc.css", "docs/index.html",
+                     "scripts/cairn/dashboard/index.html"):
+            self.assertTrue((ROOT / path).is_file(), f"{path} is a real file")
             self.assertEqual(run(GUARD, edit(path), self.log).returncode, 0, f"{path}: outside the web app, not a screen file")
         used(self.log, "s1", "design")
-        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/Journal.svelte"), self.log).returncode, 0, "a screen file passes with both loaded")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/AdjustDialog.svelte"), self.log).returncode, 0, "a screen file passes with both loaded")
         self.assertEqual(run(GUARD, edit("docs/DESIGN/tokens.css"), self.log).returncode, 0, "the design folder passes once loaded")
+        # the mail templates are drawn in DESIGN (the two email screens) and are server code: both skills
+        r = run(GUARD, edit("packages/mail/src/templates.ts"), self.log)
+        self.assertEqual(r.returncode, 2, "the mail templates need backend too")
+        self.assertIn("backend", r.stderr, "the mail templates name backend")
+        r = run(GUARD, edit("packages/mail/src/templates.ts", session="s4b"), self.log)
+        self.assertIn("design", r.stderr, "the mail templates name design")
+        self.assertEqual(run(GUARD, edit("packages/mail/src/index.ts", session="s4b"), self.log).returncode, 2, "s4b has loaded nothing")
+        used(self.log, "s4b", "backend")
+        self.assertEqual(run(GUARD, edit("packages/mail/src/index.ts", session="s4b"), self.log).returncode, 0, "other mail code needs backend only")
         used(self.log, "s6", "design")
         r = run(GUARD, edit("apps/web/src/app.css", session="s6"), self.log)
         self.assertEqual(r.returncode, 2, "a screen file needs frontend too")

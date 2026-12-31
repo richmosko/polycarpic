@@ -21,13 +21,13 @@
    "-c",
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
   ],
-  "must_match": "Journal.svelte refused without design"
+  "must_match": "AdjustDialog.svelte refused without design"
  },
  {
   "name": "css glob removed",
   "file": ".claude/hooks/skill_paths.json",
-  "find": ",\n        \"apps/web/src/**/*.css\"\n",
-  "replace": "\n",
+  "find": "        \"apps/web/src/**/*.css\",\n",
+  "replace": "",
   "test": [
    "sh",
    "-c",
@@ -262,5 +262,65 @@
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
   ],
   "must_match": "numbered line"
+ },
+ {
+  "name": "html glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"apps/web/src/*.html\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/error.html refused without design"
+ },
+ {
+  "name": "html glob widened to every folder",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/*.html\"",
+  "replace": "\"**/*.html\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "docs/index.html: outside the web app"
+ },
+ {
+  "name": "mail templates removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": ",\n        \"packages/mail/src/templates.ts\"\n",
+  "replace": "\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "the mail templates name design"
+ },
+ {
+  "name": "mail entry widened to the package",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"packages/mail/src/templates.ts\"",
+  "replace": "\"packages/mail/src/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "other mail code needs backend only"
+ },
+ {
+  "name": "a mapped file that is not there",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"packages/mail/src/templates.ts\"",
+  "replace": "\"packages/mail/src/template.ts\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "template.ts matches no file"
  }
 ]
