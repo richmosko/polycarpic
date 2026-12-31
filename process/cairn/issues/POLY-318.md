@@ -1,14 +1,14 @@
 ---
 id: POLY-318
 title: Workflow text for the one-session loop
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/323
 created: 2026-12-31
 updated: 2026-12-31
 ---
@@ -21,10 +21,10 @@ Sizes on 2026-12-31: CLAUDE.md 12.5 KB, the role file 15 KB, WORKFLOW.md 116 KB.
 
 ## Acceptance criteria
 
-- [ ] CLAUDE.md, the team-lead role file and WORKFLOW.md describe the one-session loop only, each within a size budget stated in the plan.
-- [ ] None of the three names a deleted skill or tells the lead to spawn a teammate; the backup agent files are named once, as backup.
-- [ ] The tests that pin team wording in those files are removed or rewritten, each named in the pull request.
-- [ ] The remaining skills that still speak of teammates (`sweep-memory`, `generate-archdoc`, `generate-prd`) are brought in line.
+- [x] CLAUDE.md, the team-lead role file and WORKFLOW.md describe the one-session loop only, each within a size budget stated in the plan. — tests/workflow/test_poly318_workflow_text.py: test_each_file_is_within_its_budget, test_the_role_file_opens_with_the_one_session_loop, test_workflow_keeps_the_rules_the_loop_rests_on
+- [x] None of the three names a deleted skill or tells the lead to spawn a teammate; the backup agent files are named once, as backup. — tests/workflow/test_poly318_workflow_text.py: test_none_of_the_three_names_a_deleted_skill, test_none_of_the_three_tells_the_lead_to_spawn_a_role, test_the_backup_files_are_named_as_backup
+- [x] The tests that pin team wording in those files are removed or rewritten, each named in the pull request. — pull request #323, section "Tests removed or rewritten"; the suite is green in `pnpm pre-pr` on 5c2abdc12f25
+- [x] The remaining skills that still speak of teammates (`sweep-memory`, `generate-archdoc`, `generate-prd`) are brought in line. — tests/workflow/test_poly318_workflow_text.py: test_none_of_the_three_or_the_six_skills_speaks_of_a_team, test_no_role_is_named_as_an_actor
 
 ## Comments
 
@@ -54,3 +54,7 @@ Two changes to the plan, the lead's defaults.
 2. The dispatched full CI run before a pull request (`gate=full`, DECISIONS 2026-12-09) is not carried into the new text. `work-issue` opens the pull request and the merge gate reads that pull request's own run on its head, which is the run the 2026-12-09 entry already names as the only one that must be green. `db_gate.py --dispatch` stays for database changes. This goes to the Principal at the merge question.
 
 19 rules from the deleted sections were still true and in no skill (sift by a subagent, checked by grep): 18 are placed in `work-issue`, `testing`, `frontend` and `risk-review`, and one is the item above.
+
+### @team-lead — 2026-12-31
+
+PR opened: https://github.com/richmosko/polycarpic/pull/323. Closes when it merges. Review: three reads, one blocking finding fixed, nothing open at 5c2abdc12f25.

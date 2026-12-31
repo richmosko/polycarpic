@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Workflow text for the one-session loop
-- **Issue:** POLY-318 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-318-workflow-text`
-- **Started:** 2026-12-31
-- **Goal:** CLAUDE.md, the team-lead role file and WORKFLOW.md describe the one-session loop only.
-- **Status:** In Progress
+_None. POLY-318 (Workflow text for the one-session loop) merged 2027-01-01 via PR [#323](https://github.com/richmosko/polycarpic/pull/323) — no doc version changed; follow-ups on POLY-319, POLY-317._
+
+- **Next:** POLY-319 (roster notes, memory archive, team mode off).
 
 ## Releases
 
