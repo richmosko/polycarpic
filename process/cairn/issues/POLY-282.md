@@ -1,14 +1,14 @@
 ---
 id: POLY-282
 title: Domain skills from the agent files
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-280, POLY-292, POLY-293]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/321
 created: 2026-12-25
 updated: 2026-12-31
 ---
@@ -51,3 +51,7 @@ Not in this issue: the scope-check skill (POLY-312, by the Principal's choice of
 ### @team-lead — 2026-12-31
 
 Review, 2026-12-31: criterion 2 stays open for the `frontend` skill alone and is deferred to POLY-316. The plan above said all three criteria would be ticked; the reviewer found that no issue records the frontend skill being loaded (POLY-305 changed a screen file and its record does not name the skill; the session logs hold no load of it either). POLY-316 is a screen change and carries the criterion that pays this. The other five uses are on record: backend POLY-300, architecture POLY-313, infra POLY-315, verify POLY-307, design POLY-301.
+
+### @team-lead — 2026-12-31
+
+PR opened: https://github.com/richmosko/polycarpic/pull/321. Closes when it merges.
