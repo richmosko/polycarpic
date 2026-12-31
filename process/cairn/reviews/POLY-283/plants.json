@@ -1,0 +1,7 @@
+[
+  {"name": "a role file loses its skill line", "file": ".claude/agents/backend-lead.md", "find": "skills:\n  - backend\n", "replace": "", "must_match": "no skills list", "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"]},
+  {"name": "a role file names another role's skill", "file": ".claude/agents/seceng.md", "find": "  - security-read\n", "replace": "  - backend\n", "must_match": "one skill, the role's own", "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"]},
+  {"name": "a role file drops the Skill tool", "file": ".claude/agents/qa-engineer.md", "find": "Glob, Skill", "replace": "Glob", "must_match": "AssertionError: 'Skill' not found", "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"]},
+  {"name": "a role file no longer says backup only", "file": ".claude/agents/architect.md", "find": "description: Backup only; the normal loop does not spawn this. ", "replace": "description: ", "must_match": "description", "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"]},
+  {"name": "a skill points at a deleted skill again", "file": ".claude/skills/sweep-temp/SKILL.md", "find": "`/finish-doc-update` cycle,", "replace": "`/finish-doc-update` → `/merge-pr` cycle,", "must_match": "sweep-temp still names merge-pr", "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"]}
+]

@@ -1,6 +1,6 @@
 ---
 name: setup-tracker
-description: One-time bootstrap that scaffolds cairn (the file-based issue tracker) for this project — creates process/cairn/ with config.yml (ID prefix derived from the repo name, confirmed by the user once), seeds the founding major (V1) and the A/B definition milestones, optionally seeds PRD user stories as backlog issues, and sets the delivery-autonomy methodology for /drive. Run on the first session of a new project, or whenever process/cairn/ is missing. No arguments — interviews the user as needed.
+description: One-time bootstrap that scaffolds cairn (the file-based issue tracker) for this project — creates process/cairn/ with config.yml (ID prefix derived from the repo name, confirmed by the user once), seeds the founding major (V1) and the A/B definition milestones, optionally seeds PRD user stories as backlog issues, and sets the delivery-autonomy methodology. Run on the first session of a new project, or whenever process/cairn/ is missing. No arguments — interviews the user as needed.
 ---
 
 # setup-tracker

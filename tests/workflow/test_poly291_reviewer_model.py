@@ -1,7 +1,7 @@
 """POLY-291: the review of a high-risk change runs on the most capable model, whatever the session's own.
 
 The Agent tool takes the model from the agent's definition, or from the session, unless the spawn names one. So the rule lives in the
-text that tells the lead how to spawn: the risk-review skill for a single-session loop, WORKFLOW and /start-feature for a roster loop.
+text that tells the lead how to spawn: the risk-review skill, and WORKFLOW.
 These tests read that text.
 """
 from __future__ import annotations

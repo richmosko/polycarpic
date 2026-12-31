@@ -18,10 +18,10 @@ Remove what the new loop no longer uses.
 **Effort:** M.
 
 ## Acceptance criteria
-- [ ] Each role's agent file is a thin backup that names its skill and nothing else; `implementation-lead` is deleted; `mcp-broker` is unchanged; one spawn test shows a thin file starts with its skill.
-- [ ] CLAUDE.md, the team-lead role file and WORKFLOW.md describe the new loop only, within stated size budgets.
-- [ ] Team mode is switched off by the Principal's own commit.
-- [ ] `/doctor` is compared with the POLY-275 baseline.
+- [x] Each role's agent file is a thin backup that names its skill and nothing else; `implementation-lead` is deleted; `mcp-broker` is unchanged; one spawn test shows a thin file starts with its skill. — tests/workflow/test_poly283_backup_agent_files.py: BackupAgentFiles (six tests, five planted faults caught); process/cairn/reviews/POLY-283/spawn-test.md
+- [ ] CLAUDE.md, the team-lead role file and WORKFLOW.md describe the new loop only, within stated size budgets. — deferred to POLY-318
+- [ ] Team mode is switched off by the Principal's own commit. — deferred to POLY-319
+- [ ] `/doctor` is compared with the POLY-275 baseline. — deferred to POLY-319
 
 ## Comments
 
@@ -53,3 +53,9 @@ Expected risk: high (skills, hooks, workflow tests, the role file). Estimate: 4 
 Decision of the Principal, 2026-12-31: "roles as thin agents with only the skill listed. do the spawn test and delete implementation-lead". Context they gave before it: "The roster still would not normally be used... this is just for backup."
 
 Criterion 1 reworded to match. Mapping (the lead's defaults): architect → architecture; backend-lead → backend; frontend-lead → frontend; devops-engineer → infra; qa-engineer → testing; seceng → security-read; ux-designer → design; product-manager → generate-prd; loop-helper → verify. `mcp-broker` is untouched. No new reviewer file: the reviewer stays a fresh Plan agent briefed from the risk-review brief, so the merge rule does not change.
+
+### @team-lead — 2026-12-31
+
+Split into three issues, one pull request each, because the merge gate reads one issue per pull request: this one keeps the agent files and the team skills; POLY-318 takes the workflow text (criterion 2); POLY-319 takes the roster notes, the archive, team mode and /doctor (criteria 3 and 4). Until POLY-318 merges, CLAUDE.md, the role file and WORKFLOW.md still name the deleted skills.
+
+Also in this pull request, the lead's defaults: `drive` is deleted with the three team skills (it only built a goal line around them); three engine tests that used `implementation-lead` as their real roster member use `devops-engineer`; the dashboard keeps its colour for `implementation-lead`, since 62 token records carry the name. POLY-317 filed for a POLY-281 test that overwrites the live receiver's pid file, found by the full local run.

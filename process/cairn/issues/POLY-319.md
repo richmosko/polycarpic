@@ -1,0 +1,23 @@
+---
+id: POLY-319
+title: Roster notes placed, team mode off
+status: todo
+milestone: POLY-S
+parent: null
+blocked_by: []
+assignee: null
+labels: []
+priority: null
+pr: null
+created: 2026-12-31
+updated: 2026-12-31
+---
+
+Split from POLY-283. What is left once the files and the text match the one-session loop.
+
+## Acceptance criteria
+
+- [ ] The 27 roster-only notes in the archive are each placed in a skill or dropped, by the Principal's word on the list.
+- [ ] The archive at `~/.claude/projects/-Users-mosko-Projects-polycarpic/memory-archive-2026-12-31/` is deleted on the Principal's word.
+- [ ] Team mode is switched off by the Principal's own commit (`teammateMode`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, and the hooks that serve teammates only).
+- [ ] `/doctor` is compared with the POLY-275 baseline.
