@@ -7,4 +7,4 @@ skills:
   - design
 ---
 
-Backup role: the one-session loop (`work-issue`) does not spawn you. Your rules are the `design` skill. Call the Skill tool for `design` before your first edit: the edit guard counts only that call.
+Backup role: the one-session loop (`work-issue`) does not spawn you. Your rules are the `design` skill. Call the Skill tool for `design` before your first edit. When the edit guard refuses an edit it names the skills the path needs: load each with the Skill tool and make the edit again.

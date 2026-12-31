@@ -154,7 +154,7 @@ HIGH_PATHS = {
     "CLAUDE.md": "gate",
     ".claude/roles/team-lead.md": "gate",
     ".claude/agents/Plan.md": "gate",
-    ".claude/skills/work-issue/SKILL.md": "gate",
+    ".claude/skills/sweep-temp/SKILL.md": "gate",
     ".claude/skills/work-issue/scripts/risk.py": "gate",
     ".claude/settings.json": "gate",
     ".claude/settings.local.json": "gate",
