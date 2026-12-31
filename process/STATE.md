@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Memory folded into skills
-- **Issue:** POLY-284 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-284-memory-into-skills`
-- **Started:** 2026-12-31
-- **Goal:** every memory file in the lead's and the teammates' stores is placed in a skill, kept as the lead's own note, or deleted with a reason.
-- **Status:** In Progress
+_None. POLY-284 (Memory folded into skills) merged 2026-12-31 via PR [#319](https://github.com/richmosko/polycarpic/pull/319) — no doc versions changed; follow-ups on POLY-283 (the roster's end, and the memory archive)._
+
+- **Next:** POLY-282's last item, the design skill's first use on a real screen issue; then POLY-283.
 
 ## Releases
 

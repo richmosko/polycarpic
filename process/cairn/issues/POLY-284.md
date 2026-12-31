@@ -1,14 +1,14 @@
 ---
 id: POLY-284
 title: Memory folded into skill gotchas
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/319
 created: 2026-12-25
 updated: 2026-12-31
 ---
@@ -59,3 +59,7 @@ Ruling of the Principal, 2026-12-31, in two answers.
 
 1. The 16 lessons with no record: "A". Each is tested against the tree today; one that holds goes into a skill citing what was run, one that cannot be reproduced is dropped with the reason. Result: `process/cairn/reviews/POLY-284/unrecorded.md`.
 2. The 137 finished memory files (130 in the teammate stores, 7 in the lead's): "A". They move to a dated archive folder outside the stores, where no session loads them. The 27 roster-only files stay in place until POLY-283 decides the roster's end. The lead's 11 are shortened. The archive is deleted when POLY-283 closes. This answer is the word criterion 2 asks for.
+
+### @team-lead — 2026-12-31
+
+PR opened: https://github.com/richmosko/polycarpic/pull/319. Closes when it merges.
