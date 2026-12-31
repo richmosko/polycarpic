@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-284 (Memory folded into skills) merged 2026-12-31 via PR [#319](https://github.com/richmosko/polycarpic/pull/319) — no doc versions changed; follow-ups on POLY-283 (the roster's end, and the memory archive)._
+_None. POLY-301 (Five drawings show the old picker) merged 2026-12-31 via PR [#320](https://github.com/richmosko/polycarpic/pull/320) — DESIGN 0.75.0; follow-ups on POLY-282 (the capture step's skill lines)._
 
-- **Next:** POLY-282's last item, the design skill's first use on a real screen issue; then POLY-283.
+- **Next:** close POLY-282 with the skill lines this loop found; then POLY-283.
 
 ## Releases
 
