@@ -28,6 +28,7 @@ Building the screen is `.claude/skills/frontend/SKILL.md`. The format of a style
 - A field the server validates gets no `maxlength`: a pasted value is cut without a word. Draw the refusal message (POLY-192: the security condition ruled out `maxlength="4"` before the build, because it cuts a pasted 16-digit number to its first four).
 - A failure line never claims an outcome the page cannot know. When a save can go through and lose its answer, say it was not confirmed and that saving again is safe (POLY-221: the `create_failed` sentence was false after a lost answer).
 - Before a line tells the user to act, find out what clears the state on its own (POLY-205: the `key_unavailable` text told users to unlink; a broken mount clears at the next good start, and they would re-link for nothing).
+- In a dialog with many rows, each row is its own card with its own control. Explaining text sits behind an (i) pop-over; only refusals and errors are inline. An on/off default is a plain checkbox, never radios or a pressed toggle (POLY-253: the approved drawing and the built connect window, `apps/web/src/lib/connections/map-cards.ts`; the Principal's preference, placed by POLY-284).
 
 ## The check of a built screen
 
@@ -43,3 +44,4 @@ Shots of the built screen are compared with the drawing before the pull request,
 
 - `cmp` each new shot against its neighbour and against the last set. Identical files mean the state was never reached (POLY-110: the `changed` shot was byte-identical to the unchanged one; POLY-63: the dark shot was the light one).
 - Not every styled screen takes `?dark`. After a dark capture, `cmp` it with the light one before calling dark checked (POLY-63).
+- A large styled screen (`docs/DESIGN/styled-screens/chart-of-accounts.html`) repeats the whole page in every state, one long line each. Change it with a script whose every replace is asserted to match once, never by hand (POLY-284: 58 states, 53 lines over 20 KB, the longest 87 KB).

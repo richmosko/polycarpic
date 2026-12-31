@@ -27,6 +27,7 @@ The reviewer reads the same paths against `.claude/skills/risk-review/references
 - Start a changed image once under the compose settings it ships with: `cap_drop`, `read_only`, the user (POLY-104: the Caddy binary carried a file capability, `infra/compose/edge.yml` drops them all, and the first edge deploy ended in a rollback).
 - Anything a deploy adds, something removes (POLY-268: the box kept every image it pulled and reached 80% of its disk at about 1 GB a deploy).
 - Set a memory cap from how the peak grows with input (measure 1, 4 and 8 MiB), not from one size: a V8 heap flag does not bound Buffers, and `pids_limit` counts threads (POLY-196: the parser server recopied its buffer per chunk and was OOM-killed inside its caps).
+- Check a pinned digest against upstream with no container run: `docker buildx imagetools inspect <image>@sha256:<digest>`. Look it up by digest, since the tag may have moved after the pin (POLY-234's review ran the check; POLY-284: `postgres:17.12` now answers a newer digest, and the pinned one still resolves).
 
 ## CI workflows
 

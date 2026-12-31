@@ -87,3 +87,4 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - Code that skips a check where `/proc` or a cgroup is absent is green on this Mac without it. Name in the pull request the CI job or image test that proves the Linux path. (POLY-196: the parser's OOM-score check was skipped here.)
 - Before reading a CI job's time, check the job ran in that run: a skipped job shows green. (POLY-256: the pull request's first run skipped e2e and measured nothing.)
 - A suspected race is reproduced with a planted slow child on the slow side, several times, before the fix. (POLY-256: a receiver test released a held port before a slow child had tried to bind; red twice in CI, reproduced 3 of 3.)
+- vitest prints no console output from a passing test. Pass `--silent=false` when a timing or diagnostic line must reach the log. (POLY-284: vitest 5.1.2, a `console.log` in a green test showed only with the flag.)

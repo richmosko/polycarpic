@@ -33,6 +33,7 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 - Look at every shot before reporting, and compare the files: a second `goto` to the same address with a new `#hash` does not reload, so the phone shot keeps the desktop state. Go to `about:blank` between widths (POLY-206, POLY-218).
 - Never release a held network stub inside the state setup: the loading shot then shows the loaded page (POLY-206).
 - A shot taken right after opening a row waits for its content, or for about 600 ms after a rotating chevron (POLY-221, POLY-262).
+- A second `role="status"` on a page breaks every test there that reads `page.getByRole('status')` unscoped: the locator must resolve to one element. Scope the new one, or the old reads (POLY-284: reproduced in Chromium; 31 unscoped reads in `apps/web/tests`).
 - New connection shows a disabled Save while the provider answers: wait for the cards. A test that opens New connection is a `*-cases.ts` module imported by `apps/web/tests/e2e/connections.spec.ts`, never its own spec (POLY-253).
 - Every window with a Save has a browser test that presses it (POLY-253: New connection sent no feed start, so every Save was refused; found by the Principal on staging).
 - Dialog behaviour is tested in Playwright with `page.route` mocks: the web unit harness renders through `svelte/server` only, where bits-ui `Dialog.Portal` renders nothing (POLY-215: measured on OpeningDialog).
@@ -44,3 +45,4 @@ Screen-side rules, each with a recorded failure behind it. Nothing here is gener
 - A scratch spec written into the e2e folder while a suite run is starting is collected into that run (POLY-218).
 - `pnpm exec tsc` in `apps/web` reports false errors on Svelte imports; the typecheck is `pnpm -r typecheck` (recorded on POLY-306: during POLY-304 it printed TS2614 on two `*.svelte` imports the real typecheck passes).
 - Real-route shots catch what stub shots miss: take them before saying a screen is done (POLY-225: labels from two sources, raw enum words).
+- A page that imports a dialog using `$app/navigation` needs `vi.mock('$app/navigation', …)` in every server-render test of that page (POLY-284: without the mock, `custodial-accounts/page.ssr.test.ts` fails at import and no test runs).

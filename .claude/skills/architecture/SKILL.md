@@ -15,6 +15,7 @@ Two of the checklist's questions are answered by a search, never from memory:
 
 - The latest body of a function: `grep -n "CREATE OR REPLACE FUNCTION <name>" packages/db/migrations/*.sql`, highest number (POLY-212: a parent lock was cited from 0036 after 0054 had replaced it, and the ruling would have dropped the system-account and root refusals).
 - The latest grant on a table or column: `grep -nE "(GRANT|REVOKE)[^;]*<name>" packages/db/migrations/*.sql`, highest number (POLY-216: a security condition and a question to the Principal rested on a grant from 0034 that 0050 had revoked).
+- A seeded table's row count is taken across every migration that inserts into it: `grep -n "INSERT INTO <table>" packages/db/migrations/*.sql` (POLY-243, commit cf0318deb: a ruling counted the base chart template without the row 0054 had added).
 - Before designing for a state, name the statement that writes it, file and line, or call it unreachable (POLY-219: the Principal ruled on an imported entry whose bank account is closed; no path can close one).
 
 ## A data step in a migration
@@ -29,6 +30,7 @@ Two of the checklist's questions are answered by a search, never from memory:
 - Work every CHECK by hand with each nullable column NULL, make every branch non-NULL (`x IS NOT NULL AND x IN (…)`, or a CASE), and make the NULL row the first red test (POLY-216: a plain `IN` admitted the unmarked entry the constraint was written to refuse).
 - Open the PostgreSQL page for a DDL form before building on it (POLY-110: one trigger for INSERT OR UPDATE OR DELETE with transition tables is refused; it took three single-event triggers per table).
 - Under forced row-level security the planner uses an index only for a leakproof operator. Full-text match and LIKE are not: run EXPLAIN as `poly_app` with the policy in place, never as a superuser (POLY-225: a GIN index sat unused, 130 ms with or without it).
+- drizzle gives `.desc()` on an index column `NULLS LAST`. For a plain `DESC` write `.desc().nullsFirst()`, and read the generated SQL before the first database run (POLY-225's index; POLY-284: drizzle-orm 0.45.4 reads `nulls ?? "last"`, and 0065 prints `DESC NULLS FIRST`).
 - Measure a built-in's boundary case before building on it (POLY-190: `pg_walfile_name` of an LSN on a segment boundary names the next segment, so the restore check reads `lsn - 1`; the ruling had it the other way).
 
 ## A definer or a trigger
