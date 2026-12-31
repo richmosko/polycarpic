@@ -48,7 +48,8 @@ class DesignSkill(unittest.TestCase):
         first = self.text.split("\n## ", 2)[1]
         self.assertRegex(first, r"(?i)^design before the build", "the first section is the order")
         self.assertIn("docs/DESIGN/styled-screens/", first, "the styled screen is where the drawing goes")
-        self.assertRegex(first, r"(?s)Principal.*before", "the Principal sees it before the build")
+        # a numbered step of the order, on one line: a rule further down that mentions both words does not count
+        self.assertRegex(first, r"(?m)^\d+\. [^\n]*Principal[^\n]*before any test or code", "the Principal sees it before the build")
 
     def test_every_file_the_skill_and_its_reference_name_exists(self) -> None:
         self.assertTrue(CAPTURES.is_file(), "references/captures.md does not exist")

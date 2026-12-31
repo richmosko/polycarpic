@@ -81,7 +81,7 @@
    "-c",
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
   ],
-  "must_match": "apps/web/src/**/*.sass matches no file"
+  "must_match": "\\.sass matches no file"
  },
  {
   "name": "a rule loses its issue",
