@@ -432,18 +432,6 @@
   "must_match": "callers of scratch_wait"
  },
  {
-  "name": "the print moves out of the wait to after the restore",
-  "file": "infra/backup/restore-lib.sh",
-  "find": "  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n  return 1\n}\nscratch_rm",
-  "replace": "  return 1\n}\nscratch_rm",
-  "test": [
-   "sh",
-   "-c",
-   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
-  ],
-  "must_match": "once, in the library|the read is inside scratch_wait"
- },
- {
   "name": "the dump path's wait cannot fail",
   "file": "infra/backup/restore-lib.sh",
   "find": "  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\"",
@@ -466,5 +454,41 @@
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
   ],
   "must_match": "infra/backup/tool.Dockerfile does not exist"
+ },
+ {
+  "name": "a read by a glob that names no known folder (reviewer, second read; survived on 4889fb96a)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" sh -c 'cat /tmp/*.log' >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "a docker cp of the scratch's /tmp",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker cp \"$SC\":/tmp/. \"$WORK/scratch-tmp\" || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "the print moves out of the wait to after the restore (a true move)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n  return 1\n}\nscratch_rm() { local c; for c in $SCRATCHES; do docker rm -f -v \"$c\" > /dev/null 2>&1 || true; done; }\n\n# restore_dump: globals first, then the whole dump (never --data-only: app.session_handle comes with session). Both enter by stdin.\nrestore_dump() { # -> SC with the database `polycarpic`\n  scratch_start || return 1\n  docker exec \"$SC\" initdb -D /tmp/pgdata -U postgres --auth=trust > /dev/null || { err \"initdb failed in the scratch container\"; return 1; }\n  scratch_postgres || return 1\n  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\" | docker exec -i \"$SC\" psql -U postgres -X -q -f - > /dev/null 2>&1 || true # roles that exist already (postgres) are not an error\n  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  return 1\n}\nscratch_rm() { local c; for c in $SCRATCHES; do docker rm -f -v \"$c\" > /dev/null 2>&1 || true; done; }\n\n# restore_dump: globals first, then the whole dump (never --data-only: app.session_handle comes with session). Both enter by stdin.\nrestore_dump() { # -> SC with the database `polycarpic`\n  scratch_start || return 1\n  docker exec \"$SC\" initdb -D /tmp/pgdata -U postgres --auth=trust > /dev/null || { err \"initdb failed in the scratch container\"; return 1; }\n  scratch_postgres || return 1\n  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\" | docker exec -i \"$SC\" psql -U postgres -X -q -f - > /dev/null 2>&1 || true # roles that exist already (postgres) are not an error\n  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the read is inside scratch_wait"
  }
 ]

@@ -12,7 +12,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname), '..', '..');
 const INFRA = join(ROOT, 'infra');
-const SCANNED = ['infra', 'bin', 'scripts']; // every folder that holds shell the laptop or the box runs
+const SCANNED = ['infra', 'bin', 'scripts']; // where the restore and the drill live; skill scripts and git hooks are not scanned
 const LOG = '/tmp/postgres.log';
 const dir = mkdtempSync(join(tmpdir(), 'poly315-log-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -57,7 +57,8 @@ describe('the scratch server log is read in scratch_wait only', () => {
       ['base: a WAL segment written', /\| docker exec -i "\$SC" sh -c "cat > \/tmp\/wal\/\$seg" /],
       ['base: the recovery settings', /^docker exec "\$SC" sh -c "touch \/tmp\/pgdata\/recovery\.signal && echo /],
     ];
-    const found = hits(/\/tmp\/(postgres|pgdata|wal)|pgdata\/log/);
+    // the needle is wide on purpose: the scratch is the only container whose /tmp these scripts touch, so a glob (`cat /tmp/*.log`) is a hit too
+    const found = hits(/\/tmp\/(postgres|pgdata|wal)|pgdata\/log|docker (exec|cp)\b.*\/tmp\//);
     const unknown = found.filter((h) => !KNOWN.some(([, re]) => re.test(h.text.trim())));
     expect(unknown.map((h) => `${h.at}: ${h.text.trim()}`), 'a line that names the scratch server\'s files and is not a known one').toEqual([]);
     for (const [name, re] of KNOWN) expect(found.filter((h) => re.test(h.text.trim())).map((h) => h.file), `${name}: once, in the library`).toEqual(['backup/restore-lib.sh']);
