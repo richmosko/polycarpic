@@ -27,4 +27,33 @@ The Principal ruled both steps on 2026-12-31 (the issue's comment): test the unr
 Notes inside files that were otherwise covered or placed, in no record and in no skill, dropped on purpose: a migration body extracted by line range; `<> CASE` needs parentheses in plpgsql; `spawnSync` ignores a vitest timeout; closing `browser.newContext` contexts; `dblclick()` passing vacuously; `gh run view --log` empty during a rerun; an apostrophe in a single-quoted test title; single backslashes lost in a template string; `handle` never seeing `/__data.json`; a pop-over's font inside a mono header; a partial push carrying the commits under it; BSD `sed -i`; the designer's label and radio-name notes.
 
 ## General reviewer
+Three reads: `bcf5f2513..3af6b7d2c` (one blocking, six notes), `3af6b7d2c..aae974e3e` (none blocking), `3af6b7d2c..0e550ffdc` (none blocking).
 
+| Finding | Outcome |
+|---|---|
+| BLOCKING. Three rows answered PLACE with no line in any skill, and this file, which every table points to, was not in the tree | Fixed in `aae974e3e`: the section above gives a reason per file. The reviewer closed it on the reread |
+| NOTE. The architect row for trace-every-opener named `frontend`; the line is in `architecture` | Fixed in `aae974e3e` |
+| NOTE. The stores were moved before the merge, against the plan on the issue | Disclosed above: the move is local, outside git, and can be undone |
+| NOTE. The assertion on "each mistake you had to correct" had no plant | Plant added in `aae974e3e`: caught |
+| NOTE. The memory check read step 8 only | Fixed in `0e550ffdc`: it reads the whole skill; a plant puts a memory sentence in step 7: caught |
+| NOTE. `testing` line 36 could be read as leave to write off a surviving tenancy plant | Fixed in `0e550ffdc`: the survivor is still named under the survivor rule |
+| NOTE. The eleven lines from the unrecorded lessons cite POLY-284 itself, so the citation test passes on any line citing the issue that adds it | Left: the Principal's ruling 1 asked for a line that holds when run to cite what was run. The test checks that a record exists, not what it says; that is by hand |
+
+Not checked by the reviewer: the archive folder and the stores (untracked), and the two claims that code and tests hold the unplaced rules.
+
+## Plant run on `0e550ffdc`
+
+```
+CAUGHT    capture: the first-time rule sends the lesson nowhere
+CAUGHT    capture: a repeat stays prose
+CAUGHT    capture: the step sends a lesson to a memory file
+CAUGHT    capture: a step is added after it
+CAUGHT    capture: the step no longer says what is captured
+CAUGHT    capture: an earlier step sends a lesson to memory
+6 of 6 caught
+```
+
+## Reviewed shas
+
+- general: `0e550ffdc`
+- blocking open: none

@@ -18,9 +18,9 @@ updated: 2026-12-31
 **Effort:** M.
 
 ## Acceptance criteria
-- [ ] Every memory file is placed in a skill, kept as the lead's own note, or deleted with a reason.
-- [ ] User and feedback memories are not dropped without the Principal's word.
-- [ ] `work-issue` ends by adding a corrected mistake to the right skill.
+- [x] Every memory file is placed in a skill, kept as the lead's own note, or deleted with a reason. — process/cairn/reviews/POLY-284/review.md: the table of 192 files, with one table per store beside it and unrecorded.md for the 16 tested lessons
+- [x] User and feedback memories are not dropped without the Principal's word. — process/cairn/issues/POLY-284.md: the comment recording the two rulings of 2026-12-31; the files are archived, none deleted
+- [x] `work-issue` ends by adding a corrected mistake to the right skill. — tests/workflow/test_poly284_capture_step.py: test_capture_is_the_last_numbered_step, test_a_first_mistake_goes_into_the_skill_that_should_have_prevented_it, test_a_repeated_mistake_becomes_a_check, test_no_step_sends_a_lesson_to_a_memory_file
 
 ## Comments
 
