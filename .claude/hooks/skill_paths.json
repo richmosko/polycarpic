@@ -37,6 +37,13 @@
         "apps/web/src/routes/api/**"
       ]
     },
+    "infra": {
+      "paths": [
+        "infra/**",
+        ".github/workflows/**",
+        "**/Dockerfile"
+      ]
+    },
     "testing": {
       "paths": [
         "tests/**",

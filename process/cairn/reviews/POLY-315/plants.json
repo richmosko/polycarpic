@@ -1,0 +1,494 @@
+[
+ {
+  "name": "the level filter lets every line through",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  '",
+  "replace": "grep -E ':  '",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "a value from a dropped line was printed|only the server lines"
+ },
+ {
+  "name": "DETAIL joins the printed levels",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "(LOG|WARNING|ERROR|FATAL|PANIC):  '",
+  "replace": "(LOG|WARNING|ERROR|FATAL|PANIC|DETAIL):  '",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "only the server lines"
+ },
+ {
+  "name": "STATEMENT joins the printed levels",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "(LOG|WARNING|ERROR|FATAL|PANIC):  '",
+  "replace": "(LOG|WARNING|ERROR|FATAL|PANIC|STATEMENT):  '",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "only the server lines"
+ },
+ {
+  "name": "CONTEXT joins the printed levels",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "(LOG|WARNING|ERROR|FATAL|PANIC):  '",
+  "replace": "(LOG|WARNING|ERROR|FATAL|PANIC|CONTEXT):  '",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "only the server lines"
+ },
+ {
+  "name": "HINT joins the printed levels",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "(LOG|WARNING|ERROR|FATAL|PANIC):  '",
+  "replace": "(LOG|WARNING|ERROR|FATAL|PANIC|HINT):  '",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "only the server lines"
+ },
+ {
+  "name": "the print is no longer cleaned",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "| tail -n 20 | clean >&2 || true",
+  "replace": "| tail -n 20 >&2 || true",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the cleaned line"
+ },
+ {
+  "name": "the print is no longer cut to 20 lines",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "| tail -n 20 | clean",
+  "replace": "| tail -n 40 | clean",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "lines 26 to 45"
+ },
+ {
+  "name": "PANIC lines are dropped",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "(LOG|WARNING|ERROR|FATAL|PANIC):  '",
+  "replace": "(LOG|WARNING|ERROR|FATAL):  '",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the server lines, in order"
+ },
+ {
+  "name": "a second read of the log, after the restore",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" cat /tmp/postgres.log >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "files that name the scratch log"
+ },
+ {
+  "name": "a read of the server's own log folder, after the restore",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" tail -n 5 /tmp/pgdata/log/server >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "the wait is deleted from the dump path",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\"",
+  "replace": "  plain_stream \"$GLOBALS_PLAIN\"",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "callers of scratch_wait"
+ },
+ {
+  "name": "a second wait after the restore",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  scratch_wait || return 1\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "callers of scratch_wait"
+ },
+ {
+  "name": "a statement between the start and the wait",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  scratch_postgres || return 1\n  scratch_wait || return 1\n  plain_stream",
+  "replace": "  scratch_postgres || return 1\n  docker exec \"$SC\" psql -U postgres -X -q -c 'select 1' > /dev/null 2>&1 || true\n  scratch_wait || return 1\n  plain_stream",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "starts the server"
+ },
+ {
+  "name": "the wait gives up after 9 checks",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "for _i in $(seq 1 90); do",
+  "replace": "for _i in $(seq 1 9); do",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "readiness checks"
+ },
+ {
+  "name": "a failed wait returns 0",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n  return 1\n",
+  "replace": "  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n  return 0\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "return code"
+ },
+ {
+  "name": "infra glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"infra/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "infra/backup/restore-lib.sh refused without infra"
+ },
+ {
+  "name": "workflows glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \".github/workflows/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "\\.github/workflows/ci.yml refused without infra"
+ },
+ {
+  "name": "infra glob narrowed to one folder",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"infra/**\"",
+  "replace": "\"infra/backup/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "infra/ops/install.sh refused without infra"
+ },
+ {
+  "name": "infra glob narrowed to subfolders",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"infra/**\"",
+  "replace": "\"infra/*/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "infra/drill.sh refused without infra"
+ },
+ {
+  "name": "infra glob widened to tests",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"infra/**\"",
+  "replace": "\"**/infra/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "tests/infra/drill-dr3.test.ts: not the box"
+ },
+ {
+  "name": "workflows glob widened to .github",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\".github/workflows/**\"",
+  "replace": "\".github/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "\\.github/dependabot.yml: not the box"
+ },
+ {
+  "name": "a rule loses its issue",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": " (POLY-268: the box kept every image it pulled and reached 80% of its disk at about 1 GB a deploy).",
+  "replace": ".",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "a rule with no issue behind it"
+ },
+ {
+  "name": "a rule cites an issue the tracker lacks",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "(POLY-268:",
+  "replace": "(POLY-99268:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "POLY-99268 is not in the tracker"
+ },
+ {
+  "name": "a numbered rule with no issue",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "## Images\n\n",
+  "replace": "## Images\n\n1. Always rebuild twice.\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "a numbered line is a rule with no issue"
+ },
+ {
+  "name": "the checklist pointer is dropped",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "`.claude/skills/risk-review/references/box.md`",
+  "replace": "the box checklist",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "the reviewer's checklist is named"
+ },
+ {
+  "name": "the verify pointer is dropped",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "`.claude/skills/verify/SKILL.md`",
+  "replace": "the verify skill",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "the verify skill is named"
+ },
+ {
+  "name": "the skill names a file that is not there",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "`infra/provision-check.sh`",
+  "replace": "`infra/provision-checks.sh`",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "infra/provision-checks.sh does not exist"
+ },
+ {
+  "name": "the Gotchas heading is dropped",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "## Gotchas\n",
+  "replace": "## Notes\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "Gotchas section"
+ },
+ {
+  "name": "the description no longer says when",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "description: Use when changing",
+  "replace": "description: For changing",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "description says when"
+ },
+ {
+  "name": "Dockerfile glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": ",\n        \"**/Dockerfile\"\n",
+  "replace": "\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "Dockerfile refused without infra"
+ },
+ {
+  "name": "Dockerfile glob narrowed to the root",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"**/Dockerfile\"",
+  "replace": "\"Dockerfile\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "tests/db/docker/Dockerfile refused without infra"
+ },
+ {
+  "name": "Dockerfile glob widened to names that start so",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"**/Dockerfile\"",
+  "replace": "\"**/Dockerfile*\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "docs/Dockerfile.md: not the box"
+ },
+ {
+  "name": "a mapped path that matches no file",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"**/Dockerfile\"",
+  "replace": "\"**/Containerfile\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "Containerfile matches no file"
+ },
+ {
+  "name": "a sed read by glob after the restore (reviewer)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" sh -c 'sed -n p /tmp/postgres.*' >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "a looped read of the server's log folder (reviewer)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  for c in $SCRATCHES; do docker exec \"$c\" tail /tmp/pgdata/log/x >&2 || true; done\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "a wait behind a line that holds $# (reviewer)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  if [ $# -gt 0 ]; then scratch_wait; fi\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "callers of scratch_wait"
+ },
+ {
+  "name": "the dump path's wait cannot fail",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\"",
+  "replace": "  scratch_wait || true\n  plain_stream \"$GLOBALS_PLAIN\"",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the call"
+ },
+ {
+  "name": "the skill names an image file that is not there",
+  "file": ".claude/skills/infra/SKILL.md",
+  "find": "`infra/backup/tools.Dockerfile`",
+  "replace": "`infra/backup/tool.Dockerfile`",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly315*.py' 2>&1"
+  ],
+  "must_match": "infra/backup/tool.Dockerfile does not exist"
+ },
+ {
+  "name": "a read by a glob that names no known folder (reviewer, second read; survived on 4889fb96a)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" sh -c 'cat /tmp/*.log' >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "a docker cp of the scratch's /tmp",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker cp \"$SC\":/tmp/. \"$WORK/scratch-tmp\" || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "not a known one"
+ },
+ {
+  "name": "the print moves out of the wait to after the restore (a true move)",
+  "file": "infra/backup/restore-lib.sh",
+  "find": "  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n  return 1\n}\nscratch_rm() { local c; for c in $SCRATCHES; do docker rm -f -v \"$c\" > /dev/null 2>&1 || true; done; }\n\n# restore_dump: globals first, then the whole dump (never --data-only: app.session_handle comes with session). Both enter by stdin.\nrestore_dump() { # -> SC with the database `polycarpic`\n  scratch_start || return 1\n  docker exec \"$SC\" initdb -D /tmp/pgdata -U postgres --auth=trust > /dev/null || { err \"initdb failed in the scratch container\"; return 1; }\n  scratch_postgres || return 1\n  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\" | docker exec -i \"$SC\" psql -U postgres -X -q -f - > /dev/null 2>&1 || true # roles that exist already (postgres) are not an error\n  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n",
+  "replace": "  return 1\n}\nscratch_rm() { local c; for c in $SCRATCHES; do docker rm -f -v \"$c\" > /dev/null 2>&1 || true; done; }\n\n# restore_dump: globals first, then the whole dump (never --data-only: app.session_handle comes with session). Both enter by stdin.\nrestore_dump() { # -> SC with the database `polycarpic`\n  scratch_start || return 1\n  docker exec \"$SC\" initdb -D /tmp/pgdata -U postgres --auth=trust > /dev/null || { err \"initdb failed in the scratch container\"; return 1; }\n  scratch_postgres || return 1\n  scratch_wait || return 1\n  plain_stream \"$GLOBALS_PLAIN\" | docker exec -i \"$SC\" psql -U postgres -X -q -f - > /dev/null 2>&1 || true # roles that exist already (postgres) are not an error\n  docker exec -i \"$SC\" pg_restore -U postgres --create -d postgres < \"$DUMP_PLAIN\" || { err \"pg_restore failed\"; return 1; }\n  docker exec \"$SC\" cat /tmp/postgres.log 2> /dev/null | { grep -E ' (LOG|WARNING|ERROR|FATAL|PANIC):  ' || true; } | tail -n 20 | clean >&2 || true\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/infra/vitest.config.ts tests/infra/restore-log-print.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the read is inside scratch_wait"
+ }
+]

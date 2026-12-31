@@ -35,3 +35,7 @@ First slice is POLY-299: the `backend` skill, from the gaps POLY-290 and POLY-29
 ### @team-lead — 2026-12-30
 
 POLY-314 adds the `design` skill (the Principal's word, 2026-12-30: look and feel is its own skill, not part of `frontend`). Owed here: its first use on a real screen issue, and a note of whether it changed what was built. The deploy and infra skill is still open.
+
+### @team-lead — 2026-12-30
+
+POLY-315 adds the `infra` skill (deploy and infra as one), first used on the restore-log pin from POLY-245. Left on this issue after it: the `design` skill's first use on a real screen issue, and the check that the browser-test run is a script the verify skill runs (`.claude/skills/verify/scripts/e2e_run.sh` exists).
