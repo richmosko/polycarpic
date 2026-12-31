@@ -34,7 +34,7 @@ class CaptureStep(unittest.TestCase):
         self.assertRegex(self.capture, r"\*\*Second time\*\*[^\n]*becomes a script or a CI check", "a repeat")
 
     def test_no_step_sends_a_lesson_to_a_memory_file(self):
-        self.assertNotRegex(self.capture, r"(?i)memory", "the capture step names no memory store")
+        self.assertNotRegex(self.text, r"(?i)memory", "the skill names no memory store")
 
 
 if __name__ == "__main__":

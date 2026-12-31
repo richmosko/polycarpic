@@ -33,7 +33,7 @@ python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/
 - A survivor is one of three things: the plant did nothing, a second guard covers the same case (name both), or the test is missing. Find out which before writing anything down.
 - When one failure can come from several calls, fail each call alone (POLY-269: a test failed every git call at once and two faults survived).
 - When two guards hold one case, name both and also plant both removals together: the case must go red then (POLY-226: the page seat cases stayed green with the shell's entity or row-level security removed alone).
-- Plant a dropped entity filter on the read where a foreign id first enters. A read keyed on ids from rows already loaded under the filter cannot leak, so its plant survives (POLY-222: the cut-group read's term could not go red).
+- Plant a dropped entity filter on the read where a foreign id first enters. A read keyed on ids from rows already loaded under the filter cannot leak, so its plant survives (POLY-222: the cut-group read's term could not go red). Such a survivor is still named with the guard that covers it, as the survivor rule above says.
 
 ## Which suite
 
