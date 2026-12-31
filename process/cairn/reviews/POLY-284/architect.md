@@ -34,7 +34,7 @@ Skill paths are short: `architecture` = `.claude/skills/architecture/SKILL.md`, 
 | feedback_rule-memory-by-growth-not-limit.md | feedback | PLACE | `infra`, Images | Set a memory cap from how the peak grows with input; a heap flag does not bound Buffers; `pids_limit` counts threads. |
 | feedback_same-statement-visibility-is-not-a-guard.md | feedback | PLACE | `architecture`, A definer or a trigger | Never drop a control on "a statement cannot see a row it wrote earlier"; SQL-string built-ins take a fresh snapshot. |
 | feedback_status-lives-on-the-branch.md | feedback | PLACE | `testing`, Gotchas | A fixture for code that reads tracker state through git gives each issue its own branch and commit, plus a stale `origin/` ref. |
-| feedback_trace-every-opener-before-scoping-a-reader.md | feedback | PLACE | `frontend`, Gotchas | Before calling a component limited to one kind of row, quote the guard on the branch that opens it. |
+| feedback_trace-every-opener-before-scoping-a-reader.md | feedback | PLACE | `architecture`, Gotchas | Before calling a component limited to one kind of row, quote the guard on the branch that opens it. |
 | feedback_two-sides-same-source-not-a-check.md | feedback | PLACE | `testing`, Gotchas | A test comparing two values from one shared value cannot fail on that value; assert against an independent reading. |
 | feedback_withheld-read-breaks-kept-control.md | feedback | COVERED | `architecture`:41 (controls) and :36 (`clock_timestamp()`) | Before skipping a read on a page, list every control still shown and what each needs. |
 
