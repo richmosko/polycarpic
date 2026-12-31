@@ -45,6 +45,11 @@ class WorkflowText(unittest.TestCase):
                 with self.subTest(rel=rel, role=role):
                     self.assertNotRegex(read(rel), rf"`{role}`", f"{rel} names the role {role}")
 
+    def test_none_of_the_three_tells_the_lead_to_spawn_a_role(self) -> None:
+        for rel in BUDGETS:
+            with self.subTest(rel):
+                self.assertNotRegex(read(rel), r"(?i)\bspawn(s|ed|ing)? (a |the |an |`)(?!them)|subagent_type: (?!team-lead)", f"{rel} tells the lead to spawn")
+
     def test_the_backup_files_are_named_as_backup(self) -> None:
         for rel in BUDGETS:
             with self.subTest(rel):

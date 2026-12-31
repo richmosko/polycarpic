@@ -68,8 +68,6 @@ Make your doc edits. When done:
   gh pr merge <n> --merge --delete-branch  →  on the Principal's word (or merge via GitHub UI)
 ```
 
-If the user is working with an active agent team (e.g. PM agent during Research), `SendMessage` the relevant agent to let them know the branch is ready for their doc edits.
-
 ## Failure modes
 
 - **Branch already exists**: ask the user if they want to switch to it (resume an in-progress doc update) or pick a different slug.

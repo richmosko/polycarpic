@@ -64,7 +64,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 - Anything else is high: exit 2, a traceback, no first line, or an answer you disagree with. The lists change by a pull request to `risk.py`, which is itself high, never by an exception.
 - `--paths` is for the plan in step 2. A merge never rests on it.
 - Fix every blocking finding or take it to the Principal. Record the review in `process/cairn/reviews/<ID>/review.md`: each finding and what became of it, and the `## Reviewed shas` block the merge gate reads (`risk-review`, step 4).
-- Take the answer again after the last code commit. A change that turns high late gets the review late.
+- Take the answer again after the last code commit. A change that turns high late gets the review late, from a fresh reviewer on Fable reading from the base (`risk-review`, step 3).
 
 ## 5. Pull request
 

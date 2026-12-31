@@ -31,6 +31,15 @@ class ReviewerModel(unittest.TestCase):
         self.assertIn("Leave `CLAUDE_CODE_SUBAGENT_MODEL` unset in a session that reviews a `high` change: set, it overrides the "
                       "model named at the spawn.", author, "override sentence")
 
+    def test_a_change_that_turns_high_gets_a_fresh_reviewer_on_fable_from_the_base(self) -> None:
+        # The model is fixed at the spawn: a reviewer started for a `reviewed` change runs on the session's model.
+        text = (SKILLS_DIR / "risk-review" / "SKILL.md").read_text()
+        author = text.split("\n## If you are the author\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("**A change that turns `high` after a reviewer read it as `reviewed` gets a fresh reviewer on Fable, "
+                      "which reads the range from the branch's base.**", author, "rise sentence")
+        # a fresh reviewer that read only the commits since the rise would miss what the first one passed
+        self.assertIn("the earlier reviewer does not review the high path, and its read does not count for it", author, "earlier read")
+
     def test_no_agent_file_is_pinned_to_fable(self) -> None:
         # The rule is per review. A pin in a backup agent file would put every use of it on the costliest model.
         files = sorted((REPO_ROOT / ".claude" / "agents").glob("*.md"))

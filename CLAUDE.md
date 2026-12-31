@@ -68,7 +68,7 @@ On any variant of "continue" or "what's next", before tactical work:
 5. **Read `process/WORKFLOW.md` only if needed.**
 6. **Say the pickup point in one or two sentences and wait for confirmation** before heavy work. If state is ambiguous (dirty tree on `main`, branch and STATE disagree), say so and ask.
 
-What a past session ruled out mid-issue is in no artifact: ask the user if it matters.
+What a past session ruled out mid-issue is in no artifact: ask if it matters.
 
 ## Project facts
 
@@ -83,4 +83,4 @@ Tracker prefix `POLY`, major `POLY-V1`; token telemetry on (port 4318). `main` i
 - **Modular, atomic components with self-contained tests**: prefer a new module over growing a large file; every module carries a test file that runs alone. Silent semantic conflicts are caught only by tests.
 - **Skills over repetition**: if a process happens twice, extract it into `.claude/skills/`.
 - **Skill badge**: Whenever you invoke a skill, start your first response with `[Active Skill: <skill-name>]`.
-- **Reusable components**: when a substantial component is reused across projects, needs its own release clock, or already lives elsewhere, treat it as its own template instance — spin it off with `/spin-off-component`, or borrow it as a pinned dependency. Don't split for size alone. See [`process/WORKFLOW.md`](process/WORKFLOW.md) → Shared / reusable components.
+- **Reusable components**: a substantial component reused across projects, or with its own release clock, becomes its own repository via `/spin-off-component`. Don't split for size alone. See [`process/WORKFLOW.md`](process/WORKFLOW.md) → Shared / reusable components.

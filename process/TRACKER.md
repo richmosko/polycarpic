@@ -89,7 +89,7 @@ scripts/cairn/            THE ENGINE — self-contained, spin-off-ready
 
 **The watchdog flushes on its own tick, every `--flush-interval`, independent of exports** — not only when `_on_export`'s own elapsed check fires, so an otherwise-quiet interval still advances `--out-file`'s `last-flush` marker. **A datapoint whose `session.id` has no transcript anywhere `backfill_tokens._transcript_path_for` looks (this repo, or a worktree sibling of it) is dropped before folding** — the exporter's destination is a single user-global endpoint, so every project on the machine with telemetry on shares the same port; a flush that dropped any prints one count-only stderr line (`dropped <n> datapoint(s) from <k> session(s) with no transcript in this repo`), never by session id.
 
-**Issue attribution is branch-first, not `cairn.issue`-first** — the repo's current branch, through the exact same regex `backfill_tokens.py` uses, wins whenever it resolves to something other than `main`; the `cairn.issue` resource attribute (set via `OTEL_RESOURCE_ATTRIBUTES`) is only consulted as a fallback when the branch itself is `main`. This is a deliberate departure from the original design (`/start-feature` setting `cairn.issue` for a session): `OTEL_RESOURCE_ATTRIBUTES` is read once at process start and a long-running session would otherwise carry a stale value that could silently override a correct, live branch signal.
+**Issue attribution is branch-first, not `cairn.issue`-first** — the repo's current branch, through the exact same regex `backfill_tokens.py` uses, wins whenever it resolves to something other than `main`; the `cairn.issue` resource attribute (set via `OTEL_RESOURCE_ATTRIBUTES`) is only consulted as a fallback when the branch itself is `main`. This is a deliberate departure from the original design (a skill setting `cairn.issue` for a session): `OTEL_RESOURCE_ATTRIBUTES` is read once at process start and a long-running session would otherwise carry a stale value that could silently override a correct, live branch signal.
 
 **Loop key (POLY-265): a teammate's rows are credited by its name, not by the lead's branch.** The branch-first rule above decides a flush's *fallback* issue only. When the receiver holds a session's `agentName` (read once per `session.id` from the transcript header, the same scan role uses) and it ends `-<n>` after a roster stem, the session's rows go to `<prefix>-<n>` if that loop is open, and carry `loop_key: "agent-suffix"`. A loop is open when a branch `feature/<id-lower>-*` exists, local or `origin/`, and the issue file at that branch's tip is in-progress or in-review (`cairnlib/loopkey.open_loop_ids`, read at every flush); the lead's own checkout and an in-review issue with no live branch do not count. Anything else keeps the flush-time issue with `loop_key: "fallback"`. The lead's session (no `agentName`) goes to the one open loop (`lead-single`), or, with two or more open, to `issue: "lead-shared"` with `loop_key: "lead-shared"` and `loops: <N>`: it is in no loop's total and `loop-stats` prints it on its own line, "lead, shared across N loops". `loop_key` and `loops` follow the 12 keys only on rows written with the key on; `transcript-backfill` rows are never keyed (they still resolve teammates through the lead's branch timeline), and per the rule below the key is prospective only for `otel` rows: a row without `loop_key` counts as `legacy` and reads as before. `token_actuals` returns `rules` (row counts) and `rule_tokens` per rule; the scorecard prints both on its `rules:` line. The naming rule the key rests on is in `process/WORKFLOW.md` (spawn names end in the loop's issue number).
 
@@ -239,7 +239,7 @@ Reuse `lib/session/store.py` rather than introducing a second session abstractio
 | `ratio` | decimal string \| absent | — | **Cost ratio** (POLY-34): `actual.cost_usd / estimate.cost_usd`, 2dp, quoted (the YAML subset has no float type). Present iff both `actual.cost_usd` and `estimate.cost_usd` are set; `cairn check` errors on a `ratio` without both cost operands — a token-only pair is no longer sufficient. |
 | `labels` | list[string] | ✅ | Free-form, lowercase-kebab. May be `[]`. |
 | `priority` | `P0`–`P3` \| null | — | Backlog ordering only. Not a due date. |
-| `pr` | url \| null | — | Written by `/finish-feature`. Lets the board link out. |
+| `pr` | url \| null | — | Written by `/work-issue` at the closing commit. Lets the board link out. |
 | `created` | date | ✅ | `YYYY-MM-DD`. |
 | `updated` | date | ✅ | `YYYY-MM-DD`. |
 
@@ -396,9 +396,9 @@ board and CLI keep working (the board renders an unknown status via its label fa
 |---|---|---|
 | `backlog` | Scoped, not queued | 1 |
 | `todo` | Queued for this milestone | 2 |
-| `in-progress` | A feature branch is open (`/start-feature` sets it) | 3 |
-| `in-review` | PR open with Validate or a review still to finish (`/finish-feature` step 4) | 4 |
-| `done` | Merged (`/merge-pr` sets it) | 5 |
+| `in-progress` | A feature branch is open (`/work-issue` sets it) | 3 |
+| `in-review` | PR open with a review still to finish | 4 |
+| `done` | Merged (`/work-issue` sets it in the closing commit, before the merge) | 5 |
 | `cancelled` | Dropped | hidden behind a filter |
 
 `cancelled` gets no column: a dead card sitting in a live column is noise, and the count it inflates is the one people read.
@@ -429,7 +429,7 @@ An issue may declare others as blocking it: `blocked_by: [PT-9, PT-12]`. The rel
 
 **A blocker that is `done` or `cancelled` is resolved, not an error.** The entry stays; "resolved" is computed at render time. Erasing a blocker on completion would make the field self-erasing and destroy the dependency record.
 
-**Blocking is informational — nothing refuses or warns (ruled 2026-08-22).** Moving a blocked issue to `in-progress` is allowed on the board, through `cairn set`, and through `/start-feature`. Enforcement would need the same predicate at three write paths and is unenforceable against a plain `Edit`, which is fully supported here — a rule the files can bypass teaches confidence the system cannot honour. The board shows open blockers on the card and in the drawer; that is where the decision is made.
+**Blocking is informational — nothing refuses or warns (ruled 2026-08-22).** Moving a blocked issue to `in-progress` is allowed on the board, through `cairn set`, and through `/work-issue`. Enforcement would need the same predicate at three write paths and is unenforceable against a plain `Edit`, which is fully supported here — a rule the files can bypass teaches confidence the system cannot honour. The board shows open blockers on the card and in the drawer; that is where the decision is made.
 
 `cairn check` errors on a dangling reference, a self-reference, and any dependency cycle (reported once per cycle, with the full path). Self-references and dangling refs are excluded from the cycle walk, so one typo yields one error.
 

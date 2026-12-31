@@ -84,7 +84,7 @@ def _commit_metrics_worktree(metrics_dir: Path) -> None:
     gitdir pointer), never a directory, which is exactly what
     `ensure_metrics_worktree.py`'s own bootstrap produces and a plain
     not-yet-migrated checkout never does. Pushing `metrics` to origin is
-    `/finish-feature`'s job (WORKFLOW.md -> Metrics branch), never this
+    `metrics_sync.sh`'s job (WORKFLOW.md -> Metrics branch), never this
     hook's -- a hook that pushed on every test run would hammer origin
     once per run, across every concurrent teammate."""
     if not (metrics_dir / ".git").is_file():
