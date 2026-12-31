@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-315 (Infra skill, with the restore-log pin) merged 2026-12-31 via PR [#318](https://github.com/richmosko/polycarpic/pull/318) — no doc versions; two notes on the scratch log print are on POLY-245._
-
-- **Next:** POLY-282's last item (the first use of the design skill on a screen issue), then POLY-284, POLY-283, POLY-285, POLY-302 and POLY-309 to close POLY-S; POLY-257 waits for the Principal's names.
+- **Feature:** Memory folded into skills
+- **Issue:** POLY-284 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-284-memory-into-skills`
+- **Started:** 2026-12-31
+- **Goal:** every memory file in the lead's and the teammates' stores is placed in a skill, kept as the lead's own note, or deleted with a reason.
+- **Status:** In Progress
 
 ## Releases
 

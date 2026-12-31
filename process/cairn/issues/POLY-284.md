@@ -1,16 +1,16 @@
 ---
 id: POLY-284
 title: Memory folded into skill gotchas
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
-blocked_by: [POLY-282]
-assignee: null
+blocked_by: []
+assignee: team-lead
 labels: [workflow, skills]
 priority: P2
 pr: null
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 199 memory files in ten stores become Gotchas lines in the skills that should prevent each mistake.
@@ -21,3 +21,34 @@ updated: 2026-12-25
 - [ ] Every memory file is placed in a skill, kept as the lead's own note, or deleted with a reason.
 - [ ] User and feedback memories are not dropped without the Principal's word.
 - [ ] `work-issue` ends by adding a corrected mistake to the right skill.
+
+## Comments
+
+### @team-lead — 2026-12-30
+
+Plan. Skills loaded: work-issue, testing. The block on POLY-282 is lifted by the Principal's word (2026-12-31): its last item is a usage record, not a dependency.
+
+Premise checked against the tree: 192 memory files today, not 199 (sweeps since): the lead's store 43, and seven teammate stores with files (architect 28, backend-lead 19, devops-engineer 3, frontend-lead 14, qa-engineer 31, seceng 39, ux-designer 15); three stores are empty. The stores are local and untracked (`.gitignore`), so what this pull request carries is the skill text; the memory deletions happen on this machine after the merge and are listed in the review record.
+
+Each file gets one of five answers, in a table per store under `process/cairn/reviews/POLY-284/`:
+- covered: a skill already states it (file and line);
+- placed: a line added to the skill that should have prevented the mistake, citing an issue whose record holds it;
+- kept: the lead's own note (how the Principal decides, this machine, the box);
+- roster-only: about working as a teammate (messages, worktrees, briefs); no use to one session;
+- stale: its referent is gone from the tree.
+
+Criteria and proof:
+1. The tables: every file has a row and an answer. A test that the skills still meet their own tests (size, citations) is the existing ones.
+2. Nothing typed `user` or `feedback` is deleted on my judgment: those proposed as roster-only or stale go to the Principal as one list, and only what they rule goes.
+3. `work-issue` step 8 (Capture) already says this; the test names its sentence.
+
+Method: five readers in parallel, one per large teammate store, each writing its table to `temp/poly-284/`; the lead does the three small stores and its own. The lead reads every drafted line against the record before it goes into a skill.
+
+Expected risk: high (gate: `.claude/skills/`). One reviewer on Fable, then the Principal's word.
+
+Decisions:
+- A skill with a line cap keeps its cap: lessons past it go in a `references/` file the skill points to (default: raise the cap).
+- A lesson whose record does not hold the failure is not placed; it is listed, and its memory file stays until the Principal rules.
+- The agent files are not edited (POLY-283 keeps them as they are).
+
+Estimate: 3 hours, about $60.
