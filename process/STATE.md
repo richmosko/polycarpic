@@ -15,20 +15,10 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-284 (Memory folded into skills) merged 2026-12-31 via PR [#319](https://github.com/richmosko/polycarpic/pull/319) — no doc versions changed; follow-ups on POLY-283 (the roster's end, and the memory archive)._
-
-- **Next:** POLY-282's last item, the design skill's first use on a real screen issue; then POLY-283.
-
-## Releases
-
-**Template base:** bootstrapped 2026-09-23 from [`project_template`](https://github.com/richmosko/project_template) **v0.12.2** — diff template updates against that tag when porting them here.
-
-Full history, every tagged release with its notes, lives at [the GitHub Releases page](https://github.com/richmosko/polycarpic/releases) — this row is a pointer, not a log. Cut via `/merge-pr`; `/merge-pr` **replaces** this row (never appends) on every tag.
-
-| Version | Date | Major line | Milestone shipped | Branch | Notes |
-|---|---|---|---|---|---|
-| — | — | POLY-V1 | none yet | main | No release cut |
-
-## Decisions
-
-The Decision Log lives alongside this file at [`DECISIONS.md`](DECISIONS.md) (under `process/`) — split out so this file stays compact for auto-loading. Append new entries there; conventions are documented in [`WORKFLOW.md`](WORKFLOW.md) → Decision logging.
+- **Feature:** Five drawings show the old picker
+- **Issue:** POLY-301 (cairn)
+- **Milestone:** POLY-M2b
+- **Branch:** `feature/poly-301-drawings-tree-picker`
+- **Started:** 2026-12-31
+- **Goal:** the five drawings that still show the flat account picker show the tree picker the app builds.
+- **Status:** In Progress
