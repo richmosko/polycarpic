@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-313 (Account names refuse more invisible characters) merged 2026-12-30 via PR [#316](https://github.com/richmosko/polycarpic/pull/316) — SECURITY v1.86.0; the scope-check skill is on POLY-312._
-
-- **Next:** POLY-282's loose ends (the ui and deploy skills it names, an infra skill), then POLY-284, POLY-283, POLY-285, POLY-302 and POLY-309 to close POLY-S; POLY-257 waits for the Principal's names.
+- **Feature:** Design skill: look and feel, design before build
+- **Issue:** POLY-314 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-314-design-skill`
+- **Started:** 2026-12-31
+- **Goal:** the design work the ux-designer role did is a skill: the design-first order, drawing a screen that can be built, and the check of a built screen.
+- **Status:** In Progress
 
 ## Releases
 
