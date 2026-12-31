@@ -1,14 +1,14 @@
 ---
 id: POLY-315
 title: Infra skill, with the restore-log pin
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [workflow]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/318
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -46,3 +46,7 @@ Decisions:
 - The restore-log test is static and scripted, not a container test: the rule is about where the print is called, and a container run would be CI-only.
 
 Estimate: 90 minutes, about $25.
+
+### @team-lead — 2026-12-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/318. Closes when it merges.

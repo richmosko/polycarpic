@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Infra skill, with the restore-log pin
-- **Issue:** POLY-315 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-315-infra-skill`
-- **Started:** 2026-12-31
-- **Goal:** the author's side of a change under `infra/`, the workflows and the images is a skill, first used on the test that pins the scratch server's log print.
-- **Status:** In Progress
+_None. POLY-315 (Infra skill, with the restore-log pin) merged 2026-12-31 via PR [#318](https://github.com/richmosko/polycarpic/pull/318) — no doc versions; two notes on the scratch log print are on POLY-245._
+
+- **Next:** POLY-282's last item (the first use of the design skill on a screen issue), then POLY-284, POLY-283, POLY-285, POLY-302 and POLY-309 to close POLY-S; POLY-257 waits for the Principal's names.
 
 ## Releases
 
