@@ -141,6 +141,28 @@ class SkillGuardTests(SkillHookCase):
         self.assertEqual(r.returncode, 2, "a migration needs backend too")
         self.assertIn("backend", r.stderr, "a migration names backend when only architecture is loaded")
 
+    def test_the_design_folder_and_a_screen_file_need_design(self):
+        # POLY-314
+        used(self.log, "s1", "frontend")
+        for path in ("apps/web/src/lib/journal/Journal.svelte", "apps/web/src/app.css", "apps/web/src/lib/auth/auth.css"):
+            r = run(GUARD, edit(path), self.log)
+            self.assertEqual(r.returncode, 2, f"{path} refused without design")
+            self.assertIn("design", r.stderr, f"{path} names design")
+            self.assertNotIn("frontend", r.stderr, f"{path}: frontend is loaded")
+        for path in ("docs/DESIGN/index.html", "docs/DESIGN/tokens.css", "docs/DESIGN/styled-screens/home.html"):
+            r = run(GUARD, edit(path), self.log)
+            self.assertEqual(r.returncode, 2, f"{path} refused without design")
+            self.assertIn("design", r.stderr, f"{path} names design")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/requests.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
+        self.assertEqual(run(GUARD, edit("docs/ARCH/index.html"), self.log).returncode, 0, "another design doc is not mapped")
+        used(self.log, "s1", "design")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/Journal.svelte"), self.log).returncode, 0, "a screen file passes with both loaded")
+        self.assertEqual(run(GUARD, edit("docs/DESIGN/tokens.css"), self.log).returncode, 0, "the design folder passes once loaded")
+        used(self.log, "s6", "design")
+        r = run(GUARD, edit("apps/web/src/app.css", session="s6"), self.log)
+        self.assertEqual(r.returncode, 2, "a screen file needs frontend too")
+        self.assertIn("frontend", r.stderr, "a screen file names frontend when only design is loaded")
+
     def test_unmapped_paths_bad_input_and_other_tools_pass(self):
         for payload in (edit("docs/ARCH/index.html"), edit("process/WORKFLOW.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
                         {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/nowhere/elsewhere/packages/x.ts"}},
