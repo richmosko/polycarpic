@@ -1,14 +1,14 @@
 ---
 id: POLY-283
 title: Roster retired, workflow text trimmed
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-281, POLY-282, POLY-292, POLY-293]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/322
 created: 2026-12-25
 updated: 2026-12-31
 ---
@@ -59,3 +59,7 @@ Criterion 1 reworded to match. Mapping (the lead's defaults): architect → arch
 Split into three issues, one pull request each, because the merge gate reads one issue per pull request: this one keeps the agent files and the team skills; POLY-318 takes the workflow text (criterion 2); POLY-319 takes the roster notes, the archive, team mode and /doctor (criteria 3 and 4). Until POLY-318 merges, CLAUDE.md, the role file and WORKFLOW.md still name the deleted skills.
 
 Also in this pull request, the lead's defaults: `drive` is deleted with the three team skills (it only built a goal line around them); three engine tests that used `implementation-lead` as their real roster member use `devops-engineer`; the dashboard keeps its colour for `implementation-lead`, since 62 token records carry the name. POLY-317 filed for a POLY-281 test that overwrites the live receiver's pid file, found by the full local run.
+
+### @team-lead — 2026-12-31
+
+PR opened: https://github.com/richmosko/polycarpic/pull/322. Closes when it merges.

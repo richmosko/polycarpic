@@ -15,6 +15,8 @@ updated: 2026-12-31
 
 Split from POLY-283, which thinned the agent files and deleted the team skills. CLAUDE.md, `.claude/roles/team-lead.md` and `process/WORKFLOW.md` still describe the roster loop and name `/start-feature`, `/finish-feature`, `/merge-pr` and `/drive`, which no longer exist.
 
+`.claude/agents/mcp-broker.md` was left unchanged and its worktree block still names `/finish-feature` and `/merge-pr`.
+
 Sizes on 2026-12-31: CLAUDE.md 12.5 KB, the role file 15 KB, WORKFLOW.md 116 KB.
 
 ## Acceptance criteria
