@@ -276,7 +276,7 @@
   "must_match": "apps/web/src/error.html refused without design"
  },
  {
-  "name": "html glob widened to every folder",
+  "name": "html glob widened to every folder (docs/ARCH/index.html is refused first, in the same test)",
   "file": ".claude/hooks/skill_paths.json",
   "find": "\"apps/web/src/*.html\"",
   "replace": "\"**/*.html\"",
@@ -285,7 +285,7 @@
    "-c",
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
   ],
-  "must_match": "docs/index.html: outside the web app"
+  "must_match": "docs/ARCH/index.html.*another design doc is not mapped|another design doc is not mapped"
  },
  {
   "name": "mail templates removed",
