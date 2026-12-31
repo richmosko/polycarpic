@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Five drawings show the old picker
-- **Issue:** POLY-301 (cairn)
-- **Milestone:** POLY-M2b
-- **Branch:** `feature/poly-301-drawings-tree-picker`
-- **Started:** 2026-12-31
-- **Goal:** the five drawings that still show the flat account picker show the tree picker the app builds.
-- **Status:** In Progress
+_None. POLY-301 (Five drawings show the old picker) merged 2026-12-31 via PR [#320](https://github.com/richmosko/polycarpic/pull/320) — DESIGN 0.75.0; follow-ups on POLY-282 (the capture step's skill lines)._
+
+- **Next:** close POLY-282 with the skill lines this loop found; then POLY-283.
 
 ## Releases
 
