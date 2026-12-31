@@ -47,3 +47,7 @@ Closing run, 2026-12-31. The `design` skill had its first real use on POLY-301 (
 Plan for this pull request: the lines that run found (the 390 capture recipe is marked as run, with two additions; the STATE-replace line in `work-issue` is marked enforced by the merge gate after a second slip; one new line on the form of an `rm`), the three criteria ticked, no test added (wording in two skill files). Expected risk: high (skill files), so a reviewer reads it and the Principal decides the merge. Estimate: 30 minutes, about $6.
 
 Not in this issue: the scope-check skill (POLY-312, by the Principal's choice of 2026-12-30). Two findings about the app from POLY-301 are filed as their own issue.
+
+### @team-lead — 2026-12-31
+
+Review, 2026-12-31: criterion 2 stays open for the `frontend` skill alone and is deferred to POLY-316. The plan above said all three criteria would be ticked; the reviewer found that no issue records the frontend skill being loaded (POLY-305 changed a screen file and its record does not name the skill; the session logs hold no load of it either). POLY-316 is a screen change and carries the criterion that pays this. The other five uses are on record: backend POLY-300, architecture POLY-313, infra POLY-315, verify POLY-307, design POLY-301.

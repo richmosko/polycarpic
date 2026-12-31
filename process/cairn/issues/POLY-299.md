@@ -21,7 +21,7 @@ POLY-282 stays open for the other domains.
 - [x] `.claude/skills/backend/SKILL.md` has a trigger description, a Gotchas section, and only rules that cite the issue whose failure they record. — tests/workflow/test_poly299_backend_skill.py: test_it_is_named_for_its_folder_and_says_when_to_use_it, test_it_is_within_the_size_budget_and_has_gotchas, test_every_rule_cites_the_issue_it_came_from
 - [x] Every repository file the skill names exists, checked by a test. — tests/workflow/test_poly299_backend_skill.py: test_every_file_it_names_exists
 - [x] The captured Gotchas lines are in `testing` and `work-issue`. — .claude/skills/testing/SKILL.md and .claude/skills/work-issue/SKILL.md, Gotchas (nine lines; read in review)
-- [x] The skill counts as used only after a real issue loads it; POLY-245 is the first, and its record says whether the skill helped. — process/cairn/issues/POLY-300.md: the start comment ("The `backend` skill ... was read for this: its first use"); POLY-300 came before POLY-245
+- [x] The skill counts as used only after a real issue loads it; POLY-245 is the first, and its record says whether the skill helped. — process/cairn/issues/POLY-300.md: the start comment ("The `backend` skill ... was read for this: its first use"); POLY-300 came before POLY-245. The record shows the load; it does not say whether the skill helped
 
 ## Comments
 

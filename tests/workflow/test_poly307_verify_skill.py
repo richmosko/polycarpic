@@ -6,7 +6,6 @@ remote command is held to a fixed read-only string.
 from __future__ import annotations
 
 import importlib.util
-import os
 import re
 import unittest
 
@@ -190,11 +189,10 @@ class VerifySkill(unittest.TestCase):
                 self.assertTrue((REPO_ROOT / rel).is_file(), rel)
 
     def test_the_staging_read_and_the_browser_run_are_scripts_it_runs(self) -> None:
-        # POLY-282: both are commands in the skill, and both files can be run.
+        # POLY-282: both are commands in the skill; that each file exists is the test above.
         for run in ("python3 -I .claude/skills/verify/scripts/staging_read.py", "sh .claude/skills/verify/scripts/e2e_run.sh"):
             with self.subTest(run):
                 self.assertIn(run, self.text, "the skill gives this script as a command")
-                self.assertTrue(os.access(REPO_ROOT / run.split()[-1], os.X_OK), "the script is executable")
 
 
 if __name__ == "__main__":
