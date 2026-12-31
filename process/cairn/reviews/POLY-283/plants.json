@@ -72,6 +72,18 @@
   ]
  },
  {
+  "name": "a head gains a hyphenated key",
+  "file": ".claude/agents/backend-lead.md",
+  "find": "model: opus\n",
+  "replace": "model: opus\ndisallowed-tools: Bash\n",
+  "must_match": "head keys",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
   "name": "a role file no longer says backup only",
   "file": ".claude/agents/architect.md",
   "find": "description: Backup only; the normal loop does not spawn this. ",

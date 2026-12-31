@@ -49,7 +49,7 @@ class BackupAgentFiles(unittest.TestCase):
         for name in ROLES:
             with self.subTest(name):
                 head, _ = parts(name)
-                self.assertEqual(re.findall(r"(?m)^([A-Za-z]+):", head), HEAD_KEYS, "head keys")
+                self.assertEqual(re.findall(r"(?m)^([^\s:]+):", head), HEAD_KEYS, "head keys")
                 self.assertRegex(head, rf"(?m)^name: {name}$")
                 tools = re.search(r"(?m)^tools: (.+)$", head).group(1)
                 self.assertEqual(tools, READ_TOOLS if name in READERS else EDIT_TOOLS, "tools line")

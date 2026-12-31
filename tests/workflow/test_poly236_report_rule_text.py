@@ -110,7 +110,6 @@ class LeadTextTests(unittest.TestCase):
 
 
 class LoopHelperTests(unittest.TestCase):
-
     def test_workflow_states_the_role_model_and_limits(self):
         text = read("process/WORKFLOW.md")
         self.assertRegex(text, r"(?m)^\| `loop-helper` \| `sonnet` \| `medium` \|")
