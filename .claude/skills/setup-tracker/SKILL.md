@@ -86,7 +86,7 @@ Show the count before writing ("Seed 14 stories from the PRD as backlog issues?"
 
 Ask via `AskUserQuestion` — list `stop-at-merge` first, labeled "(Recommended)":
 
-> **How should the goal-driven loop (`/drive`) deliver features?**
+> **How should the loop (`/work-issue`) deliver features?**
 > - **Stop at merge (Recommended)** — the loop builds one feature to an open, mergeable PR and stops. You review and merge.
 > - **Self-merge within milestone** — the loop builds *and merges* every feature in a milestone (needs auto mode); the human gate moves to the milestone boundary.
 
@@ -142,7 +142,7 @@ Commit the scaffold (via the current branch flow — `/start-doc-update` if noth
 - Telemetry: `<on, port N | off>`
 - Board: `/cairn` starts it at `http://localhost:8766/`
 
-Suggest the next step: PRD empty → `/generate-prd`; ARCH pending → spawn the Plan team; implementation-ready → `/start-feature`.
+Suggest the next step: PRD empty → `/generate-prd`; ARCH pending → spawn the Plan team; implementation-ready → `/work-issue`.
 
 ## Failure modes
 

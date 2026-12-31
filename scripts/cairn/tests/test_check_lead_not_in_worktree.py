@@ -28,7 +28,6 @@ import helpers  # noqa: F401
 
 SCRIPT_PATH = helpers.CAIRN_DIR / "check_lead_not_in_worktree.py"
 REPO_ROOT = helpers.CAIRN_DIR.parent.parent  # scripts/cairn -> scripts -> repo root
-START_FEATURE_SKILL = REPO_ROOT / ".claude" / "skills" / "start-feature" / "SKILL.md"
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
@@ -125,38 +124,6 @@ class NonGitDirectoryExitsZeroTests(unittest.TestCase):
         result = _run_script(plain_dir)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout, "", f"expected no stdout for a non-git dir, got: {result.stdout!r}")
-
-
-class StartFeatureSkillNamesTheScriptAtStepZeroTests(unittest.TestCase):
-    """Item (b): `/start-feature` gets a new `### 0. Pre-flight` (step 0,
-    so no renumbering), running this script; a non-zero exit stops the
-    skill."""
-
-    def test_skill_has_a_step_zero_preflight_section_before_step_one(self):
-        self.assertTrue(START_FEATURE_SKILL.is_file(), f"expected {START_FEATURE_SKILL} to exist")
-        source = START_FEATURE_SKILL.read_text(encoding="utf-8")
-        step_zero_idx = source.find("### 0. Pre-flight")
-        self.assertNotEqual(
-            step_zero_idx, -1,
-            f"expected a '### 0. Pre-flight' section in {START_FEATURE_SKILL} -- got source: {source!r}",
-        )
-        step_one_idx = source.find("### 1.")
-        self.assertNotEqual(step_one_idx, -1, f"expected a '### 1.' section in {START_FEATURE_SKILL}")
-        self.assertLess(
-            step_zero_idx, step_one_idx,
-            "expected '### 0. Pre-flight' to appear before '### 1.' (step 0, no renumbering)",
-        )
-
-    def test_step_zero_names_the_script(self):
-        source = START_FEATURE_SKILL.read_text(encoding="utf-8")
-        step_zero_idx = source.find("### 0. Pre-flight")
-        self.assertNotEqual(step_zero_idx, -1, f"expected a '### 0. Pre-flight' section")
-        step_one_idx = source.find("### 1.")
-        section = source[step_zero_idx:step_one_idx if step_one_idx != -1 else len(source)]
-        self.assertIn(
-            "check_lead_not_in_worktree.py", section,
-            f"expected step 0 to name the script -- got section: {section!r}",
-        )
 
 
 if __name__ == "__main__":

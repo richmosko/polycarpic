@@ -24,18 +24,6 @@ class ReviewerModel(unittest.TestCase):
             "for a `reviewed` change, name no model, so it keeps the session's model.", author)
         self.assertEqual(author.count(MODEL), 1)
 
-    def test_a_full_roster_loop_starts_architect_and_seceng_on_fable(self) -> None:
-        wf = (REPO_ROOT / "process" / "WORKFLOW.md").read_text()
-        tiers = wf.split("\n#### Loop tiers (sized to risk)\n", 1)[1].split("\n### ", 1)[0]
-        self.assertIn(
-            "The lead spawns `architect` and `seceng` with `model: \"fable\"` in a Full loop, whatever model the session runs on and "
-            "whatever their agent files say; in a Standard or Light loop no model is named and each agent runs on its own file's model.", tiers)
-        start = (SKILLS_DIR / "start-feature" / "SKILL.md").read_text()
-        spawn = start.split("\n### 6. Spawn the Implement team\n", 1)[1].split("\n### 7.", 1)[0]
-        self.assertIn(
-            "- In a Full-tier loop, spawn `architect` and `seceng` with `model: \"fable\"` (WORKFLOW → Loop tiers). "
-            "In every other tier name no model.\n", spawn)
-        self.assertEqual(spawn.count(MODEL), 1)
 
     def test_a_loop_that_rises_to_full_gets_fresh_reviewers_on_fable(self) -> None:
         # The model is fixed at the spawn: a Standard loop's architect on Opus would otherwise review the Full path.
@@ -55,7 +43,7 @@ class ReviewerModel(unittest.TestCase):
     def test_no_agent_file_is_pinned_to_fable(self) -> None:
         # The rule is per loop. A pin in an agent file would put every Standard and Light loop on the costliest model too.
         files = sorted((REPO_ROOT / ".claude" / "agents").glob("*.md"))
-        self.assertGreaterEqual(len(files), 11)
+        self.assertGreaterEqual(len(files), 10)
         for f in files:
             head = f.read_text().split("\n---\n", 1)[0]
             self.assertNotRegex(head, r"(?im)^model:.*fable", f.name)

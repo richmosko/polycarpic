@@ -76,7 +76,7 @@ Contract under test (`scripts/cairn/backfill_tokens.py`, run directly, not a
 
 Nothing under test exists yet -- there is no `scripts/cairn/backfill_tokens.py`
 file at all. Every CLI invocation below is expected to fail (nonexistent
-script -> `python3: can't open file ...` -> exit 2) until implementation-lead
+script -> `python3: can't open file ...` -> exit 2) until devops-engineer
 creates the script; this is a genuinely strong RED because the assertions go
 well past a bare non-zero-exit check (matching content in the golden-path
 runs; SPECIFIC substrings from the fixture, not the generic
@@ -265,7 +265,7 @@ class BackfillGoldenPathTests(unittest.TestCase):
             ("POLY-28", "team-lead", "claude-sonnet-5"): (100, 200, 300, 50),
             ("POLY-28", "backend-lead", "claude-fable-5-1"): (10, 20, 30, 5),
             ("POLY-28", "qa-engineer", "claude-sonnet-5"): (50, 60, 70, 20),
-            ("POLY-28", "implementation-lead", "claude-sonnet-5"): (6, 7, 8, 2),
+            ("POLY-28", "devops-engineer", "claude-sonnet-5"): (6, 7, 8, 2),
             ("POLY-47", "qa-engineer", "claude-sonnet-5"): (11, 22, 33, 4),
             ("POLY-90", "team-lead", "claude-sonnet-5"): (15, 16, 17, 3),
             ("main", "team-lead", "claude-sonnet-5"): (7, 8, 9, 2),
@@ -383,13 +383,13 @@ class BackfillGoldenPathTests(unittest.TestCase):
         )
 
     def test_roster_suffixed_role_with_multi_word_stem_is_normalised(self):
-        # agentName "implementation-lead-2" -- stem "implementation-lead"
-        # IS a roster file -- must normalise to "implementation-lead".
+        # agentName "devops-engineer-2" -- stem "devops-engineer"
+        # IS a roster file -- must normalise to "devops-engineer".
         result = self._run_golden()
         lines = read_jsonl(self.out_path)
         roles = {line["role"] for line in lines}
-        self.assertIn("implementation-lead", roles)
-        self.assertNotIn("implementation-lead-2", roles)
+        self.assertIn("devops-engineer", roles)
+        self.assertNotIn("devops-engineer-2", roles)
 
     def test_main_bucket_is_kept_separate_not_spread_across_issues(self):
         result = self._run_golden()

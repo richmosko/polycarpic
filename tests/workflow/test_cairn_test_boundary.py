@@ -50,8 +50,6 @@ class MovedBasenamesTests(unittest.TestCase):
     under scripts/cairn/tests/ (ruling section (a), the move table)."""
 
     MOVED_BASENAMES = [
-        "test_agent_git_identity.py",
-        "test_agent_worktree_protocol_block.py",
         "test_state_releases_bound.py",
         "test_ratified_text_scanners.py",
         "test_message_cap_hook.py",

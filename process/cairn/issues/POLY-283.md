@@ -18,7 +18,7 @@ Remove what the new loop no longer uses.
 **Effort:** M.
 
 ## Acceptance criteria
-- [ ] The agent files are deleted except the reviewer and `mcp-broker`.
+- [ ] Each role's agent file is a thin backup that names its skill and nothing else; `implementation-lead` is deleted; `mcp-broker` is unchanged; one spawn test shows a thin file starts with its skill.
 - [ ] CLAUDE.md, the team-lead role file and WORKFLOW.md describe the new loop only, within stated size budgets.
 - [ ] Team mode is switched off by the Principal's own commit.
 - [ ] `/doctor` is compared with the POLY-275 baseline.
@@ -47,3 +47,9 @@ Plan, in three pull requests so each can be reviewed:
 The Principal's own steps: the settings commit that turns team mode off (one command, handed over), and `/doctor` for the comparison with the POLY-275 baseline.
 
 Expected risk: high (skills, hooks, workflow tests, the role file). Estimate: 4 to 6 hours, about $60 to $90, three CI runs or more.
+
+### @team-lead — 2026-12-31
+
+Decision of the Principal, 2026-12-31: "roles as thin agents with only the skill listed. do the spawn test and delete implementation-lead". Context they gave before it: "The roster still would not normally be used... this is just for backup."
+
+Criterion 1 reworded to match. Mapping (the lead's defaults): architect → architecture; backend-lead → backend; frontend-lead → frontend; devops-engineer → infra; qa-engineer → testing; seceng → security-read; ux-designer → design; product-manager → generate-prd; loop-helper → verify. `mcp-broker` is untouched. No new reviewer file: the reviewer stays a fresh Plan agent briefed from the risk-review brief, so the merge rule does not change.

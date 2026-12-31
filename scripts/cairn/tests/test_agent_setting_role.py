@@ -135,7 +135,7 @@ class FixturePremiseGuardTests(unittest.TestCase):
         )
 
     def test_the_roster_fixtures_reference_are_genuinely_in_the_real_roster(self):
-        for name in ("qa-engineer", "implementation-lead", "architect"):
+        for name in ("qa-engineer", "devops-engineer", "architect"):
             self.assertIn(name, REAL_ROSTER, f"{name} must be a real roster member for its fixture case to mean anything")
 
 
@@ -146,7 +146,7 @@ class PureResolverMatrixTests(unittest.TestCase):
     `.claude/agents/` -- only the two integration suites below need the
     real roster."""
 
-    ROSTER = {"qa-engineer", "implementation-lead", "architect", "backend-lead"}
+    ROSTER = {"qa-engineer", "devops-engineer", "architect", "backend-lead"}
 
     def _resolve(self, agent_setting, agent_name):
         self.assertTrue(
@@ -168,7 +168,7 @@ class PureResolverMatrixTests(unittest.TestCase):
     def test_agent_setting_present_agent_name_absent_resolves_to_the_roster_role_not_team_lead(self):
         # §7's named case -- the live mis-attribution in today's real
         # data: absent agentName must NOT collapse this to team-lead.
-        self.assertEqual(self._resolve("implementation-lead", None), "implementation-lead")
+        self.assertEqual(self._resolve("devops-engineer", None), "devops-engineer")
 
     def test_agent_setting_absent_roster_suffixed_agent_name_still_normalises(self):
         # Existing _normalize_role behaviour, untouched, exercised via
@@ -221,7 +221,7 @@ class ReceiverRoleMatrixTests(unittest.TestCase):
 
     def test_agent_setting_present_agent_name_absent_is_not_team_lead(self):
         roles = self._run()
-        self.assertEqual(roles.get("claude-model-3"), "implementation-lead", roles)
+        self.assertEqual(roles.get("claude-model-3"), "devops-engineer", roles)
 
     def test_agent_setting_absent_roster_suffixed_agent_name_still_normalises(self):
         roles = self._run()
@@ -276,7 +276,7 @@ class BackfillRoleMatrixTests(unittest.TestCase):
     def test_agent_setting_present_agent_name_absent_is_not_team_lead(self):
         # The exact live mis-attribution the whole ticket exists to fix.
         by_issue, _ = self._run()
-        self.assertEqual(by_issue.get("POLY-303"), "implementation-lead", by_issue)
+        self.assertEqual(by_issue.get("POLY-303"), "devops-engineer", by_issue)
         self.assertNotEqual(by_issue.get("POLY-303"), "team-lead", "must not collapse to team-lead just because agentName is absent")
 
     def test_agent_setting_absent_roster_suffixed_agent_name_still_normalises(self):

@@ -66,7 +66,6 @@ REPO_ROOT = helpers.CAIRN_DIR.parent.parent  # scripts/cairn -> scripts -> repo 
 DASHBOARD_DIR = REPO_ROOT / "scripts" / "cairn" / "dashboard"
 DASHBOARD_NODE_MODULES = DASHBOARD_DIR / "node_modules"
 SVELTE_CHECK_BIN = DASHBOARD_NODE_MODULES / "svelte-check" / "bin" / "svelte-check"
-SKILL_MD = REPO_ROOT / ".claude" / "skills" / "finish-feature" / "SKILL.md"
 DASHBOARD_API_TS = DASHBOARD_DIR / "src" / "lib" / "dashboard-api.ts"
 TOKEN_CHART_LOGIC_TS = DASHBOARD_DIR / "src" / "lib" / "token-chart-logic.ts"
 TOKEN_COST_CHART_SVELTE = DASHBOARD_DIR / "src" / "lib" / "components" / "TokenCostChart.svelte"
@@ -104,48 +103,6 @@ class SvelteCheckExitsCleanOnTheDashboardTests(unittest.TestCase):
         self.assertIsNotNone(summary, f"svelte-check's own COMPLETED summary line was not found -- {output}")
         errors = int(summary.group(1))
         self.assertEqual(errors, 0, f"svelte-check's own summary reports non-zero errors -- {output}")
-
-
-# --------------------------------------------------------------------------
-# (b) SKILL.md scan -- PT-83 pattern (pin the ratified command + its
-# guard branches so a future edit can't silently drop the gate).
-# --------------------------------------------------------------------------
-
-_BASH_BLOCK_RE = re.compile(r"```bash\n(.*?)```", re.DOTALL)
-
-
-def _preflight_bash_block() -> str:
-    source = SKILL_MD.read_text(encoding="utf-8")
-    blocks = _BASH_BLOCK_RE.findall(source)
-    assert blocks, f"expected at least one ```bash fenced block in {SKILL_MD}"
-    return blocks[0]
-
-
-class SkillMdPinsTheSvelteCheckGateTests(unittest.TestCase):
-    """Mutation, each case independently: delete the named line/branch
-    from SKILL.md's pre-flight block -> red."""
-
-    def test_the_svelte_check_invocation_is_present(self):
-        block = _preflight_bash_block()
-        self.assertRegex(
-            block, r"svelte-check[^\n]*--tsconfig",
-            "SKILL.md's pre-flight must invoke svelte-check with --tsconfig -- PT-104 gate-1 ruling",
-        )
-
-    def test_the_node_modules_presence_guard_is_present(self):
-        block = _preflight_bash_block()
-        self.assertRegex(
-            block, r"-d\s+scripts/cairn/dashboard/node_modules",
-            "SKILL.md's svelte-check step must guard on dashboard node_modules presence, per the ruling",
-        )
-
-    def test_a_named_skip_note_covers_the_node_modules_absent_case(self):
-        block = _preflight_bash_block()
-        self.assertRegex(
-            block, r"NOTE:[^\n]*svelte-check[^\n]*",
-            "SKILL.md must print a named NOTE when svelte-check is skipped (node_modules absent) -- "
-            "a missing local install must not fail the gate, but must say so out loud",
-        )
 
 
 # --------------------------------------------------------------------------

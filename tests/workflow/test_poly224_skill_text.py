@@ -19,7 +19,6 @@ import workflow_helpers
 
 ROOT = workflow_helpers.REPO_ROOT
 SKILL_FILES = sorted((ROOT / ".claude" / "skills").glob("*/SKILL.md"))
-MERGE_PR = ROOT / ".claude" / "skills" / "merge-pr" / "SKILL.md"
 
 PUSH_UPSTREAM_RE = re.compile(r"git\s+push\b[^\n`]*?(\s-u\b|--set-upstream\b)")
 
@@ -62,40 +61,6 @@ def _section(text: str, heading_re: re.Pattern) -> str:
                 out.append(nxt)
             return "\n".join(out)
     return ""
-
-
-class MergePrTeardownOrderTests(unittest.TestCase):
-    def _section7(self) -> str:
-        section = _section(MERGE_PR.read_text(encoding="utf-8"), re.compile(r"^###\s+7\."))
-        self.assertTrue(section, "expected `### 7.` in .claude/skills/merge-pr/SKILL.md")
-        return section
-
-    def _first(self, section: str, pattern: str, what: str) -> int:
-        m = re.search(pattern, section)
-        self.assertIsNotNone(m, f"expected {what} in /merge-pr section 7 -- got: {section!r}")
-        return m.start()
-
-    def test_steps_run_in_the_ruled_order(self):
-        s = self._section7()
-        order = [
-            (self._first(s, r"(?i)\bpull", "the lead's pull of the feature branch"), "pull"),
-            (self._first(s, r"carry_agent_memory\.py", "the memory carry"), "carry"),
-            (self._first(s, r"ExitWorktree", "the shutdown asking for `ExitWorktree`"), "ExitWorktree"),
-            (self._first(s, r"git worktree list", "the `git worktree list` check"), "git worktree list"),
-            (self._first(s, r"ps -p", "the lead's own removal with its `ps -p` step"), "ps -p"),
-        ]
-        names = [name for _, name in sorted(order)]
-        self.assertEqual(names, [name for _, name in order], f"ruled order broken -- found {names}")
-
-    def test_exit_worktree_asks_for_remove(self):
-        s = self._section7()
-        idx = self._first(s, r"ExitWorktree", "`ExitWorktree`")
-        self.assertRegex(s[idx:idx + 200], r"remove", "the shutdown asks for `ExitWorktree` with `action: \"remove\"`")
-
-    def test_force_and_capital_d_still_wait_for_the_principal(self):
-        s = self._section7()
-        self.assertRegex(s, r"-D", "a branch that needs `-D` waits for the Principal's word")
-        self.assertRegex(s, r"--force", "Addendum 1: never `--force` without the Principal's word")
 
 
 if __name__ == "__main__":

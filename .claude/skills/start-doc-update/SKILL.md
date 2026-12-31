@@ -1,23 +1,23 @@
 ---
 name: start-doc-update
-description: Kicks off a doc-only update on a `phase/<phase>-<slug>` branch — for changes to PRD, ARCH, SECURITY (in docs/), process/STATE.md, process/DECISIONS.md, process/WORKFLOW.md, etc. that aren't tied to a tracker feature. Mirrors /start-feature but lighter: no cairn issue, no implementation team, no anchor task. Use during Research/Plan phases when an agent (PM, architect, seceng) needs to revise docs without a feature ticket, or for cross-cutting workflow/meta updates anytime.
+description: Kicks off a doc-only update on a `phase/<phase>-<slug>` branch — for changes to PRD, ARCH, SECURITY (in docs/), process/STATE.md, process/DECISIONS.md, process/WORKFLOW.md, etc. that aren't tied to a tracker feature. No cairn issue. Use for a doc revision with no feature ticket, or for a cross-cutting workflow or meta update.
 ---
 
 # start-doc-update
 
 Bootstraps a phase-scoped doc-update branch. Use when you need to revise PRD/ARCH/SECURITY/STATE/DECISIONS/WORKFLOW/CLAUDE and the change isn't tied to a tracker feature.
 
-## When to use vs `/start-feature`
+## When to use vs `/work-issue`
 
 | Situation | Use |
 |---|---|
-| Implementing a user story tied to a cairn issue | `/start-feature` |
+| Implementing a user story tied to a cairn issue | `/work-issue` |
 | Updating PRD/ARCH/SECURITY during Research/Plan | **`/start-doc-update`** |
 | Adding a Decision Log entry that requires PR review | **`/start-doc-update`** |
 | Fixing a typo in process/WORKFLOW.md or CLAUDE.md | **`/start-doc-update`** |
-| Bumping a dependency in package.json | `/start-feature` (it has acceptance tests) |
+| Bumping a dependency in package.json | `/work-issue` (it has acceptance tests) |
 
-The simple rule: **if it has acceptance criteria and lives in the tracker, use `/start-feature`. If it's purely docs/process and doesn't, use `/start-doc-update`.**
+The simple rule: **if it has acceptance criteria and lives in the tracker, use `/work-issue`. If it's purely docs/process and doesn't, use `/start-doc-update`.**
 
 ## Inputs
 
@@ -30,7 +30,7 @@ The simple rule: **if it has acceptance criteria and lives in the tracker, use `
 Run in parallel:
 - `git rev-parse --show-toplevel` — confirm we're in a repo. Bail if not.
 - `git status --porcelain` — if uncommitted changes exist on the current branch, **stop** and ask the user to commit or stash first. Never auto-stash.
-- `git rev-parse --abbrev-ref HEAD` — note current branch. If already on a `phase/*` or `feature/*` branch, ask user whether to (a) finish that branch first via `/finish-doc-update` or `/finish-feature`, or (b) stash + checkout main + start fresh.
+- `git rev-parse --abbrev-ref HEAD` — note current branch. If already on a `phase/*` or `feature/*` branch, ask user whether to (a) finish that branch first via `/finish-doc-update` or `/work-issue`, or (b) stash + checkout main + start fresh.
 
 ### 2. Determine the phase prefix
 
@@ -65,7 +65,7 @@ Branch created: phase/<phase>-<slug>
 
 Make your doc edits. When done:
   /finish-doc-update  →  commit + push + open PR
-  /merge-pr           →  team-lead merges the PR (or merge via GitHub UI)
+  gh pr merge <n> --merge --delete-branch  →  on the Principal's word (or merge via GitHub UI)
 ```
 
 If the user is working with an active agent team (e.g. PM agent during Research), `SendMessage` the relevant agent to let them know the branch is ready for their doc edits.

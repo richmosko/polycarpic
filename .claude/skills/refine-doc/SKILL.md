@@ -119,7 +119,7 @@ This skill is **read-and-edit only** — it doesn't commit or push. Compose well
 /start-doc-update <doc>-address-review-comments   # create the branch first if not already on one
 /refine-doc <DOC>                                  # this skill
 /finish-doc-update                                 # commits, pushes, opens PR
-/merge-pr                                          # lands the changes
+gh pr merge <n> --merge --delete-branch            # on the Principal's word
 ```
 
 Recommended commit / PR title (per template convention):
