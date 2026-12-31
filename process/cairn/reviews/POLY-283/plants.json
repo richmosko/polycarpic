@@ -208,7 +208,7 @@
   "file": ".claude/agents/mcp-broker.md",
   "find": "mcpServers:\n  - claude_ai_Google_Drive\n",
   "replace": "",
-  "must_match": "Regex didn't match: '(?m)^mcpServers",
+  "must_match": "broker servers",
   "test": [
    "sh",
    "-c",
