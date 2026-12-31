@@ -25,7 +25,7 @@ Building the screen is `.claude/skills/frontend/SKILL.md`. The format of a style
 - A tint does not separate one level from another. Use an indent, a control or a weight, and measure any fill against the surface it sits on (POLY-243: three groups sat flush under their parent with only a lighter band, until an indent arrived; POLY-180: a selected state at about 1.0 to 1.06:1 against its track).
 - Draw what a control does to the layout when it appears, not only the control (POLY-223: a selection bar inserted above the table pushed every row down about 87 px, so the next click missed its row; the build had followed the drawing).
 - A reason or warning that gates a button goes in the dialog's or popover's footer, above the buttons, and is drawn at 390 wide (POLY-222: the reason for a disabled Ungroup sat below the scroll on a phone).
-- A field the server validates gets no `maxlength`: a pasted value is cut without a word. Draw the refusal message (POLY-192: a `maxlength` of 4 would cut a pasted 16-digit number to its first four).
+- A field the server validates gets no `maxlength`: a pasted value is cut without a word. Draw the refusal message (POLY-192: the security condition ruled out `maxlength="4"` before the build, because it cuts a pasted 16-digit number to its first four).
 - A failure line never claims an outcome the page cannot know. When a save can go through and lose its answer, say it was not confirmed and that saving again is safe (POLY-221: the `create_failed` sentence was false after a lost answer).
 - Before a line tells the user to act, find out what clears the state on its own (POLY-205: the `key_unavailable` text told users to unlink; a broken mount clears at the next good start, and they would re-link for nothing).
 

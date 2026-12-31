@@ -144,7 +144,8 @@ class SkillGuardTests(SkillHookCase):
     def test_the_design_folder_and_a_screen_file_need_design(self):
         # POLY-314
         used(self.log, "s1", "frontend")
-        for path in ("apps/web/src/lib/journal/Journal.svelte", "apps/web/src/app.css", "apps/web/src/lib/auth/auth.css"):
+        for path in ("apps/web/src/lib/journal/Journal.svelte", "apps/web/src/routes/+layout.svelte", "apps/web/src/routes/(app)/settings/+page.svelte",
+                     "apps/web/src/app.css", "apps/web/src/lib/auth/auth.css"):
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"{path} refused without design")
             self.assertIn("design", r.stderr, f"{path} names design")
@@ -155,6 +156,8 @@ class SkillGuardTests(SkillHookCase):
             self.assertIn("design", r.stderr, f"{path} names design")
         self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/requests.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
         self.assertEqual(run(GUARD, edit("docs/ARCH/index.html"), self.log).returncode, 0, "another design doc is not mapped")
+        for path in ("scripts/cairn/dashboard/src/App.svelte", "scripts/cairn/dashboard/src/app.css", "docs/_assets/doc.css"):
+            self.assertEqual(run(GUARD, edit(path), self.log).returncode, 0, f"{path}: outside the web app, not a screen file")
         used(self.log, "s1", "design")
         self.assertEqual(run(GUARD, edit("apps/web/src/lib/journal/Journal.svelte"), self.log).returncode, 0, "a screen file passes with both loaded")
         self.assertEqual(run(GUARD, edit("docs/DESIGN/tokens.css"), self.log).returncode, 0, "the design folder passes once loaded")

@@ -86,7 +86,7 @@
  {
   "name": "a rule loses its issue",
   "file": ".claude/skills/design/SKILL.md",
-  "find": " (POLY-192: a `maxlength` of 4 would cut a pasted 16-digit number to its first four).",
+  "find": " (POLY-192: the security condition ruled out `maxlength=\"4\"` before the build, because it cuts a pasted 16-digit number to its first four).",
   "replace": ".",
   "test": [
    "sh",
@@ -202,5 +202,65 @@
    "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
   ],
   "must_match": "description says when"
+ },
+ {
+  "name": "svelte glob narrowed to lib (reviewer)",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.svelte\"",
+  "replace": "\"apps/web/src/lib/**/*.svelte\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/routes/\\+layout.svelte refused without design"
+ },
+ {
+  "name": "svelte glob widened to the whole tree (reviewer)",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.svelte\"",
+  "replace": "\"**/*.svelte\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "dashboard/src/App.svelte: outside the web app"
+ },
+ {
+  "name": "css glob widened to the whole tree",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.css\"",
+  "replace": "\"**/*.css\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "dashboard/src/app.css: outside the web app"
+ },
+ {
+  "name": "a fifth numbered step with no issue (reviewer)",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "4. Build from the drawing. When the build shows the drawing is wrong, change the drawing first.\n",
+  "replace": "4. Build from the drawing. When the build shows the drawing is wrong, change the drawing first.\n5. Always use blue.\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "numbered lines other than the order's four steps"
+ },
+ {
+  "name": "a numbered rule outside the order",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "## Gotchas\n\n",
+  "replace": "## Gotchas\n\n4. Always use blue.\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "numbered line"
  }
 ]

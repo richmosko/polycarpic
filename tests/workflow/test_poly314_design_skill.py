@@ -40,6 +40,10 @@ class DesignSkill(unittest.TestCase):
         for rule in rules:
             with self.subTest(rule[:40]):
                 self.assertRegex(rule, r"\(POLY-\d+[^)]*\)", "a rule with no issue behind it")
+        # the four steps of the order are the only lines that carry no issue: a fifth numbered line is a rule without one
+        steps = [l for l in self.text.splitlines() if re.match(r"\d+\. ", l)]
+        self.assertEqual([l[:3] for l in steps], ["1. ", "2. ", "3. ", "4. "], "numbered lines other than the order's four steps")
+        self.assertTrue(all(l in self.text.split("\n## ", 2)[1] for l in steps), "a numbered line outside the order")
         for issue in sorted(set(re.findall(r"POLY-\d+", self.text))):
             with self.subTest(issue):
                 self.assertTrue(list((REPO_ROOT / "process" / "cairn").rglob(f"{issue}.md")), f"{issue} is not in the tracker")

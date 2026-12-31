@@ -31,3 +31,7 @@ First slice is POLY-299: the `backend` skill, from the gaps POLY-290 and POLY-29
 ### @team-lead — 2026-12-30
 
 2026-12-30: the architecture skill (POLY-311) had its first real use on POLY-313, a migration. By the Principal's choice of the same day (option A), the scope-check skill is moved out of this issue to POLY-312, to be written with the release sections at the next milestone opening. Still open here: the "ui" and "deploy" skills the body names were never written as their own skills, and no skill covers the `infra/` files.
+
+### @team-lead — 2026-12-30
+
+POLY-314 adds the `design` skill (the Principal's word, 2026-12-30: look and feel is its own skill, not part of `frontend`). Owed here: its first use on a real screen issue, and a note of whether it changed what was built. The deploy and infra skill is still open.
