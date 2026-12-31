@@ -8,8 +8,9 @@ import { discoveredAccounts, LINKABLE_PROVIDERS, PERSONAS, providerHistoryDays }
 import { providerAccountLabels } from './link.ts';
 
 // custodialText's refused characters, one point from each range and both ends (schemas.ts line 99).
-const REFUSED = [0x00, 0x09, 0x1f, 0x7f, 0x85, 0x9f, 0xad, 0x061c, 0x180e, 0x200b, 0x200e, 0x200f, 0x202a, 0x202e, 0x2060, 0x2066, 0x2069, 0xfeff].map((n) => String.fromCodePoint(n));
-const CUSTODIAL_TEXT = /^[^\u0000-\u001f\u007f-\u009f\xad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]*$/u;
+const REFUSED = [0x00, 0x09, 0x1f, 0x7f, 0x85, 0x9f, 0xad, 0x061c, 0x180e, 0x200b, 0x200e, 0x200f, 0x202a, 0x202e, 0x2060, 0x2066, 0x2069, 0xfeff,
+  0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180f, 0x2061, 0x2064, 0x206a, 0x206f, 0x2800, 0x3164, 0xfe00, 0xfe0e, 0xffa0, 0xfff9, 0xfffb, 0x1bca0, 0x1bca3, 0x1d173, 0x1d17a, 0xe0000, 0xe007f, 0xe0100, 0xe01ef].map((n) => String.fromCodePoint(n));
+const CUSTODIAL_TEXT = /^[^\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180e\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufe00-\ufe0e\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]*$/u; // custodialText's class, as schemas.ts writes it (POLY-313)
 const info = (extra: Record<string, unknown>): ProviderAccountInfo => ({ ref: 'r', name: 'n', numberMask: '1234', ...extra }) as ProviderAccountInfo;
 const TYPES = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card'] as const;
 
@@ -31,6 +32,17 @@ describe('providerAccountLabels: the institution name', () => {
       expect(out, `U+${c.codePointAt(0)!.toString(16)}`).toBe('BankY');
       expect(CUSTODIAL_TEXT.test(out!)).toBe(true);
     }
+  });
+  // POLY-313: the emoji mark is dropped where the custodial create body refuses it, and kept where that body keeps it.
+  it.each([
+    ['after a letter', 'Bank\ufe0f', 'Bank'], ['at the start', '\ufe0fBank', 'Bank'], ['after an emoji that draws as one', '\u{1f3e6}\ufe0f Bank', '\u{1f3e6} Bank'],
+    ['doubled', '\u2708\ufe0f\ufe0f Air', '\u2708\ufe0f Air'], ['a run of marks', `A${'\ufe0f'.repeat(7)}B`, 'AB'], ['after a digit with no keycap', 'Bank 1\ufe0f', 'Bank 1'],
+    ['a keycap cut at 80', `${'x'.repeat(78)}1\ufe0f\u20e3`, `${'x'.repeat(78)}1`],
+  ])('the mark %s is dropped  [red if: a provider institution is stored that the create body refuses]', (_, sent, kept) => {
+    expect(providerAccountLabels(info({ institutionName: sent })).institutionName).toBe(kept);
+  });
+  it.each(['\u2708\ufe0f Air Bank', 'Bank \u2764\ufe0f', '1\ufe0f\u20e3 Bank'])('the mark is kept where it changes what is drawn: %j  [red if: every mark is dropped]', (sent) => {
+    expect(providerAccountLabels(info({ institutionName: sent })).institutionName).toBe(sent);
   });
   it('trims, normalises to NFC and cuts to 80 code points without splitting a pair  [red if: an institution longer than the form allows is stored]', () => {
     expect(providerAccountLabels(info({ institutionName: '  Cafe\u0301 Bank  ' })).institutionName).toBe('Caf\xe9 Bank');

@@ -1,0 +1,878 @@
+[
+ {
+  "name": "check class: \\u034f -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+034F is refused"
+ },
+ {
+  "name": "check class: \\u115f -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+115F is refused"
+ },
+ {
+  "name": "check class: \\u1160 -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+1160 is refused"
+ },
+ {
+  "name": "check class: \\u17b4 -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+17B4 is refused"
+ },
+ {
+  "name": "check class: \\u17b5 -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+17B5 is refused"
+ },
+ {
+  "name": "check class: \\u180b-\\u180d -> \\u180c-\\u180d",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180c-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+180B is refused"
+ },
+ {
+  "name": "check class: \\u180b-\\u180d -> \\u180b-\\u180c",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180c\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+180D is refused"
+ },
+ {
+  "name": "check class: \\u180e\\u180f -> \\u180e",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+180F is refused"
+ },
+ {
+  "name": "check class: \\u2060-\\u2064 -> \\u2060",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+2061 is refused"
+ },
+ {
+  "name": "check class: \\u2060-\\u2064 -> \\u2060-\\u2063",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2063\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+2064 is refused"
+ },
+ {
+  "name": "check class: \\u2066-\\u206f -> \\u2066-\\u2069",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+206A is refused"
+ },
+ {
+  "name": "check class: \\u2066-\\u206f -> \\u2066-\\u206e",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206e\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+206F is refused"
+ },
+ {
+  "name": "check class: \\u2800 -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+2800 is refused"
+ },
+ {
+  "name": "check class: \\u3164 -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+3164 is refused"
+ },
+ {
+  "name": "check class: \\ufe00-\\ufe0e -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+FE00 is refused"
+ },
+ {
+  "name": "check class: \\ufe00-\\ufe0e -> \\ufe00-\\ufe0d",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0d\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+FE0E is refused"
+ },
+ {
+  "name": "check class: \\uffa0 -> removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+FFA0 is refused"
+ },
+ {
+  "name": "check class: \\ufff9-\\ufffb -> \\ufffa-\\ufffb",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufffa-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+FFF9 is refused"
+ },
+ {
+  "name": "check class: \\ufff9-\\ufffb -> \\ufff9-\\ufffa",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffa\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+FFFB is refused"
+ },
+ {
+  "name": "check class: \\U0001BCA0-\\U0001BCA3 -> \\U0001BCA1-\\U0001BCA3",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA1-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+1BCA0 is refused"
+ },
+ {
+  "name": "check class: \\U0001BCA0-\\U0001BCA3 -> \\U0001BCA0-\\U0001BCA2",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA2\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+1BCA3 is refused"
+ },
+ {
+  "name": "check class: \\U0001D173-\\U0001D17A -> \\U0001D174-\\U0001D17A",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D174-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+1D173 is refused"
+ },
+ {
+  "name": "check class: \\U0001D173-\\U0001D17A -> \\U0001D173-\\U0001D179",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D179\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+1D17A is refused"
+ },
+ {
+  "name": "check class: \\U000E0000-\\U000E007F -> \\U000E0001-\\U000E007F",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0001-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+E0000 is refused"
+ },
+ {
+  "name": "check class: \\U000E0000-\\U000E007F -> \\U000E0000-\\U000E007E",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007E\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+E007F is refused"
+ },
+ {
+  "name": "check class: \\U000E0100-\\U000E01EF -> \\U000E0101-\\U000E01EF",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0101-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+E0100 is refused"
+ },
+ {
+  "name": "check class: \\U000E0100-\\U000E01EF -> \\U000E0100-\\U000E01EE",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EE]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a name holding U\\+E01EF is refused"
+ },
+ {
+  "name": "check class widened over the mark",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0e\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "replace": "  CHECK (name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u180e\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*an emoji with its mark is accepted"
+ },
+ {
+  "name": "check: the bare-mark clause removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F after a letter is refused"
+ },
+ {
+  "name": "check: the start arm removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "     AND name !~ '([^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F at the start is refused"
+ },
+ {
+  "name": "check: a mark may follow a mark",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "     AND name !~ '(^|[^0-9#*\\ufe0f\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F doubled is refused"
+ },
+ {
+  "name": "check: an emoji that draws as one joins the list",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "     AND name !~ '(^|[^0-9#*\\U0001F3E6\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F after an emoji that draws as one is refused"
+ },
+ {
+  "name": "check: a letter joins the list",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "     AND name !~ '(^|[^0-9#*\\u00e9\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F after an accented letter is refused"
+ },
+ {
+  "name": "check: the plane leaves the list",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*an emoji with its mark is accepted"
+ },
+ {
+  "name": "check: a keycap base loses its place",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "     AND name !~ '(^|[^\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*a keycap is accepted"
+ },
+ {
+  "name": "check: the keycap clause disarmed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '[0-9#*]\\ufe0f($|[^\\u20e3])') NOT VALID;--> statement-breakpoint",
+  "replace": "     AND name !~ '[0-9#*]\\ufe0fXQZ($|[^\\u20e3])') NOT VALID;--> statement-breakpoint",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F after a digit with no keycap is refused"
+ },
+ {
+  "name": "check: the end arm of the keycap clause removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "     AND name !~ '[0-9#*]\\ufe0f($|[^\\u20e3])') NOT VALID;--> statement-breakpoint",
+  "replace": "     AND name !~ '[0-9#*]\\ufe0f[^\\u20e3]') NOT VALID;--> statement-breakpoint",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+FE0F after a digit at the end is refused"
+ },
+ {
+  "name": "count: the class arm disarmed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "   WHERE a.name ~ '[\\u180b-\\u180d\\u180e\\u180f\\u2066-\\u206f\\u2800\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u2061-\\u2064\\u3164\\ufe00-\\ufe0e\\uffa0]'",
+  "replace": "   WHERE a.name ~ 'XQZ[\\u180b-\\u180d\\u180e\\u180f\\u2066-\\u206f\\u2800\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u2061-\\u2064\\u3164\\ufe00-\\ufe0e\\uffa0]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*stops with the count"
+ },
+ {
+  "name": "count: the bare-mark arm disarmed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "      OR a.name ~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "      OR a.name ~ 'XQZ(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*stops with the count"
+ },
+ {
+  "name": "count: the keycap arm disarmed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "      OR a.name ~ '[0-9#*]\\ufe0f($|[^\\u20e3])';",
+  "replace": "      OR a.name ~ 'XQZ[0-9#*]\\ufe0f($|[^\\u20e3])';",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*stops with the count"
+ },
+ {
+  "name": "count: the raise removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  IF v_n <> 0 THEN\n",
+  "replace": "  IF false THEN\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*stops with the count"
+ },
+ {
+  "name": "count: the owner and FORCE precheck removed",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  IF v_n <> 1 THEN\n",
+  "replace": "  IF false THEN\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "the precheck"
+ },
+ {
+  "name": "FORCE not put back",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "$mig$;--> statement-breakpoint\nALTER TABLE public.ledger_account FORCE ROW LEVEL SECURITY;",
+  "replace": "$mig$;--> statement-breakpoint\nSELECT 1;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*stops with the count"
+ },
+ {
+  "name": "constraint left NOT VALID",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "  ALTER TABLE public.ledger_account VALIDATE CONSTRAINT ledger_account_name_text_check;\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the constraint is validated  \\[red if: 0072"
+ },
+ {
+  "name": "pin: the count copy of the list drifts",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "      OR a.name ~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2708-\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "replace": "      OR a.name ~ '(^|[^0-9#*\\u00a9\\u00ae\\u203c\\u2049\\u2122\\u2139\\u2194-\\u2199\\u21a9-\\u21aa\\u2328\\u23cf\\u23ed-\\u23ef\\u23f1-\\u23f2\\u23f8-\\u23fa\\u24c2\\u25aa-\\u25ab\\u25b6\\u25c0\\u25fb-\\u25fc\\u2600-\\u2604\\u260e\\u2611\\u2618\\u261d\\u2620\\u2622-\\u2623\\u2626\\u262a\\u262e-\\u262f\\u2638-\\u263a\\u2640\\u2642\\u265f-\\u2660\\u2663\\u2665-\\u2666\\u2668\\u267b\\u267e\\u2692\\u2694-\\u2697\\u2699\\u269b-\\u269c\\u26a0\\u26a7\\u26b0-\\u26b1\\u26c8\\u26cf\\u26d1\\u26d3\\u26e9\\u26f0-\\u26f1\\u26f4\\u26f7-\\u26f9\\u2702\\u2709\\u270c-\\u270d\\u270f\\u2712\\u2714\\u2716\\u271d\\u2721\\u2733-\\u2734\\u2744\\u2747\\u2763-\\u2764\\u27a1\\u2934-\\u2935\\u2b05-\\u2b07\\u3030\\u303d\\u3297\\u3299\\U0001F170-\\U0001F171\\U0001F17E-\\U0001F17F\\U0001F202\\U0001F237\\U0001F321\\U0001F324-\\U0001F32C\\U0001F336\\U0001F37D\\U0001F396-\\U0001F397\\U0001F399-\\U0001F39B\\U0001F39E-\\U0001F39F\\U0001F3CB-\\U0001F3CE\\U0001F3D4-\\U0001F3DF\\U0001F3F3\\U0001F3F5\\U0001F3F7\\U0001F43F\\U0001F441\\U0001F4FD\\U0001F549-\\U0001F54A\\U0001F56F-\\U0001F570\\U0001F573-\\U0001F579\\U0001F587\\U0001F58A-\\U0001F58D\\U0001F590\\U0001F5A5\\U0001F5A8\\U0001F5B1-\\U0001F5B2\\U0001F5BC\\U0001F5C2-\\U0001F5C4\\U0001F5D1-\\U0001F5D3\\U0001F5DC-\\U0001F5DE\\U0001F5E1\\U0001F5E3\\U0001F5E8\\U0001F5EF\\U0001F5F3\\U0001F5FA\\U0001F6CB\\U0001F6CD-\\U0001F6CF\\U0001F6E0-\\U0001F6E5\\U0001F6E9\\U0001F6F0\\U0001F6F3])\\ufe0f'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run tests/layers/poly-313-name-rule-copies.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*five copies, equal"
+ },
+ {
+  "name": "pin: the count misses a character the class gained",
+  "file": "packages/db/migrations/0072_account_name_invisibles.sql",
+  "find": "   WHERE a.name ~ '[\\u180b-\\u180d\\u180e\\u180f\\u2066-\\u206f\\u2800\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u2061-\\u2064\\u3164\\ufe00-\\ufe0e\\uffa0]'",
+  "replace": "   WHERE a.name ~ '[\\u180b-\\u180d\\u180e\\u180f\\u2066-\\u206f\\ufff9-\\ufffb\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E007F\\U000E0100-\\U000E01EF\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u2061-\\u2064\\u3164\\ufe00-\\ufe0e\\uffa0]'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run tests/layers/poly-313-name-rule-copies.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the count in 0072 looks for every character"
+ },
+ {
+  "name": "package class: \\u00ad\\u034f -> \\u00ad",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u00ad\\u034f",
+  "replace": "\\u00ad",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+847 inside a name"
+ },
+ {
+  "name": "package class: \\u061c\\u115f -> \\u061c",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u061c\\u115f",
+  "replace": "\\u061c",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+4447 inside a name"
+ },
+ {
+  "name": "package class: \\u1160\\u17b4 -> \\u17b4",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u1160\\u17b4",
+  "replace": "\\u17b4",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+4448 inside a name"
+ },
+ {
+  "name": "package class: \\u17b4\\u17b5 -> \\u17b5",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u17b4\\u17b5",
+  "replace": "\\u17b5",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+6068 inside a name"
+ },
+ {
+  "name": "package class: \\u17b5\\u180b -> \\u180b",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u17b5\\u180b",
+  "replace": "\\u180b",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+6069 inside a name"
+ },
+ {
+  "name": "package class: \\u180e\\u180f -> \\u180e",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u180e\\u180f",
+  "replace": "\\u180e",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+6159 inside a name"
+ },
+ {
+  "name": "package class: \\u2060-\\u2064 -> \\u2060-\\u2063",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u2060-\\u2064",
+  "replace": "\\u2060-\\u2063",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+8292 inside a name"
+ },
+ {
+  "name": "package class: \\u2066-\\u206f -> \\u2066-\\u206e",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u2066-\\u206f",
+  "replace": "\\u2066-\\u206e",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+8303 inside a name"
+ },
+ {
+  "name": "package class: \\u206f\\u2800 -> \\u206f",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u206f\\u2800",
+  "replace": "\\u206f",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+10240 inside a name"
+ },
+ {
+  "name": "package class: \\u2800\\u3164 -> \\u2800",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u2800\\u3164",
+  "replace": "\\u2800",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+12644 inside a name"
+ },
+ {
+  "name": "package class: \\ufe00-\\ufe0e\\ufeff -> \\ufe00-\\ufe0d\\ufeff",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\ufe00-\\ufe0e\\ufeff",
+  "replace": "\\ufe00-\\ufe0d\\ufeff",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+65038 inside a name"
+ },
+ {
+  "name": "package class: \\ufeff\\uffa0 -> \\ufeff",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\ufeff\\uffa0",
+  "replace": "\\ufeff",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+65440 inside a name"
+ },
+ {
+  "name": "package class: \\ufff9-\\ufffb -> \\ufff9-\\ufffa",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\ufff9-\\ufffb",
+  "replace": "\\ufff9-\\ufffa",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+65531 inside a name"
+ },
+ {
+  "name": "package class: \\u{1bca0}-\\u{1bca3} -> \\u{1bca0}-\\u{1bca2}",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u{1bca0}-\\u{1bca3}",
+  "replace": "\\u{1bca0}-\\u{1bca2}",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+113827 inside a name"
+ },
+ {
+  "name": "package class: \\u{1d173}-\\u{1d17a} -> \\u{1d174}-\\u{1d17a}",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u{1d173}-\\u{1d17a}",
+  "replace": "\\u{1d174}-\\u{1d17a}",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+119155 inside a name"
+ },
+ {
+  "name": "package class: \\u{e0000}-\\u{e007f} -> \\u{e0000}-\\u{e007e}",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u{e0000}-\\u{e007f}",
+  "replace": "\\u{e0000}-\\u{e007e}",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+917631 inside a name"
+ },
+ {
+  "name": "package class: \\u{e0100}-\\u{e01ef} -> \\u{e0100}-\\u{e01ee}",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "\\u{e0100}-\\u{e01ef}",
+  "replace": "\\u{e0100}-\\u{e01ee}",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*U\\+917999 inside a name"
+ },
+ {
+  "name": "package: the mark rule not applied",
+  "file": "packages/ledger/src/chart.ts",
+  "find": " || NAME_BARE_MARK.test(n)",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the mark where it draws nothing"
+ },
+ {
+  "name": "package: the keycap arm removed",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "|[0-9#*]\\ufe0f(?:$|[^\\u20e3])/u;\nconst FOUR",
+  "replace": "/u;\nconst FOUR",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the mark where it draws nothing"
+ },
+ {
+  "name": "package: an emoji that draws as one joins the list",
+  "file": "packages/ledger/src/chart.ts",
+  "find": "[^0-9#*\\u00a9",
+  "replace": "[^0-9#*\\u{1f3e6}\\u00a9",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/ledger/src/account-name.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the mark where it draws nothing"
+ },
+ {
+  "name": "custodial schema: U+034F left out",
+  "file": "apps/web/src/lib/api/schemas.ts",
+  "find": "\\u00ad\\u034f\\u061c",
+  "replace": "\\u00ad\\u061c",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*custodial-accounts, U\\+034F in the name"
+ },
+ {
+  "name": "custodial schema: the mark rule removed",
+  "file": "apps/web/src/lib/api/schemas.ts",
+  "find": ".refine((v) => !/(?:^|",
+  "replace": ".refine((v) => true || !/(?:^|",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/account-name-invisible.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*custodial-accounts, after a letter in the name"
+ },
+ {
+  "name": "custodial schema: its list drifts",
+  "file": "apps/web/src/lib/api/schemas.ts",
+  "find": "[^0-9#*\\u00a9",
+  "replace": "[^0-9#*\\u00a8\\u00a9",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run tests/layers/poly-313-name-rule-copies.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*five copies, equal"
+ },
+ {
+  "name": "import strip: U+034F left in",
+  "file": "packages/import/src/link.ts",
+  "find": "\\u00ad\\u034f\\u061c",
+  "replace": "\\u00ad\\u061c",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/import/src/provider-labels.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*removes every character"
+ },
+ {
+  "name": "import strip: marks are not dropped",
+  "file": "packages/import/src/link.ts",
+  "find": "const next = s.replace(INSTITUTION_BARE_MARK, '$1$2');",
+  "replace": "const next = s;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/import/src/provider-labels.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the mark after a letter is dropped"
+ },
+ {
+  "name": "import strip: one pass only",
+  "file": "packages/import/src/link.ts",
+  "find": "    if (next === s) return s;\n",
+  "replace": "    return next;\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/import/src/provider-labels.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the mark a run of marks is dropped"
+ },
+ {
+  "name": "import strip: no second strip after the cut",
+  "file": "packages/import/src/link.ts",
+  "find": "const cut = bareMarksOff([...bareMarksOff(",
+  "replace": "const cut = ((x: string) => x)([...bareMarksOff(",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run packages/import/src/provider-labels.test.ts --exclude '.claude/**' 2>&1"
+  ],
+  "must_match": "\u00d7 .*the mark a keycap cut at 80 is dropped"
+ }
+]

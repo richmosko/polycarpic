@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-311 (Architecture skill: migrations and database design) merged 2026-12-30 via PR [#315](https://github.com/richmosko/polycarpic/pull/315) — no design doc changed; its first use on a migration issue is owed to POLY-282._
+_None. POLY-313 (Account names refuse more invisible characters) merged 2026-12-30 via PR [#316](https://github.com/richmosko/polycarpic/pull/316) — SECURITY v1.86.0; the scope-check skill is on POLY-312._
 
-- **Next:** a migration issue worked with the architecture skill loaded (closes POLY-282), then POLY-284, POLY-283, POLY-285 and POLY-302 to close POLY-S; the scope-check skill waits for the Principal's choice; POLY-257 waits for the Principal's names.
+- **Next:** POLY-282's loose ends (the ui and deploy skills it names, an infra skill), then POLY-284, POLY-283, POLY-285, POLY-302 and POLY-309 to close POLY-S; POLY-257 waits for the Principal's names.
 
 ## Releases
 
