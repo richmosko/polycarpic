@@ -1,4 +1,4 @@
-plant_fault.py on 1ef412fa2470, 2026-12-31T23:34Z
+plant_fault.py on e5dbe49cefc6 (the commit before this record; this commit adds only this file), 2026-12-31T23:39Z
 CAUGHT    the role file grows past its budget
 CAUGHT    CLAUDE.md names a deleted skill
 CAUGHT    WORKFLOW names a deleted skill in backticks
@@ -24,4 +24,6 @@ CAUGHT    WORKFLOW drops the CI gate rule
 CAUGHT    work-issue drops the failing steps rule
 CAUGHT    work-issue drops the amended criterion rule
 CAUGHT    testing drops the counts from source rule
-25 of 25 caught
+CAUGHT    the role file spawns a role with no article
+CAUGHT    the role file dispatches an agent
+27 of 27 caught
