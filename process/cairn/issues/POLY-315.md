@@ -18,11 +18,11 @@ Part of POLY-282, which names a deploy skill and found nothing covering `infra/`
 Its first use is in this issue: the test POLY-245 asks for (POLY-190 advice A7), which pins the scratch server's log print in `infra/backup/restore-lib.sh` to `scratch_wait`. Printed after a data load, an ERROR line could carry a row value.
 
 ## Acceptance criteria
-- [ ] `.claude/skills/infra/SKILL.md` exists with a trigger description, a Gotchas section, at most 80 lines, and only rules with a recorded failure behind them (each cites an issue whose record holds it).
-- [ ] It points to the reviewer's checklist and to `verify`, and every file it names exists.
-- [ ] The edit guard's path map asks for the skill on `infra/`, the workflows and the Dockerfiles, with a test.
-- [ ] A test fails when the scratch server's log is read anywhere but `scratch_wait`, when `scratch_wait` is called anywhere but straight after the server starts, and when a DETAIL, STATEMENT, CONTEXT or HINT line or a non-printable byte gets through its print.
-- [ ] POLY-245's item is marked done there, and POLY-282 records what is left.
+- [x] `.claude/skills/infra/SKILL.md` exists with a trigger description, a Gotchas section, at most 80 lines, and only rules with a recorded failure behind them (each cites an issue whose record holds it). — tests/workflow/test_poly315_infra_skill.py: test_it_is_named_for_its_folder_and_says_when_to_use_it, test_it_is_short_and_has_gotchas, test_every_rule_cites_an_issue_that_is_in_the_tracker; the records were read by hand (review.md)
+- [x] It points to the reviewer's checklist and to `verify`, and every file it names exists. — tests/workflow/test_poly315_infra_skill.py: test_it_points_to_the_checklist_and_to_verify_and_every_named_file_exists
+- [x] The edit guard's path map asks for the skill on `infra/`, the workflows and the Dockerfiles, with a test. — tests/workflow/test_skill_hooks.py: test_the_box_the_workflows_and_the_images_need_infra; tests/workflow/test_poly315_infra_skill.py: test_every_path_the_guard_maps_to_it_matches_a_file
+- [x] A test fails when the scratch server's log is read anywhere but `scratch_wait`, when `scratch_wait` is called anywhere but straight after the server starts, and when a DETAIL, STATEMENT, CONTEXT or HINT line or a non-printable byte gets through its print. — tests/infra/restore-log-print.test.ts: the three describe blocks, 10 cases
+- [x] POLY-245's item is marked done there, and POLY-282 records what is left. — process/cairn/issues/POLY-245.md: the item and the new one below it; process/cairn/issues/POLY-282.md: team-lead comment of 2026-12-31
 
 ## Comments
 
