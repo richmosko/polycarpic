@@ -178,6 +178,24 @@ class SkillGuardTests(SkillHookCase):
         self.assertEqual(r.returncode, 2, "a screen file needs frontend too")
         self.assertIn("frontend", r.stderr, "a screen file names frontend when only design is loaded")
 
+    def test_the_box_the_workflows_and_the_images_need_infra(self):
+        # POLY-315
+        used(self.log, "s1", "backend")
+        used(self.log, "s1", "testing")
+        for path in ("infra/backup/restore-lib.sh", "infra/ops/install.sh", "infra/compose/staging.yml", "infra/ci/changes.mjs", "infra/caddy/Dockerfile",
+                     "infra/drill.sh", ".github/workflows/ci.yml", ".github/workflows/build.yml", "Dockerfile"):
+            self.assertTrue((ROOT / path).is_file(), f"{path} is a real file")
+            r = run(GUARD, edit(path), self.log)
+            self.assertEqual(r.returncode, 2, f"{path} refused without infra")
+            self.assertIn("infra", r.stderr.replace(path, ""), f"{path} names infra")
+        for path in ("tests/infra/drill-dr3.test.ts", "scripts/serve.sh", "packages/db/src/migrate.ts", "docs/INFRA/index.html", ".github/dependabot.yml",
+                     "apps/web/Dockerfile", ".gitleaksignore"):
+            self.assertEqual(run(GUARD, edit(path), self.log).returncode, 0, f"{path}: not the box, a workflow or the image")
+        used(self.log, "s1", "infra")
+        self.assertEqual(run(GUARD, edit("infra/backup/restore-lib.sh"), self.log).returncode, 0, "an infra file passes once loaded")
+        self.assertEqual(run(GUARD, edit(".github/workflows/ci.yml"), self.log).returncode, 0, "a workflow passes once loaded")
+        self.assertEqual(run(GUARD, edit("Dockerfile"), self.log).returncode, 0, "the image passes once loaded")
+
     def test_unmapped_paths_bad_input_and_other_tools_pass(self):
         for payload in (edit("docs/ARCH/index.html"), edit("process/WORKFLOW.md"), edit(".claude/hooks/skill_guard.py"), edit("README.md"),
                         {"session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "/nowhere/elsewhere/packages/x.ts"}},
