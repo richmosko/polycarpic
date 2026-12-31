@@ -1,14 +1,14 @@
 ---
 id: POLY-314
 title: Design skill: look and feel, design before build
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: [workflow]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/317
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -48,3 +48,7 @@ Decisions:
 - No design doc changes: the skill points to DESIGN, it does not restate it.
 
 Estimate: 75 minutes, about $20.
+
+### @team-lead — 2026-12-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/317. Closes when it merges.
