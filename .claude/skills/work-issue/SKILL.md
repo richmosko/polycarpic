@@ -28,7 +28,7 @@ Write the plan as one issue comment (`scripts/cairn/cairn comment <ID> --author 
 - the criteria restated, each with the test that will prove it;
 - the files you expect to touch;
 - **the expected risk**, from `python3 -I .claude/skills/work-issue/scripts/risk.py --paths <those files>` (a forecast; step 4 takes the real answer from git);
-- decisions taken, each with its default and one line of why;
+- decisions taken, each with its default and one line of why. A decision that changes a criterion amends the criterion in place on the issue: a correction that lives only in a comment is not read by whoever builds from the criteria;
 - an estimate in minutes and dollars.
 
 Commit the start and the plan together and push (`git push origin HEAD`, never `-u`).
@@ -64,7 +64,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 - Anything else is high: exit 2, a traceback, no first line, or an answer you disagree with. The lists change by a pull request to `risk.py`, which is itself high, never by an exception.
 - `--paths` is for the plan in step 2. A merge never rests on it.
 - Fix every blocking finding or take it to the Principal. Record the review in `process/cairn/reviews/<ID>/review.md`: each finding and what became of it, and the `## Reviewed shas` block the merge gate reads (`risk-review`, step 4).
-- Take the answer again after the last code commit. A change that turns high late gets the review late.
+- Take the answer again after the last code commit. A change that turns high late gets the review late, from a fresh reviewer on Fable reading from the base (`risk-review`, step 3).
 
 ## 5. Pull request
 
@@ -73,7 +73,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 3. `pnpm pre-pr` on the committed head, then `git push origin HEAD`. A change under `scripts/cairn/dashboard/` has three more checks first: `references/closing.md`.
 4. `gh pr create --head <branch>` with the body from `assets/pr-body.md`.
 5. **The closing commit, before the CI run that counts:** `scripts/cairn/cairn set <ID> status=done pr=<url>`, a comment with the PR link, and `## Active Feature` in STATE set to `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` with one `- **Next:**` line. `scripts/cairn/cairn check` must print `ok`. Commit, push.
-6. Wait for the checks on that head: `gh pr checks <n> --watch --interval 60`, in the background. A red run: read the failing step, fix, push. The same test red twice is a class of fault, not bad luck.
+6. Wait for the checks on that head: `gh pr checks <n> --watch --interval 60`, in the background. A red run: read every failing step before naming a cause, fix, push. The same test red twice is a class of fault, not bad luck.
 
 ## 6. Merge
 
@@ -113,11 +113,13 @@ Before the session ends, for each mistake you had to correct and each rule you f
 - **First time:** add one line to the Gotchas of the skill that should have prevented it. No such skill: note it on the issue as a gap.
 - **Second time** (the line is already there and was missed again): it becomes a script or a CI check before this issue closes. If no check can catch it, mark the line `(prose only)`.
 
-Record the loop on the pull request, after the merge and the metrics sync: `scripts/cairn/cairn loop-stats <ID> | gh pr comment <n> --body-file -`, with one line above it for minutes to an open PR, CI runs, and how many times the Principal was asked something. `main` is protected, so a record written to the issue file after the merge has no branch to ride.
+Record the loop on the pull request, after the merge and the metrics sync: `scripts/cairn/cairn loop-stats <ID> | gh pr comment <n> --body-file -`, with one line above it for minutes to an open PR, CI runs, and how many times the Principal was asked something. `main` is protected, so a record written to the issue file after the merge has no branch to ride. Its caps are soft (15 commits, 4 full-suite runs): a row over its cap gets a one-line reason in the record.
+
+Small follow-ups from finished issues are grouped by area into one issue, at the highest risk among them, never filed one each.
 
 ## What always needs the Principal
 
-A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). A settings file change, handed over as one command. A merge of a pull request the script calls high. A forced or destructive git action.
+A risk acceptance. Anything on the box (ssh, `install.sh`, a sweep). `--no-verify` on a commit or a push, each time. A settings file change, handed over as one command. A merge of a pull request the script calls high. A forced or destructive git action.
 
 ## The tracker's guards
 
@@ -146,3 +148,6 @@ What each push, commit and tracker guard does with one writer, and the one check
 - A sub-issue filed with `--parent` gets a lettered id (`POLY-282a`), which the merge gate cannot read from a branch name. File a plain issue and name the parent in its body. (POLY-299)
 - A reviewer stays alive after its last read: send it a shutdown request once the pull request it read has merged, and check the agent list before the session ends. (POLY-292: five finished reviewers were still running, found by the Principal.)
 - A commit by a folder pathspec leaves a new file in that folder untracked and exits 0; naming the new file itself is refused. `git add` each new file, and read `git status --porcelain` as empty before the push. (POLY-284: both reproduced in a scratch repository.)
+- A fix to a bug in an inline expression: grep for that expression's shape elsewhere before calling it done. A collapse into a helper is checked by the old shape having no hits, not by the helper existing. (WORKFLOW, moved by POLY-318)
+- A change that tightens what a check accepts (a new lint, a narrower list of values): grep the texts that write those values (`.claude/skills/`, `process/WORKFLOW.md`) for values the new check refuses. (WORKFLOW, moved by POLY-318)
+- Doc text about a measurement is written after the measurement lands. (WORKFLOW, moved by POLY-318)

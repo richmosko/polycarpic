@@ -5,7 +5,7 @@ description: Interview-driven generation of `docs/PRD/index.html`. Use during th
 
 # generate-prd
 
-You are running an interview to populate `docs/PRD/index.html`. This is the Research-phase driver activity. The `product-manager` teammate should run this skill (or the team-lead if no PM is active).
+You are running an interview to populate `docs/PRD/index.html`. This is the Research-phase driver activity.
 
 ## Two modes
 
@@ -64,7 +64,7 @@ Ask: "Any overrides before I refactor?" Honor the user's preferences (e.g. they 
 **e. Apply the ports.** Fill the relevant `<section>` blocks in `docs/PRD/index.html` with the classified+refined content. Add a reference at the bottom of PRD's Appendix: "Source documents: [docs/archive/...]"
 
 **f. Queue the spillover.** For content marked "Relocate":
-- → ARCH: queue as draft content for a later `/generate-archdoc` run (or feed directly if architect agent is active)
+- → ARCH: queue as draft content for a later `/generate-archdoc` run
 - → `process/DECISIONS.md`: queue as a Decision Log entry; or → `process/STATE.md`: queue as a Milestone row
 - → tracker: queue as backlog issues (`scripts/cairn/cairn new "<story>" --status backlog`)
 
@@ -74,7 +74,7 @@ Present each queued item to the user for one-shot batch confirmation before writ
 - Are user stories in "As a X, I want Y so that Z" form? (List which need rephrasing.)
 - Are goals measurable? (List unmeasured ones.)
 - Is there a Non-Goals section? (Most legacy PRDs lack this — usually a gap.)
-- Are stories small enough for one I→V loop (~1–3 days)? (Flag oversize for decomposition.)
+- Are stories small enough for one issue and one pull request? (Flag oversize for decomposition.)
 - Are dates tied to milestones (OK) or features (suspect)?
 
 Each gap becomes an interview question handled in Section 2 onward — **but skip any section the import already filled satisfactorily.**
@@ -122,11 +122,11 @@ Ask quick-fire:
 - Accessibility: WCAG level?
 - Browser/device support?
 
-Fill **Non-Functional Requirements**. Flag the SecEng consult here.
+Fill **Non-Functional Requirements**. Flag anything SECURITY must take up.
 
 ### 7. Design Considerations
 
-If a UX designer is active, hand off to them via `SendMessage`. Otherwise leave the section as a stub with `_TBD — UX designer engagement pending_`.
+Leave the section as a stub with `_TBD — design pending_` until `/generate-designdoc` has run.
 
 ### 8. Technical Considerations
 
@@ -136,7 +136,7 @@ Fill **Technical Considerations**.
 
 ### 9. Timeline & Milestones
 
-If milestones aren't decided yet, fill with a placeholder and note "to be finalized in Plan phase with architect."
+If milestones aren't decided yet, fill with a placeholder and note "to be finalized in the Plan phase."
 
 ### 10. Open Questions & Risks
 

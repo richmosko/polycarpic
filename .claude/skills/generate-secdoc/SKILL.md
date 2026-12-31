@@ -1,11 +1,11 @@
 ---
 name: generate-secdoc
-description: Generates or refines `docs/SECURITY/index.html` — the Security Requirements document. Use during the Plan phase (after ARCH v1 exists) or whenever the user asks for the security doc, threat model, or compliance mapping. Driven by the `seceng` agent. Produces a STRIDE-based threat model, trust-boundary map, controls catalog, compliance mapping, and incident-response runbook.
+description: Generates or refines `docs/SECURITY/index.html` — the Security Requirements document. Use during the Plan phase (after ARCH v1 exists) or whenever the user asks for the security doc, threat model, or compliance mapping. Produces a STRIDE-based threat model, trust-boundary map, controls catalog, compliance mapping, and incident-response runbook.
 ---
 
 # generate-secdoc
 
-You are populating `docs/SECURITY/index.html`. This is owned by the `seceng` agent and produced jointly with the `architect`.
+You are populating `docs/SECURITY/index.html`. It is written against ARCH, and the two are kept in step.
 
 **Current state only.** The doc holds no changelog, no per-version Status run and no narration of who decided what and when; edit the body in place and put the what and why in the commit message and the issue comment (`process/WORKFLOW.md` → Decision logging → What goes where).
 
@@ -130,6 +130,6 @@ Update `docs/SECURITY/index.html` in place. Each section is a `<section data-sec
 ## When you finish
 
 1. Run `/security-review` on the current branch as a baseline (it should find nothing yet — no code).
-2. `SendMessage` to architect: "SECURITY v1 done; flag any new trust boundaries we should add to ARCH."
+2. Add any new trust boundary this document found to ARCH.
 3. `/open-doc docs/SECURITY/index.html` for user review.
 4. Once ARCH and SECURITY are both approved, the Plan→Implement gate is open. Log in `process/STATE.md`.

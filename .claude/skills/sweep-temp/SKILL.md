@@ -1,6 +1,6 @@
 ---
 name: sweep-temp
-description: Interactive sweep of the temp/ hand-off buffer — every unplaced agent finding gets placed into a tracked artifact, discarded with a stated rationale, or explicitly held with a hold-until date. Use at session close (a team-lead obligation), when the SessionStart hook reports unplaced files, before /compact mid-arc, or on demand. Pass "status" for a read-only inventory without the walk.
+description: Interactive sweep of the temp/ hand-off buffer — every unplaced finding gets placed into a tracked artifact, discarded with a stated rationale, or explicitly held with a hold-until date. Use at session close (a team-lead obligation), when the SessionStart hook reports unplaced files, before /compact mid-arc, or on demand. Pass "status" for a read-only inventory without the walk.
 ---
 
 # sweep-temp
@@ -16,7 +16,7 @@ Mechanizes the team-lead's session-close obligation #2 (see `.claude/roles/team-
 | Expired hold | file exists, `hold-until:` date in the past → treated as pending again |
 | Placed or discarded | **file deleted** — there is no other record in `temp/` |
 
-Files are named `temp/<YYYY-MM-DD>-<agent>-<topic>.md` (per the hand-off protocol baked into every agent file), so a bare `ls temp/` shows origin and age. No manifest, no status field, no ledger — anything like that becomes a second source of truth that drifts from the directory listing.
+Files are named `temp/<YYYY-MM-DD>-<topic>.md` (older ones carry an agent's name before the topic), so a bare `ls temp/` shows age. No manifest, no status field, no ledger — anything like that becomes a second source of truth that drifts from the directory listing.
 
 ## Inputs
 
@@ -80,6 +80,6 @@ Close with one summary line: *N placed (into which artifacts), N discarded, N he
 ## Related machinery
 
 - **SessionStart hook** (`.claude/settings.json`) — reports the pending/stale count whenever `temp/` is non-empty. Visibility only; it never modifies files.
-- **Hand-off protocol** (every `.claude/agents/*.md`) — how files get *into* `temp/`. See `process/WORKFLOW.md` → Hand-off protocol & the `temp/` buffer.
-- **Role file** (`.claude/roles/team-lead.md`) — the receiving-half obligation this skill discharges.
-- **`/sweep-memory`** — the session-close peer of this skill: the same walk over the persistent memory stores (lead auto-memory + teammate agent-memory), which have no hook nag and only shrink when something audits them.
+- **The `temp/` buffer**: how files get into `temp/`. See `process/WORKFLOW.md` → The `temp/` buffer.
+- **Role file** (`.claude/roles/team-lead.md`): the session-close step this skill carries out.
+- **`/sweep-memory`** — the session-close peer of this skill: the same walk over the persistent memory stores (the session's notes and any leftover agent-memory folder), which have no hook nag and only shrink when something audits them.

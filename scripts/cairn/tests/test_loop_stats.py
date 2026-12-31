@@ -112,7 +112,7 @@ GUARD_REFUSAL_CONTENT = (
     "PreToolUse:Bash hook error: [in=$(cat); case \"$in\" in *unittest*|*run_tests*) printf %s \"$in\" | "
     "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/test_run_guard.py\";; *) exit 0;; esac]: "
     "test_run_guard: refusing an un-tiered full-suite run. Mid-loop, narrow it: "
-    'python3 run_tests.py -p "test_<area>*.py" (WORKFLOW -> Implement -> Inner loop). '
+    'python3 run_tests.py -p "test_<area>*.py" (testing skill -> Which suite). '
     "At a gate, declare it: python3 run_tests.py --gate <red|green|verdict|finish> (PT-94 C9).\n"
 )
 NO_RUN_ERROR_CONTENT = "python3: can't open file '/x/scripts/cairn/tests/run_tests.py': [Errno 2] No such file or directory"

@@ -1,0 +1,29 @@
+plant_fault.py on e5dbe49cefc6 (the commit before this record; this commit adds only this file), 2026-12-31T23:39Z
+CAUGHT    the role file grows past its budget
+CAUGHT    CLAUDE.md names a deleted skill
+CAUGHT    WORKFLOW names a deleted skill in backticks
+CAUGHT    the role file speaks of a teammate
+CAUGHT    a doc skill sends a message
+CAUGHT    WORKFLOW names a role as an actor
+CAUGHT    CLAUDE.md no longer calls the agent files backup
+CAUGHT    the role file gets its old opening back
+CAUGHT    WORKFLOW drops the security reader
+CAUGHT    WORKFLOW lets a high change merge without the Principal
+CAUGHT    WORKFLOW drops the risk acceptance rule
+CAUGHT    WORKFLOW drops the no-verify rule
+CAUGHT    work-issue drops the no-verify rule
+CAUGHT    testing drops the receiver rule
+CAUGHT    frontend drops the browser finding rule
+CAUGHT    risk-review drops the rise rule
+CAUGHT    risk-review lets the earlier read count
+CAUGHT    risk-review drops the override sentence
+CAUGHT    the role file tells the lead to spawn a role
+CAUGHT    CLAUDE.md grows past its budget
+CAUGHT    WORKFLOW grows past its budget
+CAUGHT    WORKFLOW drops the CI gate rule
+CAUGHT    work-issue drops the failing steps rule
+CAUGHT    work-issue drops the amended criterion rule
+CAUGHT    testing drops the counts from source rule
+CAUGHT    the role file spawns a role with no article
+CAUGHT    the role file dispatches an agent
+27 of 27 caught

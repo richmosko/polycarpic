@@ -26,6 +26,8 @@ python3 scripts/cairn/otel_receiver.py --status
 
 `--status` must print `engine: current`. `engine: stale` at any later time means a merge skipped this.
 
+A change to how tokens are attributed reaches backfilled lines retroactively, and flushed `otel` lines only from the restart on.
+
 ## The issue was the last open one of its milestone
 
 `scripts/cairn/cairn ls --milestone <m>` shows no other open issue. In the closing commit, with the `done` flip:

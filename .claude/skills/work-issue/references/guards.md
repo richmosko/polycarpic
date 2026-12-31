@@ -13,7 +13,7 @@ What each guard does in a loop run by this skill: one author, in the main checko
 | `cairn comment` | the CLI | Refuses while another author's comment is uncommitted in the file. One author: never fires. |
 | Worktree identity | `.claude/hooks/worktree_identity.py` | Acts when a roster agent enters a worktree. A reviewer is the `Plan` agent type and enters none. |
 | Lead not in a worktree | `scripts/cairn/check_lead_not_in_worktree.py` | Step 1 runs it. Applies as it always did. |
-| `cairn check` | the CLI | Requires no sub-issue, assignee, `paths:`, stage or estimate. Warns on a comment over 40 lines or an issue file over 24 KB. |
+| `cairn check` | the CLI | Requires no sub-issue, assignee, `paths:`, stage or estimate. Warns on a comment over 40 lines or an issue file over 24 KB. Holds a paragraph of `process/TRACKER.md` or `process/WORKFLOW.md` to 8 sentences and fails on the phrases `say why`, `state both`, `not just` and `worth noting` (`scripts/cairn/cairnlib/guards.py`). |
 | `cairn close` | the CLI | Closes a sub-issue with an estimate. Not used here: the closing commit is `cairn set <ID> status=done`. |
 | Message cap | `.claude/hooks/message_cap.py` | Blocks a message over 8 lines or 1,200 characters, a message to a reviewer included. |
 | Full test run | `scripts/cairn/run_tests.py` | Refuses a full run with no gate named, in any session. `pnpm pre-pr` names its gate. |

@@ -1,0 +1,326 @@
+[
+ {
+  "name": "the role file grows past its budget",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Tone\n",
+  "replace": "## Tone\n\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+  "must_match": "team-lead.md over its budget",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "CLAUDE.md names a deleted skill",
+  "file": "CLAUDE.md",
+  "find": "`/work-issue <ID>` for anything",
+  "replace": "`/start-feature` for anything",
+  "must_match": "CLAUDE.md names start-feature",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW names a deleted skill in backticks",
+  "file": "process/WORKFLOW.md",
+  "find": "(use `/work-issue`);",
+  "replace": "(use `merge-pr`);",
+  "must_match": "WORKFLOW.md names merge-pr",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the role file speaks of a teammate",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Relaying\n",
+  "replace": "## Relaying\n\n- Ask a teammate.\n",
+  "must_match": "team-lead.md holds team wording: teammates?",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a doc skill sends a message",
+  "file": ".claude/skills/generate-secdoc/SKILL.md",
+  "find": "2. Add any new trust boundary this document found to ARCH.",
+  "replace": "2. Use SendMessage to say so.",
+  "must_match": "generate-secdoc/SKILL.md holds team wording: SendMessage",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW names a role as an actor",
+  "file": "process/WORKFLOW.md",
+  "find": "- **Activities:**\n  - `ARCH` (system",
+  "replace": "- **Activities:**\n  - `architect` drafts `ARCH` (system",
+  "must_match": "WORKFLOW.md names the role architect",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "CLAUDE.md no longer calls the agent files backup",
+  "file": "CLAUDE.md",
+  "find": "are backup only: each names one skill",
+  "replace": "hold the specialists: each names one skill",
+  "must_match": "CLAUDE.md: the agent folder is called backup once",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the role file gets its old opening back",
+  "file": ".claude/roles/team-lead.md",
+  "find": "**You do the work yourself, one issue at a time, by the `work-issue` skill.**",
+  "replace": "**You orchestrate; you do not execute.**",
+  "must_match": "role opening",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW drops the security reader",
+  "file": "process/WORKFLOW.md",
+  "find": " a `high` change touching auth, tenancy, the ledger, migrations, secrets or imports gets a second reader for security (`risk-review`, `security-read`).",
+  "replace": "",
+  "must_match": "workflow rule: security reader",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW lets a high change merge without the Principal",
+  "file": "process/WORKFLOW.md",
+  "find": "A `high` change merges only on the Principal's word, and nothing merges red",
+  "replace": "A change merges when green",
+  "must_match": "workflow rule: merge rule",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW drops the risk acceptance rule",
+  "file": "process/WORKFLOW.md",
+  "find": "- **Risk acceptances are the Principal's**, whatever the risk answer.\n",
+  "replace": "",
+  "must_match": "workflow rule: risk acceptance",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW drops the no-verify rule",
+  "file": "process/WORKFLOW.md",
+  "find": " `git commit --no-verify` and `git push --no-verify` need the Principal's word each time.",
+  "replace": "",
+  "must_match": "workflow rule: no-verify",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "work-issue drops the no-verify rule",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": " `--no-verify` on a commit or a push, each time.",
+  "replace": "",
+  "must_match": "moved rule: no-verify",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "testing drops the receiver rule",
+  "file": ".claude/skills/testing/SKILL.md",
+  "find": "never touches the running receiver's state",
+  "replace": "may touch the receiver",
+  "must_match": "moved rule: receiver state",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "frontend drops the browser finding rule",
+  "file": ".claude/skills/frontend/SKILL.md",
+  "find": "A status code in the network log is not proof of a server answer",
+  "replace": "A status code is proof",
+  "must_match": "moved rule: browser finding",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "risk-review drops the rise rule",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "**A change that turns `high` after a reviewer read it as `reviewed` gets a fresh reviewer on Fable, which reads the range from the branch's base.**",
+  "replace": "",
+  "must_match": "rise sentence",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly291*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "risk-review lets the earlier read count",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": "and its read does not count for it",
+  "replace": "",
+  "must_match": "earlier read",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly291*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "risk-review drops the override sentence",
+  "file": ".claude/skills/risk-review/SKILL.md",
+  "find": " Leave `CLAUDE_CODE_SUBAGENT_MODEL` unset in a session that reviews a `high` change: set, it overrides the model named at the spawn.",
+  "replace": "",
+  "must_match": "override sentence",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly291*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the role file tells the lead to spawn a role",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Relaying\n",
+  "replace": "## Relaying\n\n- Spawn the reviewer agent for every change.\n",
+  "must_match": "team-lead.md tells the lead to spawn",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "CLAUDE.md grows past its budget",
+  "file": "CLAUDE.md",
+  "find": "## Artifacts\n",
+  "replace": "## Artifacts\n\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+  "must_match": "CLAUDE.md over its budget",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW grows past its budget",
+  "file": "process/WORKFLOW.md",
+  "find": "## Phase model\n",
+  "replace": "## Phase model\n\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+  "must_match": "WORKFLOW.md over its budget",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "WORKFLOW drops the CI gate rule",
+  "file": "process/WORKFLOW.md",
+  "find": "the last run on the head sha is the only run that must be green",
+  "replace": "the last run is advisory",
+  "must_match": "workflow rule: CI gate",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "work-issue drops the failing steps rule",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "read every failing step before naming a cause",
+  "replace": "read the failing step",
+  "must_match": "moved rule: failing steps",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "work-issue drops the amended criterion rule",
+  "file": ".claude/skills/work-issue/SKILL.md",
+  "find": "amends the criterion in place on the issue",
+  "replace": "is noted in a comment",
+  "must_match": "moved rule: criterion amended",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "testing drops the counts from source rule",
+  "file": ".claude/skills/testing/SKILL.md",
+  "find": "is read from the thing that defines it",
+  "replace": "is typed by hand",
+  "must_match": "moved rule: counts from source",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the role file spawns a role with no article",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Relaying\n",
+  "replace": "## Relaying\n\n- Spawn backend lead for the build.\n",
+  "must_match": "team-lead.md tells the lead to spawn",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the role file dispatches an agent",
+  "file": ".claude/roles/team-lead.md",
+  "find": "## Relaying\n",
+  "replace": "## Relaying\n\n- Then dispatch the frontend agent.\n",
+  "must_match": "team-lead.md tells the lead to spawn",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly318*.py' 2>&1"
+  ]
+ }
+]

@@ -142,7 +142,7 @@ Commit the scaffold (via the current branch flow — `/start-doc-update` if noth
 - Telemetry: `<on, port N | off>`
 - Board: `/cairn` starts it at `http://localhost:8766/`
 
-Suggest the next step: PRD empty → `/generate-prd`; ARCH pending → spawn the Plan team; implementation-ready → `/work-issue`.
+Suggest the next step: PRD empty → `/generate-prd`; ARCH pending → `/generate-archdoc`; implementation-ready → `/work-issue`.
 
 ## Failure modes
 

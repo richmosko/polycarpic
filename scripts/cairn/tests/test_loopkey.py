@@ -337,17 +337,6 @@ class TwoOverlappingLoopsScorecardTests(unittest.TestCase):
         self.assertIn("lead, shared across 3 loops:", text)
 
 
-class WorkflowNamesSuffixRuleTests(unittest.TestCase):
-    """The key only works if teammates are spawned `<role>-<n>`: the spawn
-    rule is written in WORKFLOW (lead's condition 3)."""
-
-    def test_workflow_names_suffix_rule(self):
-        workflow = Path(__file__).resolve().parents[3] / "process" / "WORKFLOW.md"
-        bullets = [l for l in workflow.read_text(encoding="utf-8").splitlines()
-                   if l.lstrip().startswith(("- ", "* ")) and "Teammate names end in the loop's issue number" in l]
-        self.assertEqual(len(bullets), 1, "WORKFLOW.md carries the spawn-naming rule as one bullet")
-
-
 # --------------------------------------------------------------------------
 # The receiver: the fault reproduced end to end
 # --------------------------------------------------------------------------

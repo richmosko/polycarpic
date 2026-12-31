@@ -55,8 +55,8 @@ CLI contract:
     python3 scripts/cairn/run_tests.py [-p PATTERN ...] [-j N | --serial]
                                         [--list] [--json PATH]
     -p/--pattern   repeatable, default ["test_*.py"]; narrowing this is
-                   the tiered-run entry point (WORKFLOW → Implement →
-                   Inner loop): `run_tests.py -p "test_<area>*.py"`.
+                   the tiered-run entry point (testing skill →
+                   Which suite): `run_tests.py -p "test_<area>*.py"`.
     -j/--jobs N    default min(8, os.cpu_count() or 4).
     --serial       jobs = 1 (a doubt-the-parallel-path control).
     --list         print discovered file names, one per line, exit 0;
@@ -113,7 +113,7 @@ WORKFLOW_TESTS_DIR = SCRIPT_DIR.parent.parent / "tests" / "workflow"
 # see `_refuse_if_untiered_and_unclaimed` below.
 _FALLBACK_REFUSAL_MESSAGE = (
     "test_run_guard: refusing an un-tiered full-suite run. Mid-loop, narrow it: "
-    'python3 run_tests.py -p "test_<area>*.py" (WORKFLOW -> Implement -> Inner loop). '
+    'python3 run_tests.py -p "test_<area>*.py" (testing skill -> Which suite). '
     "At a gate, declare it: python3 run_tests.py --gate <red|green|verdict|finish> (PT-94 C9).\n"
 )
 

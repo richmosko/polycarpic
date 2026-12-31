@@ -49,7 +49,7 @@ from typing import List, Optional, Tuple
 # say the exact same sentence, so it lives in exactly one place.
 REFUSAL_MESSAGE = (
     "test_run_guard: refusing an un-tiered full-suite run. Mid-loop, narrow it: "
-    'python3 run_tests.py -p "test_<area>*.py" (WORKFLOW -> Implement -> Inner loop). '
+    'python3 run_tests.py -p "test_<area>*.py" (testing skill -> Which suite). '
     "At a gate, declare it: python3 run_tests.py --gate <red|green|verdict|finish> (PT-94 C9).\n"
 )
 

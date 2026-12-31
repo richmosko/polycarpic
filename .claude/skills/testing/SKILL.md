@@ -14,6 +14,8 @@ One session writes the tests and the code. Nobody else checks that a test can fa
 3. **Prove the tests.** For every guard, refusal or security rule the change adds or moves, plant its fault and show a named test fails. See below. On a low-risk change with no guard in it, skip this step and say so in the PR.
 4. **Before the PR:** `pnpm pre-pr` on the committed head. It covers the lint, cairn and guard jobs.
 
+A subject that already has a test file gets its new tests there, not a new file per issue: every file adds seconds to each CI run.
+
 A test changed to make it pass is a finding, not a fix: say in the PR why the old expectation was wrong.
 
 ## Planted faults
@@ -88,3 +90,7 @@ Read `references/suites.md` for the command per path and for what cannot run on 
 - Before reading a CI job's time, check the job ran in that run: a skipped job shows green. (POLY-256: the pull request's first run skipped e2e and measured nothing.)
 - A suspected race is reproduced with a planted slow child on the slow side, several times, before the fix. (POLY-256: a receiver test released a held port before a slow child had tried to bind; red twice in CI, reproduced 3 of 3.)
 - vitest prints no console output from a passing test. Pass `--silent=false` when a timing or diagnostic line must reach the log. (POLY-284: vitest 5.1.2, a `console.log` in a green test showed only with the flag.)
+- A green suite after a fixture change is a question: ask what stopped being exercised. A test whose subject can no longer vary still passes. (WORKFLOW, moved by POLY-318)
+- A check you build yourself carries a control at both ends of the run, and the harmless explanation is ruled out before a finding is reported: a harness whose subject never started, a grep pattern that could never match. (WORKFLOW, moved by POLY-318)
+- A test or a measurement never touches the running receiver's state (`process/cairn/metrics/.receiver.pid`, `.sessions/`): start a copy whose state folder is its own. A live measurement is one script with fixed output, run once. (POLY-317: a test that started the real script overwrote the live pid file.)
+- A count or a list in a test is read from the thing that defines it, with one control showing that a missing member turns it red. A number typed by hand goes red on every added member. (WORKFLOW, moved by POLY-318)
