@@ -1,0 +1,230 @@
+[
+ {
+  "name": "a role file loses its skill line",
+  "file": ".claude/agents/backend-lead.md",
+  "find": "skills:\n  - backend\n",
+  "replace": "",
+  "must_match": "no skills list",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a role file names another role's skill",
+  "file": ".claude/agents/seceng.md",
+  "find": "  - security-read\n",
+  "replace": "  - backend\n",
+  "must_match": "one skill, the role's own",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a role file drops the Skill tool",
+  "file": ".claude/agents/qa-engineer.md",
+  "find": "Glob, Skill",
+  "replace": "Glob",
+  "must_match": "tools line",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a reader gets the edit tools",
+  "file": ".claude/agents/seceng.md",
+  "find": "tools: Read, Bash",
+  "replace": "tools: Read, Write, Edit, Bash",
+  "must_match": "tools line",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a head gains a permission mode",
+  "file": ".claude/agents/architect.md",
+  "find": "model: opus\n",
+  "replace": "model: opus\npermissionMode: bypassPermissions\n",
+  "must_match": "head keys",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a head gains a memory store",
+  "file": ".claude/agents/ux-designer.md",
+  "find": "model: opus\n",
+  "replace": "model: opus\nmemory: project\n",
+  "must_match": "head keys",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a head gains a hyphenated key",
+  "file": ".claude/agents/backend-lead.md",
+  "find": "model: opus\n",
+  "replace": "model: opus\ndisallowed-tools: Bash\n",
+  "must_match": "head keys",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a role file no longer says backup only",
+  "file": ".claude/agents/architect.md",
+  "find": "description: Backup only; the normal loop does not spawn this. ",
+  "replace": "description: ",
+  "must_match": "backup description",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "an editing role loses the skill call sentence",
+  "file": ".claude/agents/frontend-lead.md",
+  "find": " Call the Skill tool for `frontend` before your first edit.",
+  "replace": "",
+  "must_match": "skill call sentence",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "an editing role loses the guard sentence",
+  "file": ".claude/agents/devops-engineer.md",
+  "find": "load each with the Skill tool and make the edit again",
+  "replace": "load them",
+  "must_match": "guard sentence",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a reader is no longer told it edits nothing",
+  "file": ".claude/agents/seceng.md",
+  "find": " You read and report; you edit nothing.",
+  "replace": "",
+  "must_match": "reader sentence",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the helper may reach a server",
+  "file": ".claude/agents/loop-helper.md",
+  "find": "reach staging or any server, ",
+  "replace": "",
+  "must_match": "helper limit: reach staging or any server",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the helper may merge",
+  "file": ".claude/agents/loop-helper.md",
+  "find": "merge, open or close a pull request, ",
+  "replace": "",
+  "must_match": "helper limit: merge, open or close a pull request",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the helper may read staging",
+  "file": ".claude/agents/loop-helper.md",
+  "find": ": the staging read in `verify` stays the lead's",
+  "replace": "",
+  "must_match": "helper limit: staging read",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a body grows a second line",
+  "file": ".claude/agents/product-manager.md",
+  "find": "Your rules are the `generate-prd` skill.",
+  "replace": "Your rules are the `generate-prd` skill.\n\nMore.\n\nAnd more.",
+  "must_match": "body lines",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a body names a teammate",
+  "file": ".claude/agents/qa-engineer.md",
+  "find": "Your rules are the `testing` skill.",
+  "replace": "Your rules are the `testing` skill. Tell your teammate.",
+  "must_match": "team wording",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a skill points at a deleted skill again",
+  "file": ".claude/skills/sweep-temp/SKILL.md",
+  "find": "`/finish-doc-update` cycle,",
+  "replace": "`/finish-doc-update` \u2192 `/merge-pr` cycle,",
+  "must_match": "sweep-temp/SKILL.md still names merge-pr",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a skill reference names a deleted skill in backticks",
+  "file": ".claude/skills/work-issue/references/guards.md",
+  "find": "# The tracker's guards with one writer",
+  "replace": "# The tracker's guards with one writer See `finish-feature`.",
+  "must_match": "work-issue/references/guards.md still names finish-feature",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the broker file is emptied",
+  "file": ".claude/agents/mcp-broker.md",
+  "find": "mcpServers:\n  - claude_ai_Google_Drive\n",
+  "replace": "",
+  "must_match": "broker servers",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ }
+]

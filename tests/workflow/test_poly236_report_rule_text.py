@@ -81,16 +81,6 @@ def agent_files():
     return sorted(AGENTS_DIR.glob("*.md"))
 
 
-class ReportingSectionTests(unittest.TestCase):
-    def test_every_agent_file_opens_reporting_with_the_three_bullets(self):
-        wrong = []
-        for path in agent_files():
-            m = re.search(r"^## Reporting[^\n]*\n\n(.*?)(?=^## |\Z)", path.read_text(encoding="utf-8"), re.M | re.S)
-            if m is None or not m.group(1).startswith(REPORT_BULLETS + "\n"):
-                wrong.append(path.name)
-        self.assertEqual(wrong, [])
-
-
 class OldRuleIsGoneTests(unittest.TestCase):
     def test_no_tracked_instruction_holds_the_old_rule(self):
         files = subprocess.run(
@@ -120,18 +110,6 @@ class LeadTextTests(unittest.TestCase):
 
 
 class LoopHelperTests(unittest.TestCase):
-    def test_model_effort_and_limits_are_in_the_agent_file(self):
-        text = read(".claude/agents/loop-helper.md")
-        self.assertRegex(text, r"(?m)^name: loop-helper$")
-        self.assertRegex(text, r"(?m)^model: sonnet$")
-        self.assertRegex(text, r"(?m)^effort: medium$")
-        for limit in ("merges, opens or closes a PR", "pushes to `main`", "pushes a tag",
-                      "approves or rules on anything", "accepts a risk", "reaches staging or any server",
-                      "uses a key", "edits settings, hooks or another agent's memory",
-                      "removes a worktree or a branch", "speaks for the Principal",
-                      "ticks no criterion on its own judgement"):
-            self.assertIn(limit, text)
-
     def test_workflow_states_the_role_model_and_limits(self):
         text = read("process/WORKFLOW.md")
         self.assertRegex(text, r"(?m)^\| `loop-helper` \| `sonnet` \| `medium` \|")

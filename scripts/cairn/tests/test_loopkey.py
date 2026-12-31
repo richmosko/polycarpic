@@ -33,7 +33,7 @@ import cairn
 import loop_stats
 
 SCRIPT_PATH = Path(__file__).resolve().parent.parent / "otel_receiver.py"
-ROSTER = {"qa-engineer", "frontend-lead", "backend-lead", "implementation-lead"}
+ROSTER = {"qa-engineer", "frontend-lead", "backend-lead", "devops-engineer"}
 
 
 def loopkey():
@@ -103,7 +103,7 @@ OVERLAP_ROWS: List[dict] = [
     row("POLY-902", "qa-engineer", 10_000, "agent-suffix", generated="2026-12-20T10:30:00Z"),
     row("POLY-902", "frontend-lead", 100_000, "agent-suffix", generated="2026-12-20T11:00:00Z"),
     # A bare-named teammate: no suffix, so today's flush-time rule, tagged.
-    row("POLY-902", "implementation-lead", 1_000_000, "fallback", generated="2026-12-20T11:15:00Z"),
+    row("POLY-902", "devops-engineer", 1_000_000, "fallback", generated="2026-12-20T11:15:00Z"),
     # The lead during the overlap: shared, in no loop's total.
     row("lead-shared", "team-lead", 10_000_000, "lead-shared", loops=2, generated="2026-12-20T10:45:00Z"),
     row("lead-shared", "team-lead", 100_000_000, "lead-shared", loops=3, generated="2026-12-20T11:30:00Z"),
@@ -193,7 +193,7 @@ class LoopIssueFromAgentNameTests(unittest.TestCase):
 
     def test_no_numeric_suffix_names_no_loop(self):
         f = loopkey().loop_issue_from_agent_name
-        for name in ("qa-engineer", "qa-engineer-231a", "qa-engineer-", "implementation-lead-x2", ""):
+        for name in ("qa-engineer", "qa-engineer-231a", "qa-engineer-", "devops-engineer-x2", ""):
             self.assertIsNone(f(name, ROSTER, "POLY"), name)
 
     def test_a_stem_outside_the_roster_names_no_loop(self):
@@ -205,7 +205,7 @@ class LoopIssueFromAgentNameTests(unittest.TestCase):
     def test_name_shapes_from_real_spawns(self):
         # Architect review F2 (arch-review.md @ 5e550f5d3).
         f = loopkey().loop_issue_from_agent_name
-        self.assertIsNone(f("implementation-lead-265b", ROSTER, "POLY"), "a sub-issue letter is no loop suffix")
+        self.assertIsNone(f("devops-engineer-265b", ROSTER, "POLY"), "a sub-issue letter is no loop suffix")
         self.assertIsNone(f("qa-engineer-231-2", ROSTER, "POLY"), "stem qa-engineer-231 is not a roster stem")
         self.assertEqual(f("qa-engineer-0231", ROSTER, "POLY"), "POLY-231")
 
@@ -234,7 +234,7 @@ class AttributeSessionTests(unittest.TestCase):
         self.assertEqual(self.attr("qa-engineer-999", self.OPEN2), ("POLY-902", "fallback"))
 
     def test_a_teammate_without_a_suffix_falls_back_never_guesses(self):
-        self.assertEqual(self.attr("implementation-lead", self.OPEN2), ("POLY-902", "fallback"))
+        self.assertEqual(self.attr("devops-engineer", self.OPEN2), ("POLY-902", "fallback"))
 
     def test_the_lead_with_one_open_loop_is_credited_to_that_loop(self):
         # The flush branch says POLY-902; the only open loop is POLY-901.
@@ -412,7 +412,7 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
         self.transcripts = self.root / "transcripts"
         self.transcripts.mkdir()
         sessions = {"s-qa-901": "qa-engineer-901", "s-fe-902": "frontend-lead-902",
-                    "s-qa-903": "qa-engineer-903", "s-impl-bare": "implementation-lead", "s-lead": None,
+                    "s-qa-903": "qa-engineer-903", "s-impl-bare": "devops-engineer", "s-lead": None,
                     # Security F2: a 5,000-digit suffix must not stop the flush.
                     "s-fe-huge": "frontend-lead-" + "7" * 5000}
         for sid, name in sessions.items():
@@ -444,7 +444,7 @@ class ReceiverTwoOverlappingLoopsTests(unittest.TestCase):
 
     def test_a_closed_loop_suffix_and_a_bare_name_fall_back_to_the_flush_branch(self):
         for want in ((100, "POLY-902", "qa-engineer", "fallback", None),
-                     (1_000, "POLY-902", "implementation-lead", "fallback", None),
+                     (1_000, "POLY-902", "devops-engineer", "fallback", None),
                      (100_000, "POLY-902", "frontend-lead", "fallback", None)):
             self.assertIn(want, self.seen(), self.rows)
 

@@ -1,6 +1,6 @@
 ---
 name: setup-tracker
-description: One-time bootstrap that scaffolds cairn (the file-based issue tracker) for this project — creates process/cairn/ with config.yml (ID prefix derived from the repo name, confirmed by the user once), seeds the founding major (V1) and the A/B definition milestones, optionally seeds PRD user stories as backlog issues, and sets the delivery-autonomy methodology for /drive. Run on the first session of a new project, or whenever process/cairn/ is missing. No arguments — interviews the user as needed.
+description: One-time bootstrap that scaffolds cairn (the file-based issue tracker) for this project — creates process/cairn/ with config.yml (ID prefix derived from the repo name, confirmed by the user once), seeds the founding major (V1) and the A/B definition milestones, optionally seeds PRD user stories as backlog issues, and sets the delivery-autonomy methodology. Run on the first session of a new project, or whenever process/cairn/ is missing. No arguments — interviews the user as needed.
 ---
 
 # setup-tracker
@@ -86,7 +86,7 @@ Show the count before writing ("Seed 14 stories from the PRD as backlog issues?"
 
 Ask via `AskUserQuestion` — list `stop-at-merge` first, labeled "(Recommended)":
 
-> **How should the goal-driven loop (`/drive`) deliver features?**
+> **How should the loop (`/work-issue`) deliver features?**
 > - **Stop at merge (Recommended)** — the loop builds one feature to an open, mergeable PR and stops. You review and merge.
 > - **Self-merge within milestone** — the loop builds *and merges* every feature in a milestone (needs auto mode); the human gate moves to the milestone boundary.
 
@@ -142,7 +142,7 @@ Commit the scaffold (via the current branch flow — `/start-doc-update` if noth
 - Telemetry: `<on, port N | off>`
 - Board: `/cairn` starts it at `http://localhost:8766/`
 
-Suggest the next step: PRD empty → `/generate-prd`; ARCH pending → spawn the Plan team; implementation-ready → `/start-feature`.
+Suggest the next step: PRD empty → `/generate-prd`; ARCH pending → spawn the Plan team; implementation-ready → `/work-issue`.
 
 ## Failure modes
 

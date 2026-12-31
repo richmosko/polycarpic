@@ -160,7 +160,6 @@ class NoRatifiedCodeSpanNamesUnittestTests(unittest.TestCase):
 # The ruling's own three-file scope for the JS-runner command (addendum 1
 # added process/WORKFLOW.md as a third recording site).
 JS_RUNNER_RATIFIED_FILES = [
-    REPO_ROOT / ".claude" / "skills" / "finish-feature" / "SKILL.md",
     REPO_ROOT / "scripts" / "cairn" / "tests" / "js" / "INTERFACE.md",
     REPO_ROOT / "process" / "WORKFLOW.md",
 ]

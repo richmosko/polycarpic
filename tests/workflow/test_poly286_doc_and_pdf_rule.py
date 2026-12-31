@@ -40,7 +40,7 @@ class TheRules(unittest.TestCase):
         self.assertNotIn("commit the PDF", text)
 
     def test_no_closing_skill_tells_the_session_to_commit_a_pdf(self) -> None:
-        for name in ("work-issue", "finish-feature", "finish-doc-update", "merge-pr", "export-doc"):
+        for name in ("work-issue", "finish-doc-update", "export-doc"):
             with self.subTest(name):
                 text = skill(name)
                 self.assertNotRegex(text, r"git add[^\n]*\.pdf")
@@ -48,13 +48,13 @@ class TheRules(unittest.TestCase):
                 self.assertNotIn("regenerate PDF artifacts", text)
                 self.assertNotIn("Regenerate PDF artifacts", text)
 
-    def test_the_two_finish_skills_say_why_there_is_no_pdf_step(self) -> None:
-        for name in ("finish-feature", "finish-doc-update"):
+    def test_the_finish_skill_says_why_there_is_no_pdf_step(self) -> None:
+        for name in ("finish-doc-update",):
             with self.subTest(name):
                 self.assertIn(PDF_RULE, skill(name))
 
-    def test_the_two_finish_skills_state_the_doc_edit_rule(self) -> None:
-        for name in ("finish-feature", "finish-doc-update"):
+    def test_the_finish_skill_states_the_doc_edit_rule(self) -> None:
+        for name in ("finish-doc-update",):
             with self.subTest(name):
                 self.assertIn(EDIT_RULE, skill(name))
 

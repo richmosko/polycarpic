@@ -98,7 +98,7 @@ Leave the release as a **draft** for the user to curate + publish (per `process/
 Print these clearly — the skill does **not** do them:
 
 1. **Bootstrap the child as a full template instance.** `cd` into the new repo and run the [first-run checklist](../../../CLAUDE.md) — at minimum `/setup-tracker` (scaffolds the child's own cairn tracker), then `/generate-prd` + `/generate-archdoc` **scoped to the component** (what it does, its public API surface, who consumes it). Replace the template placeholders in its `CLAUDE.md`.
-2. **Swap the parent over to the dependency.** Back in the parent, run [`/start-feature`](../start-feature/SKILL.md) for "consume `<name>@v0.1.0` instead of in-tree `<component-path>`": delete the in-tree directory, add the pinned dependency (ecosystem syntax per `process/WORKFLOW.md` table), update imports, and let the acceptance tests prove the swap is behavior-preserving. This is a normal tested I→V loop, **not** part of this skill.
+2. **Swap the parent over to the dependency.** Back in the parent, run [`/work-issue`](../work-issue/SKILL.md) for "consume `<name>@v0.1.0` instead of in-tree `<component-path>`": delete the in-tree directory, add the pinned dependency (ecosystem syntax per `process/WORKFLOW.md` table), update imports, and let the acceptance tests prove the swap is behavior-preserving. This is a normal tested I→V loop, **not** part of this skill.
 
 ## Caveats & failure modes
 

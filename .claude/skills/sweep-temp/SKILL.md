@@ -65,7 +65,7 @@ Walk pending files oldest-first (stale and expired holds first). For each, read 
 Placements touch tracked files, and **no direct pushes to `main`** applies to sweeps too:
 
 - If a `feature/*` or `phase/*` branch is already active, the placement edits ride along on it.
-- Otherwise, batch all placements from this sweep and land them through one `/start-doc-update` → `/finish-doc-update` → `/merge-pr` cycle (slug like `sweep-temp-placements`). Deletions of the temp files themselves are invisible to git (`temp/` is gitignored) and need no branch.
+- Otherwise, batch all placements from this sweep and land them through one `/start-doc-update` → `/finish-doc-update` cycle, merged on the Principal's word: `gh pr merge <n> --merge --delete-branch`, (slug like `sweep-temp-placements`). Deletions of the temp files themselves are invisible to git (`temp/` is gitignored) and need no branch.
 
 ### 4. Report
 

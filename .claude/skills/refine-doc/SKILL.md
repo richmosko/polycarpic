@@ -1,6 +1,6 @@
 ---
 name: refine-doc
-description: Reads `docs/<DOC>/comments.md` (an in-process review sidecar — gitignored), addresses each per-section comment in the corresponding HTML doc, and removes the addressed comments from the sidecar as it goes. Use after reviewing a doc in the browser and jotting feedback into the sidecar. Composable with `/start-doc-update` → `/finish-doc-update` → `/merge-pr` for landing the doc changes. Takes the doc name as argument: PRD, ARCH, SECURITY, or DESIGN.
+description: Reads `docs/<DOC>/comments.md` (an in-process review sidecar — gitignored), addresses each per-section comment in the corresponding HTML doc, and removes the addressed comments from the sidecar as it goes. Use after reviewing a doc in the browser and jotting feedback into the sidecar. Composable with `/start-doc-update` → `/finish-doc-update` for landing the doc changes. Takes the doc name as argument: PRD, ARCH, SECURITY, or DESIGN.
 ---
 
 # refine-doc
@@ -119,7 +119,7 @@ This skill is **read-and-edit only** — it doesn't commit or push. Compose well
 /start-doc-update <doc>-address-review-comments   # create the branch first if not already on one
 /refine-doc <DOC>                                  # this skill
 /finish-doc-update                                 # commits, pushes, opens PR
-/merge-pr                                          # lands the changes
+gh pr merge <n> --merge --delete-branch            # on the Principal's word
 ```
 
 Recommended commit / PR title (per template convention):

@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: Use when asked to work, start, drive or pick up a cairn issue (POLY-n) in one session with no teammates, or on /work-issue. Takes one issue from plan to a merged pull request - plan on the issue, red tests, green, proof and review sized to risk, PR, merge by the risk rule, capture. The POLY-S pilot loop; roster loops still use /start-feature.
+description: Use when asked to work, start, drive or pick up a cairn issue (POLY-n) in one session with no teammates, or on /work-issue. Takes one issue from plan to a merged pull request - plan on the issue, red tests, green, proof and review sized to risk, PR, merge by the risk rule, capture.
 ---
 
 # work-issue

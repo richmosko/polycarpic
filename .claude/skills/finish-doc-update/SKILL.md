@@ -1,11 +1,11 @@
 ---
 name: finish-doc-update
-description: Closes a doc-only update — commits the doc edits, pushes the `phase/*` branch, and opens a PR. Mirrors /finish-feature but lighter: no tracker issue update, no QA handshake. After this, run /merge-pr (or merge via GitHub UI) to land the changes on main.
+description: Closes a doc-only update — commits the doc edits, pushes the `phase/*` branch, and opens a PR. No tracker issue update. After this the pull request is merged on the Principal's word (or via the GitHub UI).
 ---
 
 # finish-doc-update
 
-Wraps a doc-update branch into a PR. Does not auto-merge — that's `/merge-pr`'s job.
+Wraps a doc-update branch into a PR. Does not merge: the pull request is merged on the Principal's word: `gh pr merge <n> --merge --delete-branch`.
 
 ## Pre-flight
 
@@ -55,10 +55,10 @@ Use a HEREDOC for the body.
 
 ### 4. Hand off
 
-Report to the team-lead (a teammate does this in its closing text): "Doc update opened as PR <url>. Ready for review and `/merge-pr` (or human merge via GitHub UI)."
+Report: "Doc update opened as PR <url>. Ready for review."
 
 The team-lead reviews the diff, confirms it reads correctly, and either:
-- Runs `/merge-pr` to merge on the user's behalf
+- Merges on the user's word: `gh pr merge <n> --merge --delete-branch`
 - Tells the user to review and merge via the GitHub UI
 
 **There's no QA / Validate phase for doc-only PRs.** The lead's read of the diff is the only gate beyond GitHub's own branch-protection rules.
