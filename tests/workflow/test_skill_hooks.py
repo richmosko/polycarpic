@@ -104,7 +104,7 @@ class SkillGuardTests(SkillHookCase):
 
     def test_the_web_app_splits_between_frontend_and_backend(self):
         used(self.log, "s1", "frontend")
-        self.assertEqual(run(GUARD, edit("apps/web/src/lib/notifications/NotificationsPanel.svelte"), self.log).returncode, 0, "screen needs frontend only")
+        self.assertEqual(run(GUARD, edit("apps/web/src/lib/notifications/panel.ts"), self.log).returncode, 0, "a screen's script needs frontend only")
         for path in ("apps/web/src/lib/server/db.ts", "apps/web/src/lib/api/schemas.ts", "apps/web/src/routes/api/v1/offers/+server.ts"):
             r = run(GUARD, edit(path), self.log)
             self.assertEqual(r.returncode, 2, f"server path {path} needs backend")

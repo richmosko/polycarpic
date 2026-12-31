@@ -17,6 +17,13 @@
         "apps/web/src/routes/api/**"
       ]
     },
+    "design": {
+      "paths": [
+        "docs/DESIGN/**",
+        "apps/web/src/**/*.svelte",
+        "apps/web/src/**/*.css"
+      ]
+    },
     "frontend": {
       "paths": [
         "apps/web/src/**",

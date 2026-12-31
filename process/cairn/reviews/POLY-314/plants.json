@@ -1,0 +1,206 @@
+[
+ {
+  "name": "design folder glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"docs/DESIGN/**\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "docs/DESIGN/index.html refused without design"
+ },
+ {
+  "name": "svelte glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "        \"apps/web/src/**/*.svelte\",\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "Journal.svelte refused without design"
+ },
+ {
+  "name": "css glob removed",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": ",\n        \"apps/web/src/**/*.css\"\n",
+  "replace": "\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "app.css refused without design"
+ },
+ {
+  "name": "css glob narrowed to one folder deep",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.css\"",
+  "replace": "\"apps/web/src/*/*.css\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/app.css refused without design"
+ },
+ {
+  "name": "design glob widened to every doc",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"docs/DESIGN/**\"",
+  "replace": "\"docs/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "another design doc is not mapped"
+ },
+ {
+  "name": "svelte glob widened to scripts",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.svelte\"",
+  "replace": "\"apps/web/src/**\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+  ],
+  "must_match": "a screen's script needs frontend only"
+ },
+ {
+  "name": "a mapped glob that matches no file",
+  "file": ".claude/hooks/skill_paths.json",
+  "find": "\"apps/web/src/**/*.css\"",
+  "replace": "\"apps/web/src/**/*.sass\"",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "apps/web/src/**/*.sass matches no file"
+ },
+ {
+  "name": "a rule loses its issue",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": " (POLY-192: a `maxlength` of 4 would cut a pasted 16-digit number to its first four).",
+  "replace": ".",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "a rule with no issue behind it"
+ },
+ {
+  "name": "a rule cites an issue the tracker lacks",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "(POLY-192:",
+  "replace": "(POLY-99192:",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "POLY-99192 is not in the tracker"
+ },
+ {
+  "name": "the order is no longer the first section",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "## Design before the build",
+  "replace": "## Order of work",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the first section is the order"
+ },
+ {
+  "name": "the Principal's look is dropped from the order",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "3. Show the Principal the screen, as shots or the served page, before any test or code is written. Their answer goes on the issue.\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the Principal sees it before the build"
+ },
+ {
+  "name": "the styled-screens folder is dropped from the order",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "2. Draw every state as a styled screen in `docs/DESIGN/styled-screens/`, with a thumbnail.",
+  "replace": "2. Draw every state, with a thumbnail.",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the styled screen is where the drawing goes"
+ },
+ {
+  "name": "the skill names a file that is not there",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "`docs/DESIGN/screen.css`",
+  "replace": "`docs/DESIGN/screens.css`",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "docs/DESIGN/screens.css does not exist"
+ },
+ {
+  "name": "the reference names a file that is not there",
+  "file": ".claude/skills/design/references/captures.md",
+  "find": "./scripts/serve-docs.sh",
+  "replace": "./scripts/serve-doc.sh",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "scripts/serve-doc.sh does not exist"
+ },
+ {
+  "name": "the pointer to the capture recipes is dropped",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": " Capture commands are in `references/captures.md`.",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "the skill points to the capture recipes"
+ },
+ {
+  "name": "the Gotchas heading is dropped",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "## Gotchas\n",
+  "replace": "## Notes\n",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "Gotchas section"
+ },
+ {
+  "name": "the description no longer says when",
+  "file": ".claude/skills/design/SKILL.md",
+  "find": "description: Use when a change",
+  "replace": "description: For when a change",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 -B run_tests.py -p 'test_poly314*.py' 2>&1"
+  ],
+  "must_match": "description says when"
+ }
+]
