@@ -1,0 +1,11 @@
+plant_fault.py on c0f3fde10e2b (this commit adds only this file), 2027-01-01T00:29Z
+CAUGHT    the backfill ignores the retired list
+CAUGHT    the backfill reads comment lines as roles
+CAUGHT    the project's retired role is dropped from the list
+CAUGHT    the broker gets a worktree tool back
+CAUGHT    the broker is told to message a teammate
+CAUGHT    the broker names a deleted skill
+CAUGHT    a hook comment names a deleted skill
+CAUGHT    a script comment names a deleted skill
+CAUGHT    the broker loses its one rule
+9 of 9 caught
