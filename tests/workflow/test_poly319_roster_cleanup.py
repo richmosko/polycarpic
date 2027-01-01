@@ -5,7 +5,7 @@ import unittest
 
 from workflow_helpers import REPO_ROOT
 
-RETIRED = ("start-feature", "finish-feature", "merge-pr")
+RETIRED = ("start-feature", "finish-feature", "merge-pr", "/drive")
 CODE_GLOBS = ("scripts/cairn/*.py", "scripts/cairn/cairnlib/*.py", ".claude/hooks/*.py", "infra/ci/*.mjs", "infra/ci/*.sh", "scripts/*.sh")
 
 
@@ -13,26 +13,53 @@ def settings() -> dict:
     return json.loads((REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
 
 
-class TeamModeOff(unittest.TestCase):
-    def test_settings_hold_no_team_key(self) -> None:
-        s = settings()
-        self.assertNotIn("teammateMode", s, "teammateMode")
-        self.assertNotIn("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", s.get("env", {}), "agent teams env")
-        self.assertNotIn("worktree", s, "worktree key")
+KEPT_HOOKS = ("test_run_guard.py", "test_run_record.py", "message_cap.py", "check_lead_not_in_worktree.py", "otel_receiver.py")
 
-    def test_no_hook_line_waits_for_a_worktree_entry(self) -> None:
-        for event, groups in settings().get("hooks", {}).items():
-            for group in groups:
-                with self.subTest(event=event, matcher=group.get("matcher")):
-                    self.assertNotRegex(group.get("matcher") or "", r"EnterWorktree|ExitWorktree", "worktree matcher")
-                    for hook in group.get("hooks", []):
-                        self.assertNotIn("worktree_identity", hook.get("command", ""), "identity hook line")
+
+def team_leftovers(s: dict) -> list:
+    """What in a settings object still belongs to team mode."""
+    found = [k for k in ("teammateMode", "worktree") if k in s]
+    if "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS" in s.get("env", {}):
+        found.append("env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS")
+    for event, groups in s.get("hooks", {}).items():
+        for group in groups:
+            if re.search(r"EnterWorktree|ExitWorktree", group.get("matcher") or ""):
+                found.append(f"{event} matcher {group.get('matcher')}")
+            if any("worktree_identity" in h.get("command", "") for h in group.get("hooks", [])):
+                found.append(f"{event} runs worktree_identity")
+    return found
+
+
+def missing_hooks(s: dict) -> list:
+    text = json.dumps(s.get("hooks", {}))
+    return [name for name in KEPT_HOOKS if name not in text]
+
+
+class TeamModeOff(unittest.TestCase):
+    def test_settings_hold_nothing_of_team_mode(self) -> None:
+        self.assertEqual(team_leftovers(settings()), [], "team mode leftovers")
 
     def test_the_hooks_the_loop_uses_are_still_wired(self) -> None:
-        # a careless settings edit that drops a whole event would pass the two tests above
-        text = json.dumps(settings().get("hooks", {}))
-        for needed in ("test_run_guard.py", "test_run_record.py", "message_cap.py", "check_lead_not_in_worktree.py", "otel_receiver.py"):
-            self.assertIn(needed, text, f"kept hook: {needed}")
+        # a settings edit that dropped a whole event would pass the test above
+        self.assertEqual(missing_hooks(settings()), [], "kept hooks")
+
+    def test_each_check_bites_on_a_planted_settings_object(self) -> None:
+        # settings.json is the Principal's file and is never planted in: the faults are planted in copies
+        for label, change in (
+            ("teammateMode", lambda s: s.update(teammateMode="tmux")),
+            ("worktree", lambda s: s.update(worktree={"baseRef": "head"})),
+            ("env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", lambda s: s.setdefault("env", {}).update(CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS="1")),
+            ("PostToolUse matcher EnterWorktree", lambda s: s["hooks"].setdefault("PostToolUse", []).append({"matcher": "EnterWorktree", "hooks": []})),
+            ("PostToolUse runs worktree_identity", lambda s: s["hooks"].setdefault("PostToolUse", []).append({"matcher": "X", "hooks": [{"command": "python3 worktree_identity.py"}]})),
+        ):
+            with self.subTest(label):
+                copy = json.loads(json.dumps(settings()))
+                change(copy)
+                self.assertEqual(team_leftovers(copy), [label], "planted leftover")
+        for name in KEPT_HOOKS:
+            with self.subTest(name):
+                copy = json.loads(json.dumps(settings()).replace(name, "gone"))
+                self.assertEqual(missing_hooks(copy), [name], "planted missing hook")
 
 
 class RosterLeftovers(unittest.TestCase):
@@ -53,7 +80,7 @@ class RosterLeftovers(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for gone in RETIRED:
                 with self.subTest(path=path.name, gone=gone):
-                    self.assertIsNone(re.search(rf"\b{gone}\b", text), f"{path.name} names {gone}")
+                    self.assertIsNone(re.search(rf"(?<![\w.]){re.escape(gone)}\b", text), f"{path.name} names {gone}")
 
     def test_the_script_with_no_caller_is_gone(self) -> None:
         self.assertFalse((REPO_ROOT / "scripts" / "cairn" / "check_feature_branch_invariant.py").exists(), "invariant script")

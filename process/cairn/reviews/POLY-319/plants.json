@@ -12,10 +12,10 @@
   ]
  },
  {
-  "name": "the backfill reads comment lines as roles",
+  "name": "the backfill reads comment text as roles",
   "file": "scripts/cairn/backfill_tokens.py",
-  "find": "            if line and not line.startswith(\"#\"):",
-  "replace": "            if line:",
+  "find": "            line = line.split(\"#\", 1)[0].strip()",
+  "replace": "            line = line.strip()",
   "must_match": "retired role in roster",
   "test": [
    "sh",
@@ -105,6 +105,66 @@
    "sh",
    "-c",
    "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the backfill keeps the spaces around a name",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "line.split(\"#\", 1)[0].strip()",
+  "replace": "line.split(\"#\", 1)[0]",
+  "must_match": "retired role in roster",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_backfill_tokens.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the settings check no longer looks for teammateMode",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "for k in (\"teammateMode\", \"worktree\") if k in s]",
+  "replace": "for k in (\"worktree\",) if k in s]",
+  "must_match": "planted leftover",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the settings check no longer looks at hook matchers",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "if re.search(r\"EnterWorktree|ExitWorktree\", group.get(\"matcher\") or \"\"):",
+  "replace": "if False:",
+  "must_match": "planted leftover",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the kept-hooks check finds nothing missing",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "return [name for name in KEPT_HOOKS if name not in text]",
+  "replace": "return []",
+  "must_match": "planted missing hook",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a script names the drive skill",
+  "file": "scripts/cairn/ingest_ci_runs.py",
+  "find": "Run by `work-issue`'s `metrics_sync.sh`",
+  "replace": "Run by `/drive`",
+  "must_match": "ingest_ci_runs.py names /drive",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
   ]
  }
 ]

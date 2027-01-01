@@ -1720,8 +1720,8 @@ class RetiredRosterNamesTests(unittest.TestCase):
         return root
 
     def test_a_retired_role_is_still_a_roster_name(self):
-        roster = backfill_tokens._roster_names(self._repo("# roles whose agent file is gone\nimplementation-lead\n\n"))
-        self.assertEqual(roster, {"qa-engineer", "implementation-lead"}, "retired role in roster")
+        roster = backfill_tokens._roster_names(self._repo("# roles whose agent file is gone\nimplementation-lead\n\n  old-role  # gone in 2026\n"))
+        self.assertEqual(roster, {"qa-engineer", "implementation-lead", "old-role"}, "retired role in roster")
         self.assertEqual(backfill_tokens._normalize_role("implementation-lead-213", roster), "implementation-lead", "suffixed retired name")
 
     def test_without_the_list_only_the_agent_files_count(self):

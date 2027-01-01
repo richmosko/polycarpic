@@ -1,6 +1,6 @@
 # The tracker's guards with one writer
 
-What each guard does in a loop run by this skill: one author, in the main checkout, on `feature/<id>-<slug>`, with no sub-issue. None is switched off; each still judges a roster agent as before. The push, commit and comment rows are held by `scripts/cairn/tests/test_poly281_single_session_guards.py`; the worktree identity row by `tests/workflow/test_poly224_worktree_identity_hook.py` (`test_lead_has_no_agent_type`, `test_cwd_is_the_main_checkout`).
+What each guard does in a loop run by this skill: one author, in the main checkout, on `feature/<id>-<slug>`, with no sub-issue. The push, commit and comment guards are all on; their rows are held by `scripts/cairn/tests/test_poly281_single_session_guards.py`. The worktree identity hook is the one that is not wired: `tests/workflow/test_poly224_worktree_identity_hook.py` proves the script only.
 
 | Guard | Where | With one writer |
 |---|---|---|

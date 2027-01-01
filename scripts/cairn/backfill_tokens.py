@@ -226,8 +226,8 @@ def _roster_names(repo_root: Path) -> Set[str]:
     retired = agents_dir / "retired-roles.txt"
     if retired.is_file():
         for line in retired.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
+            line = line.split("#", 1)[0].strip()
+            if line:
                 names.add(line)
     return names
 

@@ -1,5 +1,5 @@
-# The SessionStart line that sets extensions.worktreeConfig, which mcp-broker and
-# .claude/hooks/worktree_identity.py depend on. Kept from test_agent_git_identity.py (POLY-283).
+# The SessionStart line that sets extensions.worktreeConfig. Per-worktree git config is read only while it is set,
+# and the metrics folder is a linked worktree. Kept from test_agent_git_identity.py (POLY-283).
 from __future__ import annotations
 
 import json
