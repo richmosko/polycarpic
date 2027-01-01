@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-318 (Workflow text for the one-session loop) merged 2027-01-01 via PR [#323](https://github.com/richmosko/polycarpic/pull/323) — no doc version changed; follow-ups on POLY-319, POLY-317._
-
-- **Next:** POLY-319 (roster notes, memory archive, team mode off).
+- **Feature:** Roster notes placed, team mode off
+- **Issue:** POLY-319 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-319-roster-cleanup`
+- **Started:** 2027-01-01
+- **Goal:** what is left of the roster (notes, team mode, orphaned scripts, the broker's worktree text) is placed or removed.
+- **Status:** In Progress
 
 ## Releases
 
