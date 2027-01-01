@@ -31,8 +31,9 @@ def team_leftovers(s: dict) -> list:
 
 
 def missing_hooks(s: dict) -> list:
-    text = json.dumps(s.get("hooks", {}))
-    return [name for name in KEPT_HOOKS if name not in text]
+    # the script must be run, not only named: a line cut down to its `[ -f <script> ] || exit 0` test does not count
+    commands = [h.get("command", "") for groups in s.get("hooks", {}).values() for g in groups for h in g.get("hooks", [])]
+    return [name for name in KEPT_HOOKS if not any(re.search(rf"python3 [^;|&]*{re.escape(name)}", c) for c in commands)]
 
 
 class TeamModeOff(unittest.TestCase):
@@ -60,6 +61,10 @@ class TeamModeOff(unittest.TestCase):
             with self.subTest(name):
                 copy = json.loads(json.dumps(settings()).replace(name, "gone"))
                 self.assertEqual(missing_hooks(copy), [name], "planted missing hook")
+                # named in a file test but never run
+                cut = json.loads(re.sub(rf"python3 [^;|&]*{re.escape(name)}", "true", json.dumps(settings())))
+                cut["hooks"].setdefault("SessionStart", []).append({"matcher": "*", "hooks": [{"command": f"[ -f {name} ] || exit 0"}]})
+                self.assertEqual(missing_hooks(cut), [name], "hook named but not run")
 
 
 class RosterLeftovers(unittest.TestCase):

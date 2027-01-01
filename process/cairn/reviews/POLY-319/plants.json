@@ -146,8 +146,8 @@
  {
   "name": "the kept-hooks check finds nothing missing",
   "file": "tests/workflow/test_poly319_roster_cleanup.py",
-  "find": "return [name for name in KEPT_HOOKS if name not in text]",
-  "replace": "return []",
+  "find": "    return [name for name in KEPT_HOOKS if not any(",
+  "replace": "    return [] if True else [name for name in KEPT_HOOKS if not any(",
   "must_match": "planted missing hook",
   "test": [
    "sh",
@@ -161,6 +161,18 @@
   "find": "Run by `work-issue`'s `metrics_sync.sh`",
   "replace": "Run by `/drive`",
   "must_match": "ingest_ci_runs.py names /drive",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the kept-hooks check accepts a script that is only named",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "if not any(re.search(rf\"python3 [^;|&]*{re.escape(name)}\", c) for c in commands)]",
+  "replace": "if not any(name in c for c in commands)]",
+  "must_match": "hook named but not run",
   "test": [
    "sh",
    "-c",
