@@ -1705,5 +1705,35 @@ class OtelCutoffTests(unittest.TestCase):
         )
 
 
+class RetiredRosterNamesTests(unittest.TestCase):
+    # POLY-319: a role whose agent file was deleted still names old transcripts' records.
+
+    def _repo(self, retired=None) -> Path:
+        import tempfile
+        root = Path(tempfile.mkdtemp(prefix="poly319-roster-"))
+        self.addCleanup(__import__("shutil").rmtree, root, ignore_errors=True)
+        agents = root / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        (agents / "qa-engineer.md").write_text("---\nname: qa-engineer\n---\n")
+        if retired is not None:
+            (agents / "retired-roles.txt").write_text(retired)
+        return root
+
+    def test_a_retired_role_is_still_a_roster_name(self):
+        roster = backfill_tokens._roster_names(self._repo("# roles whose agent file is gone\nimplementation-lead\n\n"))
+        self.assertEqual(roster, {"qa-engineer", "implementation-lead"}, "retired role in roster")
+        self.assertEqual(backfill_tokens._normalize_role("implementation-lead-213", roster), "implementation-lead", "suffixed retired name")
+
+    def test_without_the_list_only_the_agent_files_count(self):
+        # the control: the same name is unmapped when nothing lists it
+        roster = backfill_tokens._roster_names(self._repo())
+        self.assertEqual(roster, {"qa-engineer"})
+        self.assertNotEqual(backfill_tokens._normalize_role("implementation-lead-213", roster), "implementation-lead")
+
+    def test_the_repository_lists_the_role_this_project_retired(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        self.assertIn("implementation-lead", backfill_tokens._roster_names(repo_root), "the project's retired role")
+
+
 if __name__ == "__main__":
     unittest.main()
