@@ -1,4 +1,4 @@
-plant_fault.py on cd73a4b16622 (the commit after it adds only this file), 2027-01-01T00:37Z
+plant_fault.py on 1e65b78a6ea0 (the commit after it adds only this file), 2027-01-01T00:43Z
 CAUGHT    the backfill ignores the retired list
 CAUGHT    the backfill reads comment text as roles
 CAUGHT    the project's retired role is dropped from the list
@@ -13,4 +13,5 @@ CAUGHT    the settings check no longer looks for teammateMode
 CAUGHT    the settings check no longer looks at hook matchers
 CAUGHT    the kept-hooks check finds nothing missing
 CAUGHT    a script names the drive skill
-14 of 14 caught
+CAUGHT    the kept-hooks check accepts a script that is only named
+15 of 15 caught
