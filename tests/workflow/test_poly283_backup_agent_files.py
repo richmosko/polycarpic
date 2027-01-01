@@ -33,7 +33,9 @@ class BackupAgentFiles(unittest.TestCase):
         text = (AGENTS / "mcp-broker.md").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^name: mcp-broker$")
         self.assertRegex(text, r"(?m)^mcpServers:\n  - claude_ai_Google_Drive$", "broker servers")
-        self.assertGreater(len(text), 10_000, "broker body")
+        # POLY-319 cut the team text; the broker keeps its own rule and its reads
+        self.assertIn("**Never pass raw tool output back to the caller.**", text, "broker rule")
+        self.assertGreater(len(text), 4_000, "broker body")
 
     def test_each_role_file_names_its_one_skill_and_the_skill_exists(self) -> None:
         for name, skill in ROLES.items():

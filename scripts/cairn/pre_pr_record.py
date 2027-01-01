@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""POLY-184 A4: read the record `pnpm pre-pr` leaves, and say whether /finish-feature may skip the cairn Python suite.
+"""POLY-184 A4: read the record `pnpm pre-pr` leaves, and say whether a caller may skip the cairn Python suite. No skill calls it since the roster's finish step went (POLY-319).
 
     python3 scripts/cairn/pre_pr_record.py check --command '<the skill's own command string>'
 

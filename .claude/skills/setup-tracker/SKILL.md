@@ -111,7 +111,7 @@ If **Yes**, ask ONE follow-up via `AskUserQuestion` for the receiver's port:
 Validate a custom answer is a bare integer in a sane ephemeral/user range (1024–65535). Then, from that **single** port answer — never asked or typed twice, which is exactly how PT-81's H3 hazard happened (the receiver's bound port and the exporter's destination configured independently, with nothing checking they agreed):
 
 1. Add `otel_port: <port>` to `process/cairn/config.yml` (the file step 2 already wrote — append this key to it, don't regenerate the whole file).
-2. Merge these five keys into `.claude/settings.json`'s top-level `env` object (additive — it already carries `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`/`CLAUDE_CODE_ENABLE_TODO_TOOLS`; don't replace the object, merge into it):
+2. Merge these five keys into `.claude/settings.json`'s top-level `env` object (additive: it already carries `CLAUDE_CODE_ENABLE_TODO_TOOLS`; don't replace the object, merge into it):
 
    ```json
    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",

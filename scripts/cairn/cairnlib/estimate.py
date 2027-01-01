@@ -166,7 +166,7 @@ def _token_ceiling(
 
 def _parent_flip(repo_root: Path, base: str, ref: str) -> Optional[str]:
     """Addendum 1 (design note @ 85c5fd6 §2): the author date of the
-    OLDEST commit in `<base>..<ref>` -- `/start-feature`'s own "feature
+    OLDEST commit in `<base>..<ref>` -- the issue's own "feature
     started" commit, the same default `loop-stats` uses for `since`.
     `None` when the range is empty (no divergence between `base` and
     `ref` -- e.g. `base` itself resolves to `ref`), which lets `from_ts`

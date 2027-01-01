@@ -75,7 +75,7 @@ export const SKIP = {
     'Job report': 'CI timing record only',
   },
 };
-// The suite step the finish-feature skip binds to (record-format.md): its recorded command is the one pre-pr ran, with the finish tier appended.
+// The suite step the record's skip binds to (record-format.md): its recorded command is the one pre-pr ran, with the finish tier appended.
 const SUITE_STEP = 'Run cairn Python suite';
 // The image job runs only these steps here; any other step of it is refused by name (a push or login step added to the job never runs on this machine).
 const RUN_ONLY = { image: new Set(['Build the image (local, no push)', 'Sign-in route count from the source list (the image check\'s expected value; POLY-186)', 'Built-image check (no package manager, non-root)']) };
@@ -512,7 +512,7 @@ async function main() {
       }
     }
     if (failures.length) console.log(`\npre-pr: ${failures.length} step(s) failed: ${failures.map((f) => `${f.job}: ${f.name}`).join('; ')}`);
-    // POLY-184 A4: the record the /finish-feature skip reads (record-format.md). Written only by a default invocation, on a tree that was clean at the start, when the
+    // POLY-184 A4: the record `scripts/cairn/pre_pr_record.py` reads (record-format.md). Written only by a default invocation, on a tree that was clean at the start, when the
     // cairn Python suite step ran and exited 0 and no earlier step of the cairn job failed; a failed step elsewhere does not stop it (`overall` says red).
     const statusOf = (r) => (r.cls === 'run' ? (results.get(`${r.job}\u0000${r.name}`) ?? 'not-run') : r.cls === 'skip' ? 'skipped' : 'not-run');
     const recSteps = plan.rows.map((r) => ({ job: r.job, name: r.name, command: r.cls === 'run' ? r.run : '', status: statusOf(r) }));

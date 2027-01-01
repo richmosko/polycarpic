@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-check_dist_freshness.py — PT-58: the `/finish-feature` dashboard dist-
-freshness gate.
+check_dist_freshness.py — PT-58: the dashboard dist-freshness gate (CI, and
+`work-issue/references/closing.md` before a pull request).
 
 Follow-up from the architect's PT-54 build-output ruling: committed dist
 accepts staleness as PR discipline. This script hardens that: it answers
 "is scripts/cairn/dashboard/dist/ stale relative to the source it ships?"
-so `/finish-feature` can refuse (or warn loudly) instead of trusting PR
+so the check can refuse (or warn loudly) instead of trusting PR
 discipline alone.
 
 Git-aware, not raw mtime (the architect's own caveat, taken seriously): a
@@ -54,7 +54,7 @@ Stated failure modes, honestly:
   - Assumes COMMITTED state. An uncommitted edit to a source path is
     `stale` (reason `uncommitted-src-changes`) — this tool cannot know
     whether an uncommitted edit is reflected in the committed `dist/`,
-    and `/finish-feature` runs before a PR is opened, so "commit your
+    and the check runs before a PR is opened, so "commit your
     dashboard changes first" is the honest ask at that point in the
     workflow.
   - A `dist/` with NO commit history at all (never built/committed) is
