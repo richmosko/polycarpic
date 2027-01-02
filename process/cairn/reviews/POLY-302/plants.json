@@ -1,0 +1,26 @@
+[
+  {
+    "name": "the receiver never stops itself",
+    "file": "scripts/cairn/otel_receiver.py",
+    "find": "            if not st[\"ever_nonempty\"]:\n                return True\n",
+    "replace": "            if True:\n                return True\n",
+    "must_match": "must exit on its own once the grace period elapses",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_otel_receiver_self_stop*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "a session registered inside the grace does not cancel the stop",
+    "file": "scripts/cairn/otel_receiver.py",
+    "find": "                    print(f\"grace-window cancelled: registry non-empty at {_now_iso()}, session registered, staying up\", file=sys.stderr)\n                st[\"shutdown_deadline\"] = None\n",
+    "replace": "                    print(f\"grace-window cancelled: registry non-empty at {_now_iso()}, session registered, staying up\", file=sys.stderr)\n",
+    "must_match": "expected exactly one grace-window-cancelled log line",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_otel_receiver_self_stop*.py' 2>&1"
+    ]
+  }
+]

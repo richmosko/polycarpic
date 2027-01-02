@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-317 (Cost test writes the live receiver's state) merged 2027-01-02 via PR [#326](https://github.com/richmosko/polycarpic/pull/326) — no doc version changed; follow-ups on POLY-320._
+_None. POLY-302 (Receiver self-stop test: wider margin) merged 2027-01-02 via PR [#327](https://github.com/richmosko/polycarpic/pull/327) — no doc version changed; no follow-ups._
 
-- **Next:** POLY-S has three small issues left: POLY-302, POLY-309, POLY-320.
+- **Next:** POLY-309, then POLY-320 closes POLY-S.
 
 ## Releases
 
