@@ -1,0 +1,3 @@
+plant_fault.py on 68cb7efc281d (the commit after it adds only this file), 2027-01-02T02:54Z
+CAUGHT    own state: the pid file goes to another folder (a safe stand-in for the main checkout's: planting the real fault writes the live receiver's state)
+1 of 1 caught

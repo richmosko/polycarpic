@@ -28,6 +28,24 @@ import otel_receiver
 from test_loopkey import ROSTER, git, make_data_dir, write_issue
 
 
+# the main checkout's folder, also when this file runs from a linked worktree: that is where a stray receiver writes
+REAL_METRICS_DIR = helpers.real_metrics_dir()
+_REAL_STATE_SNAPSHOT = None
+
+
+def setUpModule():
+    # POLY-317: LiveReceiver starts the real script. Its pid file and sessions folder follow the main checkout unless
+    # --pidfile says otherwise, so this file carries the same whole-module guard as the other receiver test files.
+    global _REAL_STATE_SNAPSHOT
+    _REAL_STATE_SNAPSHOT = helpers.snapshot_real_state(
+        REAL_METRICS_DIR / "token-usage.jsonl", REAL_METRICS_DIR / ".receiver.pid", REAL_METRICS_DIR / ".sessions", REAL_METRICS_DIR.parent,
+    )
+
+
+def tearDownModule():
+    helpers.assert_real_state_untouched(_REAL_STATE_SNAPSHOT)
+
+
 def loopkey():
     return importlib.import_module("cairnlib.loopkey")
 
@@ -299,7 +317,9 @@ class LiveReceiver(unittest.TestCase):
             self.port = s.getsockname()[1]
         self.proc = subprocess.Popen(
             [sys.executable, str(SCRIPT_PATH), "--port", str(self.port), "--out-file", str(self.out), "--repo-root", str(root),
-             "--transcripts-dir", str(transcripts), "--flush-interval", "3600"],
+             "--transcripts-dir", str(transcripts), "--flush-interval", "3600",
+             # its own state folder: without --pidfile the pid file and the sessions folder are the main checkout's
+             "--pidfile", str(root / "out" / ".receiver.pid")],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(self.stop)
         deadline = time.time() + 5
@@ -338,6 +358,25 @@ class LiveReceiver(unittest.TestCase):
                 return True
             time.sleep(0.02)
         return False
+
+
+class TheLiveReceiverKeepsItsOwnState(LiveReceiver):
+    def test_its_pid_file_and_sessions_folder_are_under_its_own_root(self):
+        # POLY-317: the module guard tolerates what a live receiver writes itself and, where no receiver runs,
+        # new marker files; this reads the test receiver's own folder, so it holds in CI too
+        import time
+        self.start()
+        own = self.root / "out"
+
+        def text(path):
+            return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+
+        # the pid file is written after the port is bound, so a connect does not mean it is there yet
+        deadline = time.time() + 5
+        while text(own / ".receiver.pid") != str(self.proc.pid) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(text(own / ".receiver.pid"), str(self.proc.pid), "its own pid file")
+        self.assertEqual(text(own / ".sessions" / ".transcripts-dir"), str(self.root / "transcripts"), "its own sessions folder")
 
 
 class TheLiveReceiverAcrossAMerge(LiveReceiver):
