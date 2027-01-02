@@ -1,0 +1,13 @@
+plant_fault.py on 2a1eba042568 (the commit after it adds only this file), 2027-01-02T06:31Z
+CAUGHT    the helper does not ask git for the main checkout
+CAUGHT    a test file derives the real metrics folder itself
+CAUGHT    the pre-PR script names the record again
+CAUGHT    ci_wait takes a run on any head
+CAUGHT    ci_wait watches the oldest run on the head
+CAUGHT    ci_wait never gives up finding a run: the test's own 60 s timeout is the failure
+CAUGHT    ci_wait never gives up on a run that does not end: the test's own 60 s timeout is the failure
+CAUGHT    ci_wait does not see the head move
+CAUGHT    ci_wait calls every ended run green
+CAUGHT    ci_wait takes a closed pull request
+CAUGHT    ci_wait treats a run that is still going as ended
+11 of 11 caught
