@@ -1,0 +1,218 @@
+[
+ {
+  "name": "flag: a link flagged for another reason is flagged again",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "replace": "       WHERE c.state = 'linked'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a link already flagged for another reason keeps its flag' 2>&1"
+  ],
+  "must_match": "\u00d7 a link already flagged for another reason keeps its flag"
+ },
+ {
+  "name": "flag: an unlinked connection is flagged",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "replace": "       WHERE c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'only that member' 2>&1"
+  ],
+  "must_match": "\u00d7 only that member"
+ },
+ {
+  "name": "flag: a seat on any entity counts",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "replace": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'only that member' 2>&1"
+  ],
+  "must_match": "\u00d7 only that member"
+ },
+ {
+  "name": "flag: any member's seat counts for the linker",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "replace": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'removed: the seat change itself' 2>&1"
+  ],
+  "must_match": "\u00d7 removed: the seat change itself"
+ },
+ {
+  "name": "flag: a viewer seat counts",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "replace": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id)\n       ORDER BY c.entity_id, c.id",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'lowered to viewer' 2>&1"
+  ],
+  "must_match": "\u00d7 lowered to viewer"
+ },
+ {
+  "name": "flag: a busy entity fails the call",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "      EXCEPTION WHEN lock_not_available THEN",
+  "replace": "      EXCEPTION WHEN division_by_zero THEN",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'an entity whose write-sequence row is held' 2>&1"
+  ],
+  "must_match": "\u00d7 an entity whose write-sequence row is held"
+ },
+ {
+  "name": "flag: the update overwrites a flag set since the read",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "         WHERE u.id = v_id AND u.entity_id = v_entity AND u.link_health = 'ok';",
+  "replace": "         WHERE u.id = v_id AND u.entity_id = v_entity;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a link already flagged for another reason keeps its flag' 2>&1"
+  ],
+  "must_match": "\u00d7 a link already flagged for another reason keeps its flag"
+ },
+ {
+  "name": "flag: PUBLIC keeps EXECUTE",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "REVOKE EXECUTE ON FUNCTION app.flag_lost_links() FROM PUBLIC;--> statement-breakpoint\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'poly_app cannot call it' 2>&1"
+  ],
+  "must_match": "\u00d7 poly_app cannot call it"
+ },
+ {
+  "name": "writer: every health value is told",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "    IF NEW.link_health NOT IN ('principal_invalid', 'token_expired', 'stale') OR NEW.state <> 'linked'",
+  "replace": "    IF NEW.state <> 'linked'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'back to ok, and to key_unavailable' 2>&1"
+  ],
+  "must_match": "\u00d7 back to ok, and to key_unavailable"
+ },
+ {
+  "name": "writer: a purged entity is told",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "OR NEW.state <> 'linked'\n       OR NOT EXISTS (SELECT 1 FROM public.entity e WHERE e.id = NEW.entity_id AND e.purged_at IS NULL) THEN",
+  "replace": "OR NEW.state <> 'linked' THEN",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a purged entity is told nothing' 2>&1"
+  ],
+  "must_match": "\u00d7 a purged entity is told nothing"
+ },
+ {
+  "name": "writer: viewers are told",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "AS $fn$ SELECT m.user_id FROM public.membership m WHERE m.entity_id = p_entity AND m.role IN ('manager', 'owner') ORDER BY m.user_id $fn$",
+  "replace": "AS $fn$ SELECT m.user_id FROM public.membership m WHERE m.entity_id = p_entity ORDER BY m.user_id $fn$",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'token_expired: one notice for the owner' 2>&1"
+  ],
+  "must_match": "\u00d7 token_expired: one notice for the owner"
+ },
+ {
+  "name": "import: every failed batch is told",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "         ORDER BY b.started_at DESC, b.finished_at DESC NULLS LAST, b.id DESC LIMIT 1) IS NOT DISTINCT FROM 'failed'\n       OR NOT EXISTS",
+  "replace": "         ORDER BY b.started_at DESC, b.finished_at DESC NULLS LAST, b.id DESC LIMIT 1) IS NOT DISTINCT FROM 'never'\n       OR NOT EXISTS",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a second failure in a row is not told again' 2>&1"
+  ],
+  "must_match": "\u00d7 a second failure in a row is not told again"
+ },
+ {
+  "name": "import: a finished batch is told",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "    IF NEW.status <> 'failed' OR (TG_OP = 'UPDATE' AND OLD.status = 'failed') THEN",
+  "replace": "    IF (TG_OP = 'UPDATE' AND OLD.status = 'failed') THEN",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a batch that finishes writes nothing' 2>&1"
+  ],
+  "must_match": "\u00d7 a batch that finishes writes nothing"
+ },
+ {
+  "name": "table: a viewer reads a link row",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "                  AND app.has_role(entity_id, 'manager'))));--> statement-breakpoint",
+  "replace": "                  AND app.has_role(entity_id, 'viewer'))));--> statement-breakpoint",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a viewer reads none' 2>&1"
+  ],
+  "must_match": "\u00d7 a viewer reads none"
+ },
+ {
+  "name": "table: any kind under the prefix is read",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "'import.failed')\n                  AND app.has_role(entity_id, 'manager'))));--> statement-breakpoint",
+  "replace": "'import.failed', 'connection.other', 'import.other', 'connection.linked')\n                  AND app.has_role(entity_id, 'manager'))));--> statement-breakpoint",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a kind under connection. or import.' 2>&1"
+  ],
+  "must_match": "\u00d7 a kind under connection. or import."
+ },
+ {
+  "name": "reader: a viewer reads a link line",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "      AND app.member_role(e.id, n.recipient_user_id) IN ('manager', 'owner')\n",
+  "replace": "",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a manager lowered to viewer stops reading' 2>&1"
+  ],
+  "must_match": "\u00d7 a manager lowered to viewer stops reading"
+ },
+ {
+  "name": "reader: a connection of another entity is read",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "ON c.id::text = n.payload ->> 'connection_id' AND c.entity_id = e.id",
+  "replace": "ON c.id::text = n.payload ->> 'connection_id'",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a notice is about the entity in its column' 2>&1"
+  ],
+  "must_match": "\u00d7 a notice is about the entity in its column"
+ },
+ {
+  "name": "reader: an unread link line is pushed out",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "           n.read_at IS NULL\n",
+  "replace": "           false\n",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'an unread link notice keeps its place' 2>&1"
+  ],
+  "must_match": "\u00d7 an unread link notice keeps its place"
+ }
+]

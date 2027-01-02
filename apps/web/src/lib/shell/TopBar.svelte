@@ -35,6 +35,7 @@
     id="menu-trigger"
     onclick={onmenu}
     aria-label="Open menu"
+    aria-describedby={unread.count > 0 ? 'menu-unread' : undefined}
     aria-haspopup="dialog"
     aria-expanded={menuOpen}
     aria-controls="app-menu"
@@ -42,7 +43,7 @@
   >
     <Icon name="menu" class="size-5" />
     <!-- POLY-193: on a phone the avatar is inside the menu, so the closed button carries a dot, with no number. -->
-    {#if unread.count > 0}<span data-testid="unread-dot" aria-hidden="true" class="bg-primary ring-background absolute top-2 right-2 size-2 rounded-full ring-2"></span><span class="sr-only">Unread notifications</span>{/if}
+    {#if unread.count > 0}<span data-testid="unread-dot" aria-hidden="true" class="bg-primary ring-background absolute top-2 right-2 size-2 rounded-full ring-2"></span><span id="menu-unread" hidden>Unread notifications</span>{/if}
   </button>
   <nav aria-label="Breadcrumb" class="flex-auto shrink-0 max-md:order-3 max-md:px-1 {onsearch ? 'max-md:basis-[calc(100%-54px)]' : 'max-md:basis-full'} {crumbTitled ? 'max-md:sr-only' : ''}">
     <ol class="flex items-center gap-2 text-sm">

@@ -80,10 +80,9 @@ CREATE FUNCTION app.flag_lost_links() RETURNS integer
        ORDER BY c.entity_id, c.id
     LOOP
       BEGIN
-        UPDATE public.provider_connection c SET link_health = 'principal_invalid'
-         WHERE c.id = v_id AND c.entity_id = v_entity AND c.state = 'linked' AND c.link_health = 'ok'
-           AND NOT EXISTS (SELECT 1 FROM public.membership m
-                            WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'));
+        -- The row is matched again on its health only: a flag set since the read above is never overwritten.
+        UPDATE public.provider_connection u SET link_health = 'principal_invalid'
+         WHERE u.id = v_id AND u.entity_id = v_entity AND u.link_health = 'ok';
         GET DIAGNOSTICS v_rows = ROW_COUNT;
         v_n := v_n + v_rows;
       EXCEPTION WHEN lock_not_available THEN
@@ -277,7 +276,7 @@ REVOKE EXECUTE ON FUNCTION app.my_notices() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.my_notices() TO poly_app;--> statement-breakpoint
 
 SET ROLE poly_owner;--> statement-breakpoint
--- _96_: after the seat notice (_95_). _52_: after the state audit (_51_).
+-- _52_: after the state audit (_51_).
 CREATE TRIGGER provider_connection_52_note_health AFTER UPDATE OF link_health ON public.provider_connection
   FOR EACH ROW WHEN (OLD.link_health IS DISTINCT FROM NEW.link_health) EXECUTE FUNCTION app.note_link_health();--> statement-breakpoint
 CREATE TRIGGER import_batch_60_note_failed AFTER INSERT OR UPDATE OF status ON public.import_batch

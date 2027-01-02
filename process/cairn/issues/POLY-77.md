@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-18
+updated: 2027-01-02
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -127,3 +127,7 @@ From POLY-196 (parser sandbox), for real parsers:
 - A provider transaction id repeated within one answer refuses the batch (`row_duplicate`). Banks are known to reuse OFX ids: check this rule before an OFX parser ships.
 - Import-file uploads are capped at 8 MiB.
 - seceng follow-ups: an unknown refusal code mid-stream fails as `row_shape`, not `answer_invalid`; the policy self-check does not stop a policy edit adding keys such as `pid` to a noNetwork service.
+
+### @team-lead — 2027-01-02
+
+From POLY-193: the link notices are written by a trigger on `provider_connection.link_health`, whoever sets it, so this issue only has to set `token_expired` and `stale`. Two things it must make true: (1) the stale notice reads "imports keep trying on their own", but `app.job_targets` polls only `link_health = 'ok'`: a stale link must stay in the poll, and return to `ok` when data arrives; (2) `token_expired` tells the members to unlink and connect again, so set it only when the provider says the grant is dead, not on a passing failure.
