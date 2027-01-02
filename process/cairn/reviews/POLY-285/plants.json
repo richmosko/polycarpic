@@ -220,7 +220,7 @@
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
     "find": "\"--tools\", \",\".join(TOOLS),\n            ",
     "replace": "",
-    "must_match": "is not in list",
+    "must_match": "ValueError",
     "test": [
       "sh",
       "-c",

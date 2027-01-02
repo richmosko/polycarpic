@@ -462,7 +462,16 @@ class SkillTriggerTests(unittest.TestCase):
     def test_a_probe_that_cannot_run_or_times_out_gives_no_result(self):
         m = triggers_mod()
         self.assertEqual(m.headless("p", binary="/nonexistent/claude"), "", "a missing binary")
-        self.assertEqual(m.headless("p", binary="sleep", timeout=0.2), "", "a timeout")
+        with tempfile.TemporaryDirectory() as d:
+            # a stand-in that prints a whole stream and then hangs: only the timeout can end it
+            slow = Path(d) / "slow"
+            slow.write_text("#!/bin/sh\necho '{\"type\": \"result\"}'\nexec sleep 30\n")
+            slow.chmod(0o755)
+            self.assertEqual(m.headless("p", binary=str(slow), timeout=1), "", "a timeout")
+            quick = Path(d) / "quick"
+            quick.write_text("#!/bin/sh\necho '{\"type\": \"result\"}'\n")
+            quick.chmod(0o755)
+            self.assertTrue(m.finished(m.headless("p", binary=str(quick), timeout=30)), "a run that ends is read")
         rows, code = m.check({"testing": ["p"]}, lambda phrase: m.headless(phrase, binary="/nonexistent/claude"))
         self.assertEqual((rows[0]["verdict"], code), ("NO RESULT", 2))
 
