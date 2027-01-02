@@ -372,12 +372,13 @@ def result(n: int = 1, error: bool = False) -> str:
     return json.dumps({"type": "user", "message": {"content": [block, {"type": "text", "text": "Base directory for this skill"}]}})
 
 
-def stream(*skills: str, end: str = "success") -> str:
+def stream(*skills: str, end: str = "success", error: bool | None = None) -> str:
     # the line shapes are those of a recorded headless run (2027-01-01): tool_use with an id, its tool_result in a user line
     lines = [json.dumps({"type": "system", "subtype": "init"})]
     for n, s in enumerate(skills):
         lines += [call(s, n), result(n)]
-    lines.append(json.dumps({"type": "result", "subtype": end, "is_error": False, "num_turns": 2}))
+    # a recorded turn-cap end carries is_error true (2027-01-02)
+    lines.append(json.dumps({"type": "result", "subtype": end, "is_error": end != "success" if error is None else error, "num_turns": 2}))
     return "\n".join(lines)
 
 
@@ -456,12 +457,16 @@ class SkillTriggerTests(unittest.TestCase):
         self.assertEqual(m.loaded_skills("\n".join([call("testing"), result(error=True)])), [], "a refused call")
         self.assertEqual(m.loaded_skills(call("testing")), [], "a call with no result")
         self.assertEqual(m.loaded_skills("\n".join([call("testing", 1), result(2)])), [], "another call's result")
+        no_id = json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "testing"}}]}})
+        no_ref = json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "content": "x"}]}})
+        self.assertEqual(m.loaded_skills("\n".join([no_id, no_ref])), [], "a call and a result with no id do not pair")
 
     def test_a_run_that_did_not_finish_is_not_a_verdict(self):
         m = triggers_mod()
         self.assertTrue(m.finished(stream("testing")), "a run that ended")
         self.assertTrue(m.finished(stream(end="error_max_turns")), "a turn cap is still an end")
         self.assertFalse(m.finished(stream(end="error_during_execution")), "an error end is a harness fault")
+        self.assertFalse(m.finished(stream(end="success", error=True)), "a success marked as an error is a harness fault")
         self.assertFalse(m.finished(json.dumps({"type": "system", "subtype": "init"})), "no result line")
         self.assertFalse(m.finished(""), "empty output")
 

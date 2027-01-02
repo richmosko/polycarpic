@@ -53,18 +53,20 @@ def loaded_skills(text):
                 skill = inp.get("skill") if isinstance(inp, dict) else None
                 if isinstance(skill, str):
                     calls.append((c.get("id"), skill))
-            elif d.get("type") == "user" and c.get("type") == "tool_result" and not c.get("is_error"):
-                good.add(c.get("tool_use_id"))
-    return [skill for call_id, skill in calls if call_id is not None and call_id in good]
-
-
-ENDS = ("success", "error_max_turns")
+            elif d.get("type") == "user" and c.get("type") == "tool_result" and not c.get("is_error") and c.get("tool_use_id"):
+                good.add(c["tool_use_id"])
+    return [skill for call_id, skill in calls if call_id in good]
 
 
 def finished(text):
-    """True when the session ended the way a probe ends: its result line says success or the turn cap.
-    No result line, or one for an API or sign-in error, is a harness fault and never a verdict."""
-    return any(d.get("type") == "result" and d.get("subtype") in ENDS for d in _lines(text))
+    """True when the session ended the way a probe ends: the turn cap (which the CLI marks is_error), or a
+    success that is not an error. No result line, or an error end such as an API or sign-in failure, is a
+    harness fault and never a verdict."""
+    for d in _lines(text):
+        if d.get("type") == "result":
+            if d.get("subtype") == "error_max_turns" or (d.get("subtype") == "success" and not d.get("is_error")):
+                return True
+    return False
 
 
 def check(phrases, run):

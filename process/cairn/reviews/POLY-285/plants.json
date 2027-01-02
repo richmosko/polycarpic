@@ -278,8 +278,8 @@
   {
     "name": "stream: a refused skill call counts",
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
-    "find": " and not c.get(\"is_error\"):",
-    "replace": ":",
+    "find": " and not c.get(\"is_error\") and c.get(\"tool_use_id\"):",
+    "replace": " and c.get(\"tool_use_id\"):",
     "must_match": "a refused call",
     "test": [
       "sh",
@@ -290,7 +290,7 @@
   {
     "name": "stream: the result is not read at all",
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
-    "find": "if call_id is not None and call_id in good]",
+    "find": "if call_id in good]",
     "replace": "if call_id is not None]",
     "must_match": "a refused call",
     "test": [
@@ -302,8 +302,8 @@
   {
     "name": "stream: any result line is an end",
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
-    "find": "d.get(\"type\") == \"result\" and d.get(\"subtype\") in ENDS",
-    "replace": "d.get(\"type\") == \"result\"",
+    "find": "            if d.get(\"subtype\") == \"error_max_turns\" or (d.get(\"subtype\") == \"success\" and not d.get(\"is_error\")):\n                return True",
+    "replace": "            return True",
     "must_match": "an error end is a harness fault",
     "test": [
       "sh",
@@ -314,8 +314,8 @@
   {
     "name": "stream: nothing ever finished",
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
-    "find": "return any(d.get(\"type\") == \"result\"",
-    "replace": "return False and any(d.get(\"type\") == \"result\"",
+    "find": "                return True\n    return False\n\n\ndef check(",
+    "replace": "                return False\n    return False\n\n\ndef check(",
     "must_match": "a run that ended",
     "test": [
       "sh",
@@ -437,6 +437,42 @@
     "find": "cwd=ROOT, timeout=timeout",
     "replace": "cwd=scratch, timeout=timeout",
     "must_match": "a probe runs in the checkout",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: a success marked as an error is an end",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": " and not d.get(\"is_error\")):\n                return True",
+    "replace": "):\n                return True",
+    "must_match": "a success marked as an error is a harness fault",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: the turn cap is not an end",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "d.get(\"subtype\") == \"error_max_turns\" or ",
+    "replace": "",
+    "must_match": "a turn cap is still an end",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: a call and a result with no id pair",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": " and c.get(\"tool_use_id\"):\n                good.add(c[\"tool_use_id\"])",
+    "replace": ":\n                good.add(c.get(\"tool_use_id\"))",
+    "must_match": "a call and a result with no id do not pair",
     "test": [
       "sh",
       "-c",
