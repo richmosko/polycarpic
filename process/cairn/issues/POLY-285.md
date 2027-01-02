@@ -1,14 +1,14 @@
 ---
 id: POLY-285
 title: Guardrails: size budgets, skill-use log, trigger checks
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: [POLY-283]
 assignee: team-lead
 labels: [workflow, skills]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/325
 created: 2026-12-25
 updated: 2027-01-01
 ---
@@ -18,9 +18,9 @@ Stop the surface growing back, and find skills that do not load.
 **Effort:** M.
 
 ## Acceptance criteria
-- [ ] CI fails when CLAUDE.md, a `SKILL.md` or STATE.md passes its size budget.
-- [ ] A hook logs each skill use; the hook's settings line is the Principal's commit.
-- [ ] A check runs each skill's trigger phrases and reports a skill that does not load.
+- [x] CI fails when CLAUDE.md, a `SKILL.md` or STATE.md passes its size budget. — tests/workflow/test_poly318_workflow_text.py: test_each_file_is_within_its_budget, with tests/workflow/test_cairn_test_boundary.py: test_still_relevant_paths_give_run_true (CLAUDE.md alone runs the job); tests/workflow/test_skill_hooks.py: test_every_skill_file_is_within_the_budget; tests/workflow/test_state_releases_bound.py: test_the_file_is_within_its_budget
+- [x] A hook logs each skill use; the hook's settings line is the Principal's commit. — tests/workflow/test_skill_hooks.py: test_a_skill_call_appends_one_line, test_both_skill_hooks_are_wired_to_their_tools, test_the_wiring_check_bites_on_planted_settings; commit 9f44af931
+- [x] A check runs each skill's trigger phrases and reports a skill that does not load. — tests/workflow/test_skill_hooks.py: SkillTriggerTests (12 tests); `process/cairn/reviews/POLY-285/triggers-run.md`
 
 ## Comments
 
@@ -45,3 +45,7 @@ Decisions:
 - A skill that does not load in the recorded run gets its description fixed here only when it is one the loop relies on (those in `skill_paths.json`, `work-issue`, `risk-review`, `security-read`, `verify`); others are reported.
 
 Estimate: 120 minutes, about $25 (the trigger run about $5 of it).
+
+### @team-lead — 2027-01-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/325. Closes when it merges. Review: five reads, one blocking finding fixed, nothing open at 589f9c73de4f. The plan named a new test file and a Skill-only probe; the tests went into the existing files for their subjects (the testing skill's rule) and the probe has read-only file tools too, because a session told not to start loads no skill.
