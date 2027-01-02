@@ -6,7 +6,8 @@
 //   - One session per database for the whole file: a SET ROLE, SET or temp table outlives the call and reaches every later statement
 //     of the file. A call returns its LAST statement's rows, so a read is the last statement of its call and the role ends in a finally:
 //     `try { must('SET ROLE r; SELECT ...', db) } finally { must('RESET ROLE', db) }`. A trailing `; RESET ROLE` in the same call
-//     returns no rows. Writes whose rows are not read may use `BEGIN; SET LOCAL ROLE r; ...; COMMIT;` in one call. helpers/pg.ts
+//     returns no rows. Writes whose rows are not read may use `BEGIN; SET LOCAL ROLE r; ...; COMMIT;` in one call; a statement that
+//     fails there skips the COMMIT, and every later call on that database fails with 25P02 until a ROLLBACK. helpers/pg.ts
 //     `must` starts a fresh psql per call, so a SET ROLE there ends with the call.
 //   - The caller blocks the event loop until the reply (Atomics.wait). A statement that waits on a lock held by an open transaction of
 //     the same test (a pg.Client in this thread) never returns: that transaction cannot commit while the loop is blocked, and the call

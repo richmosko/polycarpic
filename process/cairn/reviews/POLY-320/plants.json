@@ -1,0 +1,134 @@
+[
+  {
+    "name": "the helper does not ask git for the main checkout",
+    "file": "scripts/cairn/tests/helpers.py",
+    "find": "        root = _resolve_worktree_main_checkout(root) or root\n",
+    "replace": "        root = root\n",
+    "must_match": "from a linked worktree the folder is the main checkout's",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_worktree_metrics_path_resolution*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "a test file derives the real metrics folder itself",
+    "file": "scripts/cairn/tests/test_receiver_flush_drop.py",
+    "find": "REAL_METRICS_DIR = helpers.real_metrics_dir()",
+    "replace": "REAL_METRICS_DIR = helpers.TESTS_DIR.parent.parent.parent / \"process\" / \"cairn\" / \"metrics\"",
+    "must_match": "derive the real metrics folder themselves",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_worktree_metrics_path_resolution*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "the pre-PR script names the record again",
+    "file": "infra/ci/pre-pr.mjs",
+    "find": "const IMAGE_BUILD_STEP = 'Build the image (local, no push)';\n",
+    "replace": "const IMAGE_BUILD_STEP = 'Build the image (local, no push)';\nconst RECORD = 'pre-pr-record.json';\n",
+    "must_match": "record still named",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly319_roster_cleanup 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait takes a run on any head",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "if r.get(\"headSha\") == head]",
+    "replace": "if True]",
+    "must_match": "other head: ",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait watches the oldest run on the head",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "return max(ids) if ids else None",
+    "replace": "return min(ids) if ids else None",
+    "must_match": "a rerun on the same head is the newest",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait never gives up finding a run: the test's own 60 s timeout is the failure",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "        if time.monotonic() - started >= FIND_SECONDS:\n",
+    "replace": "        if False:\n",
+    "must_match": "TimeoutExpired",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait never gives up on a run that does not end: the test's own 60 s timeout is the failure",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "        if time.monotonic() - started >= RUN_SECONDS:\n",
+    "replace": "        if False:\n",
+    "must_match": "TimeoutExpired",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait does not see the head move",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "    if now != head:\n",
+    "replace": "    if False:\n",
+    "must_match": "moved head: ",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait calls every ended run green",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "return (\"green\" if view.get(\"conclusion\") == \"success\" else \"red\"), lines",
+    "replace": "return \"green\", lines",
+    "must_match": "failed run: ",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait takes a closed pull request",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "    if pr.get(\"state\") != \"OPEN\":\n",
+    "replace": "    if False:\n",
+    "must_match": "closed: ",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait treats a run that is still going as ended",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "        if view.get(\"status\") == \"completed\":\n",
+    "replace": "        if True:\n",
+    "must_match": "polls until the run has ended",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  }
+]
