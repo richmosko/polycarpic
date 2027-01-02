@@ -73,7 +73,7 @@ python3 -I .claude/skills/work-issue/scripts/risk.py
 3. `pnpm pre-pr` on the committed head, then `git push origin HEAD`. A change under `scripts/cairn/dashboard/` has three more checks first: `references/closing.md`.
 4. `gh pr create --head <branch>` with the body from `assets/pr-body.md`.
 5. **The closing commit, before the CI run that counts:** `scripts/cairn/cairn set <ID> status=done pr=<url>`, a comment with the PR link, and `## Active Feature` in STATE set to `_None. <ID> (<title>) merged <date> via PR [#n](<url>) — <doc versions>; follow-ups on <IDs>._` with one `- **Next:**` line. `scripts/cairn/cairn check` must print `ok`. Commit, push.
-6. Wait for the checks on that head: `gh pr checks <n> --watch --interval 60`, in the background. A red run: read every failing step before naming a cause, fix, push. The same test red twice is a class of fault, not bad luck.
+6. Wait for the checks on that head: `python3 -I .claude/skills/work-issue/scripts/ci_wait.py <n>`, in the background. It waits for the run on the pushed head and answers `green`, `red` or `refused`. A red run: read every failing step before naming a cause, fix, push. The same test red twice is a class of fault, not bad luck.
 
 ## 6. Merge
 
@@ -137,7 +137,7 @@ What each push, commit and tracker guard does with one writer, and the one check
 - An `rm` on a path built from bare variables (`rm -f $O/$f.png`) is stopped by the harness. Write each variable as `"${O:?}"`, or use a literal path. (POLY-301)
 - zsh does not split an unquoted variable into words, and a `grep` that finds nothing ends an `&&` chain: run checks as separate commands.
 - In the main checkout, a vitest path filter also sweeps `.claude/worktrees/`: add `--exclude '.claude/**'`.
-- `gh pr checks --watch` started within half a minute of a push can exit at once with "no checks reported". Read that it printed rows before trusting its exit.
+- `gh pr checks --watch` started just after a push exits at once with "no checks reported": never hand-type it. (enforced: `ci_wait.py`, POLY-320)
 - `cairn new` leaves an empty criteria line in the new file. Remove it when writing the body.
 - Run `pnpm pre-pr` before the review, not after it: a guard under `tests/layers` can refuse a design the reviewer has already passed.
 - Issues grouped on one branch share its worst risk and its slowest decision. Group only issues that touch the same files.
@@ -151,3 +151,4 @@ What each push, commit and tracker guard does with one writer, and the one check
 - A fix to a bug in an inline expression: grep for that expression's shape elsewhere before calling it done. A collapse into a helper is checked by the old shape having no hits, not by the helper existing. (WORKFLOW, moved by POLY-318)
 - A change that tightens what a check accepts (a new lint, a narrower list of values): grep the texts that write those values (`.claude/skills/`, `process/WORKFLOW.md`) for values the new check refuses. (WORKFLOW, moved by POLY-318)
 - Doc text about a measurement is written after the measurement lands. (WORKFLOW, moved by POLY-318)
+- Before deleting a test file, list its cases: those not about the thing removed move to a file that stays. And read the last lines of `pnpm pre-pr`, not only its failed-steps line. (POLY-320: 20 image-step cases went with the record's, and a `ReferenceError` after the steps went unseen through two runs.)

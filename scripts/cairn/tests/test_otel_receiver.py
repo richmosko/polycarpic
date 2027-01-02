@@ -98,7 +98,7 @@ FIXTURES = helpers.FIXTURES_DIR / "otlp"
 # and the exact shape (--out-file passed everywhere, never the
 # unspecified default) that also looked safe on test_otel_receiver_
 # self_stop.py before PT-90 caught it.
-REAL_METRICS_DIR = helpers.TESTS_DIR.parent.parent.parent / "process" / "cairn" / "metrics"
+REAL_METRICS_DIR = helpers.real_metrics_dir()
 REAL_TOKEN_USAGE_PATH = REAL_METRICS_DIR / "token-usage.jsonl"
 REAL_RECEIVER_PIDFILE = REAL_METRICS_DIR / ".receiver.pid"
 REAL_SESSIONS_DIR = REAL_METRICS_DIR / ".sessions"

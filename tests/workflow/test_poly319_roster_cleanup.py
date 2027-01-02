@@ -91,6 +91,15 @@ class RosterLeftovers(unittest.TestCase):
         self.assertFalse((REPO_ROOT / "scripts" / "cairn" / "check_feature_branch_invariant.py").exists(), "invariant script")
         self.assertFalse((REPO_ROOT / "scripts" / "cairn" / "tests" / "test_feature_branch_invariant.py").exists(), "invariant test")
 
+    def test_the_pre_pr_record_is_gone_with_its_writer_and_its_description(self) -> None:
+        # POLY-320: nothing read the record after the finish-feature skill went; a writer left behind would describe a skip nobody takes
+        for rel in ("scripts/cairn/pre_pr_record.py", "scripts/cairn/tests/test_pre_pr_record.py", "tests/ci/pre-pr-record.test.ts"):
+            self.assertFalse((REPO_ROOT / rel).exists(), f"record file {rel}")
+        files = sorted({p for g in CODE_GLOBS for p in REPO_ROOT.glob(g)} | {REPO_ROOT / "docs" / "INFRA" / "index.html"})
+        self.assertIn(REPO_ROOT / "infra" / "ci" / "pre-pr.mjs", files, "control: the old writer is scanned")
+        named = [p.name for p in files if re.search(r"pre[-_]pr[-_]record", p.read_text(encoding="utf-8"))]
+        self.assertEqual(named, [], "record still named")
+
 
 if __name__ == "__main__":
     unittest.main()

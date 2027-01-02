@@ -74,7 +74,7 @@ import cairn
 from test_flow_throughput import make_flow_git_repo, _write_issue as _flow_write_issue, _commit_at as _flow_commit_at  # noqa: E402
 
 REPO_ROOT = helpers.CAIRN_DIR.parent.parent
-REAL_TOKEN_USAGE_PATH = REPO_ROOT / "process" / "cairn" / "metrics" / "token-usage.jsonl"
+REAL_TOKEN_USAGE_PATH = helpers.real_metrics_dir() / "token-usage.jsonl"
 
 
 def _call_build_tokens_payload(data_dir: Path, prices: Optional[dict] = None):

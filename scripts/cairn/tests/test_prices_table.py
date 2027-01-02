@@ -109,7 +109,7 @@ class RealPriceTableTests(unittest.TestCase):
             )
 
     def test_every_model_present_in_the_real_committed_token_usage_has_rates(self):
-        token_usage_path = helpers.CAIRN_DIR.parent.parent / "process" / "cairn" / "metrics" / "token-usage.jsonl"
+        token_usage_path = helpers.real_metrics_dir() / "token-usage.jsonl"
         if not token_usage_path.is_file():
             self.skipTest("no committed process/cairn/metrics/token-usage.jsonl to check against")
         prices = _call_load_prices(REAL_PRICES_PATH)
