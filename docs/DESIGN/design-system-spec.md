@@ -1707,6 +1707,17 @@ Each is a `.notice` row: icon, a bold first sentence that says what happened, de
 
 Approve, Decline, Force removal and Confirm each pass through Confirm it's you. Pending requests, an invitee's email included, are shown to owners only.
 
+**Links and imports.** Told to the entity's owners and managers, never to viewers. Each line carries the warning mark (`alert`), a bold first sentence that names the provider and the entity, and one action, **Open Connections**, which opens Connections on that entity. No member is named. Meta: "Connection · <date>", or "Import failed · <date>". Drawn in `entities-access.html#notices-links`.
+
+| Notice | Text |
+|---|---|
+| The linking member lost the seat | "**Chase stopped importing into Family Trust.** The member who linked it is no longer a manager or owner of Family Trust. Unlink it and connect again; what is already imported stays." |
+| Sign-in expired | "**Chase sign-in expired.** Nothing new is imported into Family Trust until it is connected again. Unlink it and connect again; what is already imported stays." |
+| No new data | "**No new data from Fidelity for Family Trust since Dec 3.** It may be a delay at the provider; imports keep trying on their own." Without a finished import the first sentence ends at the entity's name. It asks for no action. |
+| An import failed | "**An import from Fidelity into Family Trust failed.** Nothing was imported from that sync." Told once; a failure that follows a failure is not told again until an import has finished. |
+
+**Unread count.** A pill in `--primary` on the avatar, in the expanded sidebar and the rail alike, and at the end of the Notifications row of the avatar menu: the number of unread notices among the twenty the panel lists, "9+" above nine, nothing at zero. An open invitation or offer is not counted. At phone width the avatar is inside the menu, so the closed menu button carries a dot with no number. Opening the panel spends the count. Drawn in `entities-access.html#unread-badge` and `phone-shell.html#unread`, `#menu-unread`, `#menu-avatar-unread`.
+
 Two emails go to the account's address, outside Notifications:
 
 | Email | When | Subject | Body line |
@@ -1959,7 +1970,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 
 | Screen | File | Shell | Shown open as reference |
 |---|---|---|---|
-| Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#more-open`, `#drill-down` |
+| Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#more-open`, `#drill-down`, `#unread`, `#menu-unread`, `#menu-avatar-unread` |
 | Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; page forms `#book`, `#rows` (every kind of account row: last fed, stale, no history, added by hand; sparklines on cash and card rows), `#no-accounts`, `#no-entries`; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, For review rows with Review and Post, bulk bar, the review dialog per row (duplicate match, split grid, cross-entity transfer, unmapped and mapped trade), journal-entry modal |
 | Transactions: review and post imported drafts | `import-review.html` | sidebar; phone at 390px; `?dark` for dark | states `#for-review`, `#loading`, `#empty-new`, `#caught-up`, `#selected`, `#selected-mixed`, `#group-over-cap`, `#post-many`, `#post-many-stopped`, `#bulk-result`, `#review-pass`, `#bank-details`, `#rule-override`, `#rule-remove`, `#gate-fail`, `#create-rule`, `#split`, `#out-of-balance`, `#mixed-sides`, `#group`, `#posting`, `#posted`, `#refused`, `#viewer`, `#viewer-dialog`, `#posted-tab`, `#posted-tab-viewer`, and the categories states `#sources`, `#row-post-changed`, `#suggest-bank`, `#suggest-none`, `#account-search`, `#blocked-card`, `#entry-popover` |
@@ -1983,7 +1994,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Tax | `tax.html` | sidebar | Federal tab, danger tier (Q3 installment $200 short), close-due card, income allocated from pass-through entities |
 | Reports | `reports.html` | sidebar | dimmed statement previews, with the estimated-tax line on the Balance Sheet (review only, not shipped) |
 | Entities | `entities.html` | sidebar | nested roll-up map, Included under lists, tax classification, members and cap table (read, editing, history, creation preset, refusals), a two-owner entity (Founder, Pending approval, pending cap-table change, Transfer founder), a former holder, notifications (placement, new member above, approval request, day-7 reminder, declined with Force removal, requester confirm, former holder), confirmations (add to a parent, invite on a multi-owner entity, force removal, transfer founder), the second-step message and Set up multi-factor authentication first on Create entity (step 1 of the set-up dialog) |
-| Entities: members, invitations and offers | `entities-access.html` | sidebar | states `#only-person`, `#new-entity`, `#new-entity-error`, `#setup-first`, `#entities`, `#switcher`, `#row-menu`, `#lower-confirm`, `#lower-confirm-you`, `#lowered`, `#remove-confirm`, `#remove-confirm-you`, `#removed`, `#multi-owner`, `#multi-owner-owner-row`, `#invite`, `#invite-confirm`, `#invite-sent`, `#invite-member`, `#invite-limit`, `#offer-role`, `#offer-owner`, `#pending`, `#withdraw-confirm`, `#offer-withdrawn`, `#notices-owner`, `#member-view`, `#notices-member` |
+| Entities: members, invitations and offers | `entities-access.html` | sidebar | states `#only-person`, `#new-entity`, `#new-entity-error`, `#setup-first`, `#entities`, `#switcher`, `#row-menu`, `#lower-confirm`, `#lower-confirm-you`, `#lowered`, `#remove-confirm`, `#remove-confirm-you`, `#removed`, `#multi-owner`, `#multi-owner-owner-row`, `#invite`, `#invite-confirm`, `#invite-sent`, `#invite-member`, `#invite-limit`, `#offer-role`, `#offer-owner`, `#pending`, `#withdraw-confirm`, `#offer-withdrawn`, `#notices-owner`, `#unread-badge`, `#notices-links`, `#member-view`, `#notices-member` |
 | Invitation (`/invitation`) | `invitation.html` | none (split screen, wider pane) | states `#signed-out`, `#invite-new`, `#invite-setup`, `#invite`, `#invite-confirm`, `#invite-provider`, `#offer`, `#offer-confirm`, `#offer-owner`, `#decline-confirm`, `#invite-declined`, `#offer-decline-confirm`, `#offer-declined`, `#already-joined`, `#no-change`, `#unavailable`, `#link-dead`, `#wrong-account`, `#too-many` |
 | Invitation emails | `invitation-email.html` | none (mail mock) | states `#invite`, `#offer` |
 | Page not found, server error | `not-found.html` | sidebar, no nav item active; bare when signed out; open at 390px too, `?dark` for dark | states `#not-found`, `#error`, `#signed-out` |
