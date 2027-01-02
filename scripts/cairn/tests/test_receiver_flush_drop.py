@@ -101,7 +101,7 @@ import otel_receiver
 # class, not the whole file.
 # --------------------------------------------------------------------------
 
-REAL_METRICS_DIR = helpers.TESTS_DIR.parent.parent.parent / "process" / "cairn" / "metrics"
+REAL_METRICS_DIR = helpers.real_metrics_dir()
 REAL_TOKEN_USAGE_PATH = REAL_METRICS_DIR / "token-usage.jsonl"
 REAL_RECEIVER_PIDFILE = REAL_METRICS_DIR / ".receiver.pid"
 REAL_SESSIONS_DIR = REAL_METRICS_DIR / ".sessions"

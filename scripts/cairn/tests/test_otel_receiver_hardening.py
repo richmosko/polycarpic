@@ -94,7 +94,7 @@ import otel_receiver
 SCRIPT_PATH = helpers.CAIRN_DIR / "otel_receiver.py"
 SETTINGS_PATH = helpers.TESTS_DIR.parent.parent.parent / ".claude" / "settings.json"
 REAL_TOKEN_USAGE_PATH = (
-    helpers.TESTS_DIR.parent.parent.parent / "process" / "cairn" / "metrics" / "token-usage.jsonl"
+    helpers.real_metrics_dir() / "token-usage.jsonl"
 )
 
 # POLY-49 gate-1 ruling §3: otel_receiver.py now imports the new sibling

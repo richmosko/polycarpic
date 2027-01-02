@@ -33,6 +33,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -686,6 +687,8 @@ class MetricsPathResolutionFromALinkedWorktreeTests(unittest.TestCase):
             dst = main_root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(helpers.CAIRN_DIR.parent.parent / rel, dst)
+        # worktree_root imports cairnlib; without it the helper's import fails and it falls back to its own folder
+        shutil.copytree(helpers.CAIRN_DIR / "cairnlib", main_root / "scripts" / "cairn" / "cairnlib", ignore=shutil.ignore_patterns("__pycache__"))
         for step in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "seed")):
             done = _git(main_root, *step)
             self.assertEqual(done.returncode, 0, done.stderr)
@@ -711,12 +714,12 @@ class MetricsPathResolutionFromALinkedWorktreeTests(unittest.TestCase):
 
 class NoTestFileDerivesTheRealFolderItselfTests(unittest.TestCase):
     # POLY-320: eight receiver test files built the folder from TESTS_DIR, which is the worktree's own from a linked worktree.
-    OWN_DERIVATION = "TESTS_DIR.parent.parent.parent" + ' / "process"'
+    OWN_DERIVATION = re.compile(r'TESTS_DIR\.parent\.parent\.parent\s*/\s*"process"\s*/\s*"cairn"\s*/\s*"metrics"')
 
     def test_every_test_file_takes_the_real_metrics_folder_from_the_helper(self):
-        files = sorted(helpers.TESTS_DIR.glob("test_*.py"))
+        files = sorted(f for f in helpers.TESTS_DIR.glob("test_*.py") if f.name != Path(__file__).name)  # this file describes the form in its docstring
         self.assertGreater(len(files), 50, "control: the scan reads the test files")
-        own = [f.name for f in files if self.OWN_DERIVATION in f.read_text(encoding="utf-8")]
+        own = [f.name for f in files if self.OWN_DERIVATION.search(f.read_text(encoding="utf-8"))]
         self.assertEqual(own, [], "these files derive the real metrics folder themselves; use helpers.real_metrics_dir()")
 
 

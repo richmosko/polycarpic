@@ -75,8 +75,6 @@ export const SKIP = {
     'Job report': 'CI timing record only',
   },
 };
-// The suite step the record's skip binds to (record-format.md): its recorded command is the one pre-pr ran, with the finish tier appended.
-const SUITE_STEP = 'Run cairn Python suite';
 // The image job runs only these steps here; any other step of it is refused by name (a push or login step added to the job never runs on this machine).
 const RUN_ONLY = { image: new Set(['Build the image (local, no push)', 'Sign-in route count from the source list (the image check\'s expected value; POLY-186)', 'Built-image check (no package manager, non-root)']) };
 const IMAGE_BUILD_STEP = 'Build the image (local, no push)';
@@ -87,7 +85,6 @@ export function imageIdOf(tag) {
   const id = r.status === 0 ? r.stdout.trim() : '';
   return /^sha256:[0-9a-f]{64}$/.test(id) ? id : '';
 }
-export const NOT_RUN_ALWAYS = ['Trivy scans', 'Postgres, Caddy and tools image builds', 'image container tests', 'backup container tests'];
 // The one step whose body is replaced: CI's runner downloads the linux build, this host needs its own. Same pin file, same sha256 check.
 const GITLEAKS_STEP = 'gitleaks over the PR range (C-82)';
 // CI's own invocation line; the local scan is allowed only while CI's line is exactly this, so a change to CI's arguments cannot leave it behind.
@@ -347,11 +344,6 @@ async function main() {
     ? `pre-pr: the working tree has uncommitted or untracked changes; this checks the committed HEAD ${head.slice(0, 8)} and they are NOT checked`
     : `pre-pr: checking the committed HEAD ${head.slice(0, 8)} in a clean checkout`);
 
-  // POLY-184 A4: a record of an earlier run is removed first, so a run that ends without the suite passing leaves none.
-  const absGitDir = git(repo, 'rev-parse', '--absolute-git-dir').stdout.trim();
-  const recordFile = absGitDir ? join(absGitDir, 'pre-pr-record.json') : '';
-  if (recordFile) rmSync(recordFile, { force: true });
-  const topLevel = git(repo, 'rev-parse', '--show-toplevel').stdout.trim();
 
   const scratch = mkdtempSync(join(tmpdir(), `polycarpic-pre-pr-${head.slice(0, 8)}-`));
   const checkout = join(scratch, 'checkout');
@@ -459,7 +451,6 @@ async function main() {
 
     // One group per job, run at once; each group's steps run in order, and a failed step does not stop the rest: every failure is reported at the end.
     const failures = [];
-    const results = new Map(); // `${job}\u0000${name}` -> 'ran-ok' | 'failed'
     const notRunImage = plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').map((x) => x.name);
     if (imageKey && imageReason) console.log(`pre-pr: image NOT built or checked: ${imageReason}; not run: ${notRunImage.join('; ')}`);
     let builtImageId = '';
@@ -485,7 +476,6 @@ async function main() {
           if (job === 'image' && r.name === IMAGE_BUILD_STEP && res.ok) builtImageId = imageIdOf('polycarpic:ci');
         }
         if (job === 'image' && r.id) for (const m of readFileSync(outFile, 'utf8').matchAll(/^([\w-]+)=(.*)$/gm)) outputs[`${r.id}.${m[1]}`] = m[2];
-        results.set(`${job}\u0000${r.name}`, res.ok ? 'ran-ok' : 'failed');
         console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} ${job}: ${r.name} (${res.secs.toFixed(0)}s)`);
         if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
@@ -512,26 +502,6 @@ async function main() {
       }
     }
     if (failures.length) console.log(`\npre-pr: ${failures.length} step(s) failed: ${failures.map((f) => `${f.job}: ${f.name}`).join('; ')}`);
-    // POLY-184 A4: the record `scripts/cairn/pre_pr_record.py` reads (record-format.md). Written only by a default invocation, on a tree that was clean at the start, when the
-    // cairn Python suite step ran and exited 0 and no earlier step of the cairn job failed; a failed step elsewhere does not stop it (`overall` says red).
-    const statusOf = (r) => (r.cls === 'run' ? (results.get(`${r.job}\u0000${r.name}`) ?? 'not-run') : r.cls === 'skip' ? 'skipped' : 'not-run');
-    const recSteps = plan.rows.map((r) => ({ job: r.job, name: r.name, command: r.cls === 'run' ? r.run : '', status: statusOf(r) }));
-    const cairnSteps = recSteps.filter((r) => r.job === 'cairn');
-    const suiteAt = cairnSteps.findIndex((r) => r.name === SUITE_STEP);
-    const earlierOk = suiteAt >= 0 && cairnSteps.slice(0, suiteAt).every((r) => r.status === 'ran-ok' || r.status === 'skipped');
-    const imageRan = imageKey && !imageReason && plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').every((x) => results.get(`image\u0000${x.name}`) === 'ran-ok');
-    if (recordFile && !dirty && a.workflow === undefined && a.repo === undefined && suiteAt >= 0 && cairnSteps[suiteAt].status === 'ran-ok' && earlierOk) {
-      const rec = {
-        schema: 1, commit: head, tree: git(repo, 'rev-parse', `${head}^{tree}`).stdout.trim(), toplevel: topLevel, written: new Date().toISOString(), steps: recSteps,
-        image: imageRan ? 'ran-ok' : { status: 'not-run', reason: imageReason || 'a step failed' },
-        overall: failures.length ? 'red' : 'green', not_run: imageReason ? [...NOT_RUN_ALWAYS, 'image build and check'] : NOT_RUN_ALWAYS,
-      };
-      const tmp = `${recordFile}.${process.pid}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify(rec, null, 2)}\n`, { mode: 0o600 });
-      chmodSync(tmp, 0o600);
-      renameSync(tmp, recordFile);
-      console.log(`pre-pr: record written (${recordFile}): the cairn suite ran-ok on ${head.slice(0, 12)}`);
-    }
     const later = [];
     if (keys.has('node')) later.push('unit');
     if (imageKey) later.push(imageRan ? 'image (Trivy scans, derivative builds, container tests)' : 'image');

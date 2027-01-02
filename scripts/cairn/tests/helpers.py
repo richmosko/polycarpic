@@ -70,7 +70,14 @@ def real_metrics_dir() -> Path:
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR")
     if project_dir:
         return Path(project_dir) / "process" / "cairn" / "metrics"
-    return CAIRN_DIR.parent.parent / "process" / "cairn" / "metrics"
+    # POLY-320: a plain shell in a linked worktree has no CLAUDE_PROJECT_DIR; git still knows the main checkout.
+    root = CAIRN_DIR.parent.parent
+    try:
+        from worktree_root import _resolve_worktree_main_checkout
+        root = _resolve_worktree_main_checkout(root) or root
+    except ImportError:
+        pass
+    return root / "process" / "cairn" / "metrics"
 
 
 def copy_fixture_data_dir(dest_root: Path) -> Path:
