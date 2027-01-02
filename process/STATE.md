@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-319 (Roster notes placed, team mode off) merged 2027-01-01 via PR [#324](https://github.com/richmosko/polycarpic/pull/324) — no doc version changed; follow-ups on POLY-320, POLY-317._
-
-- **Next:** POLY-285 (guardrails: the skill-guard hook lines, the Principal's commit).
+- **Feature:** Guardrails: size budgets, skill-use log, trigger checks
+- **Issue:** POLY-285 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-285-guardrails`
+- **Started:** 2027-01-01
+- **Goal:** CI holds the size of the always-loaded files and each skill; a script shows a skill that does not load.
+- **Status:** In Progress
 
 ## Releases
 
