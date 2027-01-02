@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: https://github.com/richmosko/polycarpic/pull/330
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 Follow-ups grouped from POLY-319 (split from POLY-283). All are code or notes that only the roster used. Highest risk among them: high (a hook, `infra/ci/pre-pr.mjs`).
@@ -53,3 +53,7 @@ The Principal's decision, 2027-01-02, on `.claude/hooks/worktree_identity.py`: "
 ### @team-lead — 2027-01-01
 
 PR opened: https://github.com/richmosko/polycarpic/pull/330. Closes when it merges. Two criteria are deferred to POLY-322. POLY-320 is the last open issue of POLY-S, so the milestone is set done in the same commit.
+
+### @team-lead — 2027-01-02
+
+The Principal, 2027-01-02, on the security reviewer's point that no accepted-risk row records that `guard-push` judges no commit in the single-session loop: "accept risk". Recorded as R-48 in SECURITY 1.88.0.
