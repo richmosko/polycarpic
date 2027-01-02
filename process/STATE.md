@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-309 (SQL test helper comment: the SET ROLE form) merged 2027-01-02 via PR [#328](https://github.com/richmosko/polycarpic/pull/328) — no doc version changed; follow-ups on POLY-320._
-
-- **Next:** POLY-320 closes POLY-S.
+- **Feature:** Roster leftovers 2
+- **Issue:** POLY-320 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-320-roster-leftovers-2`
+- **Started:** 2027-01-02
+- **Goal:** the last code and notes only the roster used are removed or placed; the follow-ups from POLY-317, 309 and 321 land.
+- **Status:** In Progress
 
 ## Releases
 

@@ -1,16 +1,16 @@
 ---
 id: POLY-320
 title: Roster leftovers 2
-status: backlog
+status: in-progress
 milestone: POLY-S
 parent: null
 blocked_by: []
-assignee: null
+assignee: team-lead
 labels: []
 priority: null
 pr: null
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 Follow-ups grouped from POLY-319 (split from POLY-283). All are code or notes that only the roster used. Highest risk among them: high (a hook, `infra/ci/pre-pr.mjs`).
@@ -24,3 +24,24 @@ Follow-ups grouped from POLY-319 (split from POLY-283). All are code or notes th
 - [ ] `process/STATE.md`'s Current Phase block no longer names a driver agent (a doc update: the merge gate refuses a STATE change outside the Active Feature block on an issue's pull request). From POLY-319.
 - [ ] The receiver test files that derive the real metrics folder from `TESTS_DIR` (`test_otel_receiver.py`, `test_otel_receiver_watchdog_attribution.py` and their siblings) use `helpers.real_metrics_dir()`, and that helper finds the main checkout from a linked worktree with `CLAUDE_PROJECT_DIR` unset. From POLY-317's review.
 - [ ] The testing skill's line on `must` and the comment in `tests/db/helpers/sql.ts` both say what a failed statement in the `BEGIN; SET LOCAL ROLE r; ...; COMMIT;` form leaves (the shared session in an aborted transaction until a ROLLBACK), or neither names that form. From POLY-309's review.
+
+## Comments
+
+### @team-lead — 2027-01-01
+
+Plan. The Principal's word to start: "Start Poly 320", 2027-01-02.
+
+Premises checked against the tree:
+- Pre-PR record: nothing reads it (the finish-feature skill is gone); `infra/ci/pre-pr.mjs` still writes it, and INFRA still describes it. Remove `scripts/cairn/pre_pr_record.py`, `scripts/cairn/tests/test_pre_pr_record.py`, `tests/ci/pre-pr-record.test.ts`, the writer in `pre-pr.mjs`, and the INFRA sentence (minor version bump). The format note in `reviews/POLY-184/` is that issue's record and stays.
+- Real metrics folder: eight receiver test files derive it from `TESTS_DIR`, not four. All use `helpers.real_metrics_dir()`, and the helper finds the main checkout from a linked worktree with `CLAUDE_PROJECT_DIR` unset. Test: in `test_worktree_metrics_path_resolution.py`.
+- The `must` form: the skill line and the helper comment both say what a failed statement leaves.
+- Reviewer shutdown: five reviewers on 2027-01-02 each stayed alive until a shutdown request and ended on it. The gotcha is kept.
+- Two lessons: a fixture with typed dates (testing skill, one line); the CI watch started before the checks are listed, a second time, becomes a script in `work-issue/scripts/` that the skill names in place of the hand-typed watch.
+
+Not in this pull request:
+- The STATE driver-agent line: a doc update of its own (the merge gate refuses it here).
+- The backup agent files and the memory archive: the Principal's word, not asked now; the criterion stays open.
+- `.claude/hooks/worktree_identity.py`: SECURITY names it as a control. Asked of the Principal before anything is removed.
+
+Expected risk: high (`infra/ci`, `.claude/skills`, cairn tests). `pnpm pre-pr` cannot exit 0 on this Mac for a change under `infra/ci` (the documented two steps).
+Estimate: 90 minutes, about $20.
