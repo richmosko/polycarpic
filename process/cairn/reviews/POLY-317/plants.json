@@ -4,7 +4,7 @@
     "file": "scripts/cairn/tests/test_poly281_single_session_cost.py",
     "find": "\"--pidfile\", str(root / \"out\" / \".receiver.pid\")],",
     "replace": "\"--pidfile\", str(root / \"elsewhere\" / \".receiver.pid\")],",
-    "must_match": "test_its_pid_file_and_sessions_folder_are_under_its_own_root",
+    "must_match": "its own pid file",
     "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly281*.py' 2>&1"]
   }
 ]

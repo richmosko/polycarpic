@@ -22,7 +22,7 @@ Not checked: whether the live receiver reads `.transcripts-dir` again after its 
 ## Acceptance criteria
 
 - [ ] The test starts a copy of the receiver whose state folder is its own, as the other receiver tests do.
-- [ ] Running the file alone leaves the main checkout's `.receiver.pid` and `.sessions/` as they were, but for what a live receiver writes itself (its heartbeat and last-flush files), shown by a test.
+- [ ] Running the file alone leaves the main checkout's `.receiver.pid` and `.sessions/` as they were, within what the shared guard tolerates (`helpers.diagnose_real_state`: a live receiver's heartbeat and last-flush files, a file added to `.sessions/`, a pid file rewritten to a live pid), shown by a test; and the test receiver's own pid file and sessions folder are shown to be under its temporary root.
 - [ ] The question above is answered on this issue.
 
 ## Comments

@@ -367,11 +367,16 @@ class TheLiveReceiverKeepsItsOwnState(LiveReceiver):
         import time
         self.start()
         own = self.root / "out"
+
+        def text(path):
+            return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+
+        # the pid file is written after the port is bound, so a connect does not mean it is there yet
         deadline = time.time() + 5
-        while not (own / ".sessions" / ".transcripts-dir").is_file() and time.time() < deadline:
+        while text(own / ".receiver.pid") != str(self.proc.pid) and time.time() < deadline:
             time.sleep(0.05)
-        self.assertEqual((own / ".receiver.pid").read_text(encoding="utf-8").strip(), str(self.proc.pid), "its own pid file")
-        self.assertEqual((own / ".sessions" / ".transcripts-dir").read_text(encoding="utf-8"), str(self.root / "transcripts"), "its own sessions folder")
+        self.assertEqual(text(own / ".receiver.pid"), str(self.proc.pid), "its own pid file")
+        self.assertEqual(text(own / ".sessions" / ".transcripts-dir"), str(self.root / "transcripts"), "its own sessions folder")
 
 
 class TheLiveReceiverAcrossAMerge(LiveReceiver):
