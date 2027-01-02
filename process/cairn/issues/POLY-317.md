@@ -42,3 +42,13 @@ Files: the one test file; the review folder.
 Expected risk: high (gate: a cairn test).
 Decision: no change to `otel_receiver.py`. Its rule that state follows the main checkout whatever `--repo-root` says is deliberate (the comment above `repo_root` in `main`); the test has to say where its state goes.
 Estimate: 40 minutes, about $8.
+
+### @team-lead — 2027-01-01
+
+The question in the body, answered from the code (`scripts/cairn/otel_receiver.py` on this branch):
+
+No token record was attributed wrongly. `.transcripts-dir` is written in two places (`serve()` at start, and the watchdog when it recreates an absent registry) and read nowhere: `grep TRANSCRIPTS_DIR_MARKER_NAME scripts/cairn` finds the constant, two writes and comments. The running receiver attributes from the `transcripts_dir` it was started with, held in memory. The constant's own comment says the marker is kept only for other tooling.
+
+What the overwrite did change, beyond the pid file: `.engine-fingerprint`. `--status` and `--ensure-running` compare the files on disk with that marker, so after a run of the test file the live receiver's staleness answer was the test receiver's: computed from the same source files at a later moment. On a branch that edits the engine this reads `engine: current` for a live receiver still running the old code. Seen on 2027-01-02: the guard named `.engine-fingerprint` and `.transcripts-dir` as changed.
+
+No planted fault was run for this change: the fault is "the test writes the live receiver's state", and planting it writes that state. The red commit (`the guard alone, on the old start line`) is the evidence that the guard trips.

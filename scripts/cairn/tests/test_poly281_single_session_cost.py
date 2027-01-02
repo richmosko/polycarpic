@@ -316,7 +316,9 @@ class LiveReceiver(unittest.TestCase):
             self.port = s.getsockname()[1]
         self.proc = subprocess.Popen(
             [sys.executable, str(SCRIPT_PATH), "--port", str(self.port), "--out-file", str(self.out), "--repo-root", str(root),
-             "--transcripts-dir", str(transcripts), "--flush-interval", "3600"],
+             "--transcripts-dir", str(transcripts), "--flush-interval", "3600",
+             # its own state folder: without --pidfile the pid file and the sessions folder are the main checkout's
+             "--pidfile", str(root / "out" / ".receiver.pid")],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(self.stop)
         deadline = time.time() + 5
