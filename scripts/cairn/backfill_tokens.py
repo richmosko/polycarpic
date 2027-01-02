@@ -220,7 +220,16 @@ def _roster_names(repo_root: Path) -> Set[str]:
     agents_dir = repo_root / ".claude" / "agents"
     if not agents_dir.is_dir():
         return set()
-    return {p.stem for p in agents_dir.glob("*.md")}
+    names = {p.stem for p in agents_dir.glob("*.md")}
+    # POLY-319: a role whose file was deleted still names the records of old
+    # transcripts; `retired-roles.txt` lists one per line, `#` for a comment.
+    retired = agents_dir / "retired-roles.txt"
+    if retired.is_file():
+        for line in retired.read_text(encoding="utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line:
+                names.add(line)
+    return names
 
 
 # --------------------------------------------------------------------------

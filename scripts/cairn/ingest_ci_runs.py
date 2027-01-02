@@ -4,7 +4,7 @@
 Ingests the branch's CI test-run artifacts (`ci-test-runs-*`, uploaded by the
 CI jobs in the `test-runs.jsonl` schema, `who: "ci"`, `runner: "ci:<job>"`)
 into `<metrics-dir>/test-runs.jsonl`, so `cairn loop-stats` can compare a CI
-full run with CI full runs. Run by `/finish-feature` before its metrics commit.
+full run with CI full runs. Run by `work-issue`'s `metrics_sync.sh` before its metrics commit.
 
     ingest_ci_runs.py [--branch B] [--metrics-dir D] [--gh PATH]
 

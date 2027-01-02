@@ -1,0 +1,3 @@
+# Roles whose agent file was deleted. The token backfill (scripts/cairn/backfill_tokens.py) still reads
+# these as roster names, so a re-run over old transcripts keeps their records under the role's name.
+implementation-lead

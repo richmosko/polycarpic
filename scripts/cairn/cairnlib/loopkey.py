@@ -86,7 +86,7 @@ def open_loop_ids(data_dir: Path, prefix: Optional[str] = None) -> List[str]:
     An issue is an open loop when a branch `feature/<id-lower>-*` exists (local or
     `origin/`) and the issue file at THAT branch's tip is in-progress or in-review:
     the status comes from the branch that owns it, never from the lead's checkout
-    (where another loop's `/start-feature` commit is not present), and an in-review
+    (where another loop's start commit is not present), and an in-review
     issue with no live branch is not a loop. Outside a git repository the working
     tree's issue files are read instead.
     """

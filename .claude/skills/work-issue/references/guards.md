@@ -1,6 +1,6 @@
 # The tracker's guards with one writer
 
-What each guard does in a loop run by this skill: one author, in the main checkout, on `feature/<id>-<slug>`, with no sub-issue. None is switched off; each still judges a roster agent as before. The push, commit and comment rows are held by `scripts/cairn/tests/test_poly281_single_session_guards.py`; the worktree identity row by `tests/workflow/test_poly224_worktree_identity_hook.py` (`test_lead_has_no_agent_type`, `test_cwd_is_the_main_checkout`).
+What each guard does in a loop run by this skill: one author, in the main checkout, on `feature/<id>-<slug>`, with no sub-issue. The push, commit and comment guards are all on; their rows are held by `scripts/cairn/tests/test_poly281_single_session_guards.py`. The worktree identity hook is the one that is not wired: `tests/workflow/test_poly224_worktree_identity_hook.py` proves the script only.
 
 | Guard | Where | With one writer |
 |---|---|---|
@@ -11,7 +11,7 @@ What each guard does in a loop run by this skill: one author, in the main checko
 | Push: stray file under `process/` | `guard-push` | Runs only for a judged author, so not for the session. Unchecked here: read your own `git status` before a commit. |
 | Commit: comments by two authors | `.githooks/pre-commit` → `cairn guard-commit` | Refuses one commit that adds comments by two `--author` names to one issue file. Always comment as `team-lead`, and it passes. |
 | `cairn comment` | the CLI | Refuses while another author's comment is uncommitted in the file. One author: never fires. |
-| Worktree identity | `.claude/hooks/worktree_identity.py` | Acts when a roster agent enters a worktree. A reviewer is the `Plan` agent type and enters none. |
+| Worktree identity | `.claude/hooks/worktree_identity.py` | Not wired in settings since team mode went off (POLY-319). No agent in this loop enters a worktree. |
 | Lead not in a worktree | `scripts/cairn/check_lead_not_in_worktree.py` | Step 1 runs it. Applies as it always did. |
 | `cairn check` | the CLI | Requires no sub-issue, assignee, `paths:`, stage or estimate. Warns on a comment over 40 lines or an issue file over 24 KB. Holds a paragraph of `process/TRACKER.md` or `process/WORKFLOW.md` to 8 sentences and fails on the phrases `say why`, `state both`, `not just` and `worth noting` (`scripts/cairn/cairnlib/guards.py`). |
 | `cairn close` | the CLI | Closes a sub-issue with an estimate. Not used here: the closing commit is `cairn set <ID> status=done`. |

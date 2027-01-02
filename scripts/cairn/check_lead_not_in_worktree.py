@@ -28,7 +28,7 @@ ruling, measured in four contexts). Reused here via import rather than
 reimplemented, so the two checkers can never drift apart on what
 counts as "linked."
 
-Callers (item b): `/start-feature`'s new step 0 (Pre-flight), and a
+Callers (item b): `work-issue` step 1, and a
 SessionStart hook line (wired by the user directly into
 `.claude/settings.json` -- not this script's job, and not AC2-gating;
 AC2 is met by the pre-flight alone).

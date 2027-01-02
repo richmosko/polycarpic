@@ -12,7 +12,7 @@ realpath(--git-common-dir)`, resolved against the cwd -- the same
 discriminator `run_tests.py` and `ensure_metrics_worktree.py`'s
 `_is_linked_worktree` already use (PT-82 ruling). This is real
 subprocess, real git, real temp repos on disk -- never mocked -- same
-posture as test_ensure_metrics_worktree.py / test_feature_branch_invariant.py.
+posture as test_ensure_metrics_worktree.py.
 
 Also covers item (b)'s second caller: `/start-feature`'s new step 0
 (Pre-flight) names this script.

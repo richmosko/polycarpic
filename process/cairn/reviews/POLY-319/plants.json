@@ -1,0 +1,182 @@
+[
+ {
+  "name": "the backfill ignores the retired list",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "    if retired.is_file():",
+  "replace": "    if False:",
+  "must_match": "retired role in roster",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_backfill_tokens.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the backfill reads comment text as roles",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "            line = line.split(\"#\", 1)[0].strip()",
+  "replace": "            line = line.strip()",
+  "must_match": "retired role in roster",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_backfill_tokens.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the project's retired role is dropped from the list",
+  "file": ".claude/agents/retired-roles.txt",
+  "find": "implementation-lead\n",
+  "replace": "",
+  "must_match": "the project's retired role",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_backfill_tokens.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the broker gets a worktree tool back",
+  "file": ".claude/agents/mcp-broker.md",
+  "find": "tools: Read, Grep, Glob, Write, ToolSearch",
+  "replace": "tools: Read, Grep, Glob, Write, ToolSearch, EnterWorktree",
+  "must_match": "broker: EnterWorktree",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the broker is told to message a teammate",
+  "file": ".claude/agents/mcp-broker.md",
+  "find": "3. **Your closing text is your report**, once.",
+  "replace": "3. Report to a teammate by `SendMessage`, once.",
+  "must_match": "broker: SendMessage",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the broker names a deleted skill",
+  "file": ".claude/agents/mcp-broker.md",
+  "find": "# MCP Broker\n",
+  "replace": "# MCP Broker\n\nSee finish-feature.\n",
+  "must_match": "broker names finish-feature",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a hook comment names a deleted skill",
+  "file": ".claude/hooks/test_run_record.py",
+  "find": "`metrics_sync.sh`'s job",
+  "replace": "`/finish-feature`'s job",
+  "must_match": "test_run_record.py names finish-feature",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a script comment names a deleted skill",
+  "file": "scripts/cairn/ingest_ci_runs.py",
+  "find": "Run by `work-issue`'s `metrics_sync.sh`",
+  "replace": "Run by `/merge-pr`",
+  "must_match": "ingest_ci_runs.py names merge-pr",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the broker loses its one rule",
+  "file": ".claude/agents/mcp-broker.md",
+  "find": "**Never pass raw tool output back to the caller.**",
+  "replace": "Pass output back.",
+  "must_match": "broker rule",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly283*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the backfill keeps the spaces around a name",
+  "file": "scripts/cairn/backfill_tokens.py",
+  "find": "line.split(\"#\", 1)[0].strip()",
+  "replace": "line.split(\"#\", 1)[0]",
+  "must_match": "retired role in roster",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_backfill_tokens.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the settings check no longer looks for teammateMode",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "for k in (\"teammateMode\", \"worktree\") if k in s]",
+  "replace": "for k in (\"worktree\",) if k in s]",
+  "must_match": "planted leftover",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the settings check no longer looks at hook matchers",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "if re.search(r\"EnterWorktree|ExitWorktree\", group.get(\"matcher\") or \"\"):",
+  "replace": "if False:",
+  "must_match": "planted leftover",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the kept-hooks check finds nothing missing",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "    return [name for name in KEPT_HOOKS if not any(",
+  "replace": "    return [] if True else [name for name in KEPT_HOOKS if not any(",
+  "must_match": "planted missing hook",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "a script names the drive skill",
+  "file": "scripts/cairn/ingest_ci_runs.py",
+  "find": "Run by `work-issue`'s `metrics_sync.sh`",
+  "replace": "Run by `/drive`",
+  "must_match": "ingest_ci_runs.py names /drive",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ },
+ {
+  "name": "the kept-hooks check accepts a script that is only named",
+  "file": "tests/workflow/test_poly319_roster_cleanup.py",
+  "find": "if not any(re.search(rf\"python3 [^;|&]*{re.escape(name)}\", c) for c in commands)]",
+  "replace": "if not any(name in c for c in commands)]",
+  "must_match": "hook named but not run",
+  "test": [
+   "sh",
+   "-c",
+   "cd scripts/cairn && python3 run_tests.py -p 'test_poly319*.py' 2>&1"
+  ]
+ }
+]

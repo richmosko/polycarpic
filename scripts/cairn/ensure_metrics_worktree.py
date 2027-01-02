@@ -204,7 +204,7 @@ def _remote_metrics_branch_definitively_absent() -> bool:
     unrelated orphan history" (architect's block, POLY-4.md review: an
     offline/auth-failed `git fetch` used to be silently treated as
     "origin has no metrics", creating a divergent orphan whose first
-    `/finish-feature` push then gets rejected)."""
+    metrics push then gets rejected)."""
     result = _git("ls-remote", "--exit-code", "origin", f"refs/heads/{BRANCH}")
     return result.returncode == 2
 

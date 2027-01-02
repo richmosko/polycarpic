@@ -1,6 +1,6 @@
 """cairnlib.branch -- the one `feature/<id>-<slug>` branch-name parser
 (POLY-79 ruling, lead's form: cairnlib imports nothing top-level, so the
-parser lives here; `check_feature_branch_invariant.py` imports it).
+parser lives here).
 
 An id is `<PREFIX>-<n>` with an optional trailing lowercase letter for a
 lettered sub-issue branch (`feature/PT-1a-<slug>`).
