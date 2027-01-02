@@ -8,7 +8,6 @@
 
 **Phase:** Implement — milestone `POLY-M1` Foundations closed 2026-12-02 by POLY-106 (PR [#190](https://github.com/richmosko/polycarpic/pull/190)); `POLY-M2` (Ledger, Import & Dashboard) started 2026-12-04 with POLY-107 and closed 2026-12-15 by POLY-223 (PR [#234](https://github.com/richmosko/polycarpic/pull/234)). POLY-M1 was (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
 **Started:** 2026-11-09  
-**Driver agent:** backend-lead (qa-engineer drives Validate)  
 **Gate criteria:** _see [`WORKFLOW.md`](WORKFLOW.md)_
 
 ## Active Feature
@@ -17,7 +16,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 _None. POLY-320 (Roster leftovers 2) merged 2027-01-02 via PR [#330](https://github.com/richmosko/polycarpic/pull/330) — INFRA 1.3.76, SECURITY 1.87.0; follow-ups on POLY-322. It closed milestone `POLY-S`._
 
-- **Next:** a doc update removes the driver-agent line above; then the Principal picks from `scripts/cairn/cairn ls --status todo`.
+- **Next:** the Principal picks from `scripts/cairn/cairn ls --status todo`.
 
 ## Releases
 
