@@ -95,6 +95,15 @@
             "command": "in=$(cat); case \"$in\" in *unittest*|*run_tests*) printf %s \"$in\" | python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/test_run_guard.py\";; *) exit 0;; esac"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_guard.py\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -104,6 +113,15 @@
           {
             "type": "command",
             "command": "in=$(cat); case \"$in\" in *unittest*|*run_tests*) printf %s \"$in\" | python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/test_run_record.py\";; *) exit 0;; esac"
+          }
+        ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_use_log.py\""
           }
         ]
       }
