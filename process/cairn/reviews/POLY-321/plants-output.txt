@@ -1,0 +1,6 @@
+plant_fault.py on 862b7dc3a671 (the commit after it adds only this file), 2027-01-02T05:36Z
+CAUGHT    the fixture's year is last year: the Expenses total is zero
+CAUGHT    the fixture's year is last year: the Groceries header is 0.00
+CAUGHT    the corrected groceries entry is dated last year: the Groceries header is not 20.00
+CAUGHT    the reversal across 1 January is dated last year: the Groceries header is not 20.00
+4 of 4 caught

@@ -145,16 +145,16 @@ test.describe('a Transactions picker shows the contra badge (owed from POLY-215)
 
 test.describe('the register', () => {
   test.use(state('viewer'));
-  test('Petty cash (an asset, overdrawn): six rows W26, G26\', H, U25, W25, O, header -830.00; both reversed pairs are hidden on a balance-sheet account [red if: a reversed pair shows, or the order or the balance is wrong]', async ({ page }) => {
+  test('Petty cash (an asset, overdrawn): six rows G26\', W26, H, U25, W25, O, header -830.00; both reversed pairs are hidden on a balance-sheet account [red if: a reversed pair shows, or the order or the balance is wrong]', async ({ page }) => {
     const e = ids().entries;
     await register(page, ids().petty.id);
     await expect(page.getByTestId('register-balance')).toContainText('830.00');
     const rows = page.getByTestId('register-row');
     await expect(rows).toHaveCount(6);
-    for (const [i, k] of (['W26', 'G26c', 'H', 'U25', 'W25', 'O'] as const).entries()) await expect(rows.nth(i)).toContainText(`JE-${e[k].number.padStart(6, '0')}`);
+    for (const [i, k] of (['G26c', 'W26', 'H', 'U25', 'W25', 'O'] as const).entries()) await expect(rows.nth(i)).toContainText(`JE-${e[k].number.padStart(6, '0')}`);
     for (const k of ['G25', 'R25', 'G26', 'G26r'] as const) await expect(rows.filter({ hasText: `JE-${e[k].number.padStart(6, '0')}` })).toHaveCount(0);
   });
-  test('Groceries (an expense): 2026 rows G26\' and R25, a year line, then 2025\'s G25; header 20.00 [red if: no restart on 1 January, or the pair across it is hidden]', async ({ page }) => {
+  test('Groceries (an expense): this year\'s rows G26\' and R25, a year line, then last year\'s G25; header 20.00 [red if: no restart on 1 January, or the pair across it is hidden]', async ({ page }) => {
     const e = ids().entries;
     await register(page, ids().groceries.id);
     await expect(page.getByTestId('register-balance')).toContainText('20.00');
@@ -173,7 +173,7 @@ test.describe('the register', () => {
   test('the Journal ID links to the Journal entries tab with focus and #je- [red if: the link drops focus or the anchor]', async ({ page }) => {
     const e = ids().entries.W26;
     await register(page, ids().petty.id);
-    const link = page.getByTestId('register-row').first().getByRole('link', { name: `JE-${e.number.padStart(6, '0')}` });
+    const link = page.getByTestId('register-row').nth(1).getByRole('link', { name: `JE-${e.number.padStart(6, '0')}` }); // W26 is the second row: POLY-321
     await expect(link).toHaveAttribute('href', new RegExp(`/general-ledger\\?entity=${ids().entity}&focus=${e.id}#${anchor(e.number)}$`));
   });
 });
