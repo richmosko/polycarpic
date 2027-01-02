@@ -288,11 +288,11 @@
     ]
   },
   {
-    "name": "stream: a call with no result counts",
+    "name": "stream: the result is not read at all",
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
     "find": "if call_id is not None and call_id in good]",
     "replace": "if call_id is not None]",
-    "must_match": "a call with no result",
+    "must_match": "a refused call",
     "test": [
       "sh",
       "-c",
@@ -340,7 +340,7 @@
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
     "find": "            return 2\n        phrases = {s: phrases[s] for s in args.skill}",
     "replace": "            return 0\n        phrases = {s: phrases[s] for s in args.skill}",
-    "must_match": "(0, '') != (2, '')",
+    "must_match": "Tuples differ",
     "test": [
       "sh",
       "-c",
