@@ -673,5 +673,52 @@ class HookPatchesTheNarrowedWorktreeRunsRecordTests(unittest.TestCase):
         )
 
 
+def _git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                          capture_output=True, text=True)
+
+
+class MetricsPathResolutionFromALinkedWorktreeTests(unittest.TestCase):
+    # POLY-320: with CLAUDE_PROJECT_DIR unset (a plain shell in a linked worktree), the folder is still the main checkout's.
+    def test_a_real_linked_worktree_without_the_variable_resolves_to_the_main_checkout(self):
+        main_root = helpers.make_empty_tmp_dir(self)
+        for rel in ("scripts/cairn/tests/helpers.py", "scripts/cairn/worktree_root.py"):
+            dst = main_root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(helpers.CAIRN_DIR.parent.parent / rel, dst)
+        for step in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "seed")):
+            done = _git(main_root, *step)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        linked = helpers.make_empty_tmp_dir(self) / "linked"
+        added = _git(main_root, "worktree", "add", "-q", str(linked), "-b", "linked")
+        self.assertEqual(added.returncode, 0, added.stderr)
+
+        probe_script = helpers.make_empty_tmp_dir(self) / "probe.py"
+        probe_script.write_text(_PROBE_TEMPLATE, encoding="utf-8")
+        env = dict(os.environ)
+        env.pop("CLAUDE_PROJECT_DIR", None)
+
+        def resolved_from(root):
+            result = subprocess.run([sys.executable, str(probe_script), str(root / "scripts" / "cairn" / "tests")],
+                                    capture_output=True, text=True, env=env)
+            self.assertEqual(result.returncode, 0, f"probe failed -- {result.stdout!r} {result.stderr!r}")
+            return Path(result.stdout.strip()).resolve()
+
+        want = (main_root / "process" / "cairn" / "metrics").resolve()
+        self.assertEqual(resolved_from(linked), want, "from a linked worktree the folder is the main checkout's")
+        self.assertEqual(resolved_from(main_root), want, "from the main checkout the folder is its own")
+
+
+class NoTestFileDerivesTheRealFolderItselfTests(unittest.TestCase):
+    # POLY-320: eight receiver test files built the folder from TESTS_DIR, which is the worktree's own from a linked worktree.
+    OWN_DERIVATION = "TESTS_DIR.parent.parent.parent" + ' / "process"'
+
+    def test_every_test_file_takes_the_real_metrics_folder_from_the_helper(self):
+        files = sorted(helpers.TESTS_DIR.glob("test_*.py"))
+        self.assertGreater(len(files), 50, "control: the scan reads the test files")
+        own = [f.name for f in files if self.OWN_DERIVATION in f.read_text(encoding="utf-8")]
+        self.assertEqual(own, [], "these files derive the real metrics folder themselves; use helpers.real_metrics_dir()")
+
+
 if __name__ == "__main__":
     unittest.main()
