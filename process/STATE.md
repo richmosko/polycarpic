@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-285 (Guardrails: size budgets, skill-use log, trigger checks) merged 2027-01-02 via PR [#325](https://github.com/richmosko/polycarpic/pull/325) — no doc version changed; follow-ups on POLY-320, POLY-317._
-
-- **Next:** POLY-S has four small issues left: POLY-302, POLY-309, POLY-317, POLY-320.
+- **Feature:** Cost test writes the live receiver's state
+- **Issue:** POLY-317 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-317-cost-test-own-state`
+- **Started:** 2027-01-02
+- **Goal:** the cost test starts its receiver with its own state folder, and a guard in the file shows the real one is untouched.
+- **Status:** In Progress
 
 ## Releases
 
