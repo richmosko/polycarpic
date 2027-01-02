@@ -17,6 +17,9 @@ States by URL hash, in flow order:
 #switcher-open: the entity list open, full width under the top row: one flat row per entity, own Person first, then by name; each row the entity's initial, name, type and the user's own role, not a member cluster.
 #more-open: the page's actions (Dashboard: Refresh) open under the More actions button.
 #drill-down: a drill-down page: the parent crumb becomes a back link over the title.
+#unread: unread notifications, menu closed: a dot on the menu button, with no number.
+#menu-unread: the sheet open: the count on the avatar.
+#menu-avatar-unread: the avatar menu open: the count at the end of the Notifications row. Above 760px the same count sits on the avatar and on the row.
 Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does). -->
 <script src="js/phone-shell.js"></script>
 </head>
@@ -50,10 +53,10 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
            width; Profile (disabled), Settings, Notifications, Preferences (disabled), Theme
            (a Light / Dark / Auto control in the row), Log out. Keyboard
            shortcuts is not offered at phone width. -->
-      <div class="avatar-popover" role="menu" aria-label="Account" data-in="menu-avatar">
+      <div class="avatar-popover" role="menu" aria-label="Account" data-in="menu-avatar menu-avatar-unread">
         <button class="popover-item" role="menuitem" aria-disabled="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Profile</button>
         <button class="popover-item" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span>Settings</button>
-        <button class="popover-item" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>Notifications</button>
+        <button class="popover-item" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>Notifications<span class="unread-count" data-in="menu-avatar-unread" aria-label="4 unread">4</span></button>
         <button class="popover-item" role="menuitem" aria-disabled="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>Preferences</button>
         <div class="popover-row" role="group" aria-label="Theme"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>Theme
           <div class="tabs" role="radiogroup" aria-label="Theme"><button class="tab" role="radio" aria-checked="false">Light</button><button class="tab" role="radio" aria-checked="false">Dark</button><button class="tab active" role="radio" aria-checked="true">Auto</button></div>
@@ -63,8 +66,8 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
         <button class="popover-item destructive" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span>Log out</button>
       </div>
       <button class="sidebar-avatar-trigger" id="avatar-trigger" aria-haspopup="menu" aria-expanded="false">
-        <span class="avatar" aria-hidden="true">M</span>
-        <span class="sidebar-user-name">Mosko</span>
+        <span class="avatar" aria-hidden="true">M<span class="unread-count" data-in="menu-unread menu-avatar-unread">4</span></span>
+        <span class="sidebar-user-name">Mosko</span><span class="sr-only" data-in="menu-unread menu-avatar-unread">4 unread notifications</span>
         <span class="sidebar-user-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
       </button>
     </div>
@@ -75,10 +78,10 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
   <div class="shell-main" id="shell-main">
     <div class="topbar">
       <!-- Menu button: phone only, first in the row and in tab order. -->
-      <button class="icon-btn menu-trigger" id="menu-trigger" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="app-sidebar"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg></span></button>
+      <button class="icon-btn menu-trigger" id="menu-trigger" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="app-sidebar"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg></span><span class="unread-dot" data-in="unread" aria-hidden="true"></span><span class="sr-only" data-in="unread">Unread notifications</span></button>
       <div class="topbar-left">
         <a class="crumb-back" href="general-ledger.html" data-in="drill-down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>General Ledger</a>
-        <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="closed menu-open menu-avatar no-entity one-entity several switcher-open more-open"><span class="crumb" aria-current="page">Dashboard</span></nav>
+        <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="closed menu-open menu-avatar no-entity one-entity several switcher-open more-open unread menu-unread menu-avatar-unread"><span class="crumb" aria-current="page">Dashboard</span></nav>
         <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="drill-down"><a class="crumb" href="general-ledger.html">General Ledger</a><span class="crumb-sep" aria-hidden="true">›</span><span class="crumb" aria-current="page">Bank Y checking</span></nav>
       </div>
       <div class="topbar-right">
@@ -88,7 +91,7 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
           <!-- One entity: the user's own Person. -->
           <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Mosko (Person). Switch entity" data-in="one-entity"><span class="entity-selector-name">Mosko (Person)</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span></span><span class="entity-selector-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
           <!-- Exactly three members: three circles, no chip. -->
-          <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Family Trust. Switch entity" data-in="closed menu-open menu-avatar more-open drill-down"><span class="entity-selector-name">Family Trust</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span><span class="avatar">J</span><span class="avatar">A</span></span><span class="entity-selector-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
+          <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Family Trust. Switch entity" data-in="closed menu-open menu-avatar more-open drill-down unread menu-unread menu-avatar-unread"><span class="entity-selector-name">Family Trust</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span><span class="avatar">J</span><span class="avatar">A</span></span><span class="entity-selector-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
           <!-- Five members: three circles (you first), then "+2". You are an owner, so you see every member; a viewer's cluster is their own circle only, never "+N". -->
           <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: The Moskos. Switch entity" data-in="several"><span class="entity-selector-name">The Moskos</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span><span class="avatar">K</span><span class="avatar">L</span><span class="avatar overflow">+2</span></span><span class="entity-selector-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
           <!-- Open: the trigger carries aria-expanded="true". -->
@@ -108,7 +111,7 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
         <span class="topbar-separator"></span>
         <!-- "More": the page's own actions (design-system-spec.md § Header). On a phone it is shown only when the page has at least one action, and opens a right-aligned menu under tier 1. -->
         <div class="more-menu-wrap">
-          <button class="icon-btn" type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" data-in="closed menu-open menu-avatar no-entity one-entity several switcher-open drill-down"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></span></button>
+          <button class="icon-btn" type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" data-in="closed menu-open menu-avatar no-entity one-entity several switcher-open drill-down unread menu-unread menu-avatar-unread"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></span></button>
           <button class="icon-btn active" type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="true" aria-controls="page-actions" data-in="more-open"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></span></button>
           <div class="more-menu page-actions" id="page-actions" role="menu" aria-label="Dashboard actions" data-in="more-open">
             <button class="popover-item" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>Refresh</button>
@@ -118,7 +121,7 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
     </div>
 
     <main class="content">
-      <div class="card networth-hero" style="margin-bottom:16px;" data-in="closed menu-open menu-avatar no-entity one-entity several switcher-open more-open">
+      <div class="card networth-hero" style="margin-bottom:16px;" data-in="closed menu-open menu-avatar no-entity one-entity several switcher-open more-open unread menu-unread menu-avatar-unread">
         <span class="eyebrow">Net worth</span>
         <div class="value-row">
           <span class="value">$354,697.42</span>

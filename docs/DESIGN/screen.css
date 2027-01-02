@@ -4094,3 +4094,13 @@ button.pk-chev:hover { background: color-mix(in srgb, var(--foreground) 10%, tra
   .correction-trail .trail-row > .trail-dr:empty, .correction-trail .trail-row > .trail-cr:empty { display: none; }
 }
 @media (min-width: 761px) { .je-entry .ml-row .combo-pop.pk-pop { left: calc(52px + 8px); } }
+
+/* Unread notifications. The count sits on the avatar (expanded sidebar and
+   rail alike) and at the end of the Notifications row; at phone width the
+   closed menu button carries a dot with no number. "9+" above nine. */
+.sidebar-avatar-trigger .avatar { position: relative; }
+.unread-count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; box-sizing: border-box; }
+.avatar > .unread-count { position: absolute; top: -5px; right: -7px; box-shadow: 0 0 0 2px var(--sidebar); }
+.popover-item > .unread-count { margin-left: auto; }
+.menu-trigger { position: relative; }
+.unread-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--background); }
