@@ -1707,7 +1707,7 @@ Each is a `.notice` row: icon, a bold first sentence that says what happened, de
 
 Approve, Decline, Force removal and Confirm each pass through Confirm it's you. Pending requests, an invitee's email included, are shown to owners only.
 
-**Links and imports.** Told to the entity's owners and managers, never to viewers. Each line carries the warning mark (`alert`), a bold first sentence that names the provider and the entity, and one action, **Open Connections**, which opens Connections on that entity. No member is named. Meta: "Connection · <date>", or "Import failed · <date>". Drawn in `entities-access.html#notices-links`.
+**Links and imports.** Told to the entity's owners and managers, never to viewers. Each line carries the warning mark (`alert`), a bold first sentence that names the provider and the entity, and one action, **Open Connections**, which opens Connections on that entity. No member is named. Meta: "Connection · <date>", or "Import failed · <date>". An unread line keeps its place among the twenty the panel lists, as an unread invitation line does; the list is shown newest first. Drawn in `entities-access.html#notices-links`.
 
 | Notice | Text |
 |---|---|

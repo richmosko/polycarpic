@@ -1,15 +1,27 @@
 [
  {
-  "name": "flag: a link flagged for another reason is flagged again",
+  "name": "flag: a link flagged for another reason is flagged again (the read and the update each test the health; each alone is covered by the other, so both are removed)",
   "file": "packages/db/migrations/0073_link_health_notices.sql",
-  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
-  "replace": "       WHERE c.state = 'linked'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id",
+  "find": "       WHERE c.state = 'linked' AND c.link_health = 'ok'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id\n    LOOP\n      BEGIN\n        -- The row is matched again on its health only: a flag set since the read above is never overwritten.\n        UPDATE public.provider_connection u SET link_health = 'principal_invalid'\n         WHERE u.id = v_id AND u.entity_id = v_entity AND u.link_health = 'ok';",
+  "replace": "       WHERE c.state = 'linked'\n         AND NOT EXISTS (SELECT 1 FROM public.membership m\n                          WHERE m.entity_id = c.entity_id AND m.user_id = c.linked_by_user_id AND m.role IN ('manager', 'owner'))\n       ORDER BY c.entity_id, c.id\n    LOOP\n      BEGIN\n        -- The row is matched again on its health only: a flag set since the read above is never overwritten.\n        UPDATE public.provider_connection u SET link_health = 'principal_invalid'\n         WHERE u.id = v_id AND u.entity_id = v_entity;",
   "test": [
    "sh",
    "-c",
    "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a link already flagged for another reason keeps its flag' 2>&1"
   ],
   "must_match": "\u00d7 a link already flagged for another reason keeps its flag"
+ },
+ {
+  "name": "flag: poly_app may call it (a REVOKE from PUBLIC removed alone survives: app's default privileges give PUBLIC nothing)",
+  "file": "packages/db/migrations/0073_link_health_notices.sql",
+  "find": "GRANT EXECUTE ON FUNCTION app.flag_lost_links() TO poly_worker;",
+  "replace": "GRANT EXECUTE ON FUNCTION app.flag_lost_links() TO poly_worker, poly_app;",
+  "test": [
+   "sh",
+   "-c",
+   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'poly_app cannot call it' 2>&1"
+  ],
+  "must_match": "\u00d7 poly_app cannot call it"
  },
  {
   "name": "flag: an unlinked connection is flagged",
@@ -70,30 +82,6 @@
    "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'an entity whose write-sequence row is held' 2>&1"
   ],
   "must_match": "\u00d7 an entity whose write-sequence row is held"
- },
- {
-  "name": "flag: the update overwrites a flag set since the read",
-  "file": "packages/db/migrations/0073_link_health_notices.sql",
-  "find": "         WHERE u.id = v_id AND u.entity_id = v_entity AND u.link_health = 'ok';",
-  "replace": "         WHERE u.id = v_id AND u.entity_id = v_entity;",
-  "test": [
-   "sh",
-   "-c",
-   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'a link already flagged for another reason keeps its flag' 2>&1"
-  ],
-  "must_match": "\u00d7 a link already flagged for another reason keeps its flag"
- },
- {
-  "name": "flag: PUBLIC keeps EXECUTE",
-  "file": "packages/db/migrations/0073_link_health_notices.sql",
-  "find": "REVOKE EXECUTE ON FUNCTION app.flag_lost_links() FROM PUBLIC;--> statement-breakpoint\n",
-  "replace": "",
-  "test": [
-   "sh",
-   "-c",
-   "pnpm exec vitest run -c tests/db/vitest.config.ts --exclude '.claude/**' tests/db/link-health-notices.test.ts -t 'poly_app cannot call it' 2>&1"
-  ],
-  "must_match": "\u00d7 poly_app cannot call it"
  },
  {
   "name": "writer: every health value is told",
