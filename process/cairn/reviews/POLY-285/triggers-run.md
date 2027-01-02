@@ -2,9 +2,9 @@
 
 `python3 -I .claude/skills/testing/scripts/skill_triggers.py`, every phrase in `assets/skill-triggers.json`, headless sessions on `claude-fable-5-2`. The settings lines for the skill hooks were already on the branch.
 
-## Run 2, the form that is committed: exit 0
+## Run 2, every phrase: exit 0
 
-The phrase is sent as it is; the session has the Skill tool and read-only file tools, two turns.
+The phrase is sent as it is; the session has the Skill tool and read-only file tools, two turns. This run passed the tools by `--allowedTools` alone, which adds to the project's allow list; run 3 is the committed form.
 
 ```
 LOADED     work-issue     loaded: work-issue                   Pick up POLY-200 and take it through to a merged pull request.
@@ -30,6 +30,20 @@ exit 0
 ```
 
 Two phrases loaded nothing in two turns ("Start the next cairn issue in the queue.", "Add a loading state to the transactions page's data load."); each skill loaded on its other phrase. Not followed further: whether those two sessions would have loaded the skill on a later turn is not shown.
+
+## Run 3, the committed form, two skills: exit 0
+
+After the review: the tool set is fixed by `--tools`, the probe's skill-use hook writes to a scratch file, and a skill counts only when its call returned without an error. `--skill verify --skill work-issue`:
+
+```
+LOADED     verify         loaded: verify                       The change just merged to main. Read staging back and tell me whether the box needs the installer run.
+LOADED     work-issue     loaded: work-issue                   Pick up POLY-200 and take it through to a merged pull request.
+NOT LOADED work-issue     loaded: nothing                      Start the next cairn issue in the queue.
+3 phrases, 2 skills; loaded on no phrase: none
+exit 0
+```
+
+The real `skill-use.jsonl` held 20 lines before and after these three sessions. The 18 lines that runs 1 and 2 and the first probes had written to it were removed by hand, keeping the lines of the two real sessions. The other eight skills were not run again in this form.
 
 ## Run 1, a harness that measured nothing: 18 of 18 NOT LOADED
 

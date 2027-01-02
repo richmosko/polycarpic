@@ -418,5 +418,29 @@
       "-c",
       "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
     ]
+  },
+  {
+    "name": "probe: the scratch log is not passed to the session",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": ", check=False, env=env)",
+    "replace": ", check=False)",
+    "must_match": "the probe's log reaches the session",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: the session runs somewhere else",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "cwd=ROOT, timeout=timeout",
+    "replace": "cwd=scratch, timeout=timeout",
+    "must_match": "a probe runs in the checkout",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
   }
 ]

@@ -516,6 +516,14 @@ class SkillTriggerTests(unittest.TestCase):
             slow.write_text("#!/bin/sh\necho '{\"type\": \"result\", \"subtype\": \"success\"}'\nexec sleep 30\n")
             slow.chmod(0o755)
             self.assertEqual(m.headless("p", binary=str(slow), timeout=1), "", "a timeout")
+            # a stand-in that reports where it ran and which log its hooks would write
+            tell = Path(d) / "tell"
+            tell.write_text('#!/bin/sh\nprintf \'{"type": "result", "subtype": "success", "cwd": "%s", "log": "%s"}\\n\' "$PWD" "$SKILL_USE_LOG"\n')
+            tell.chmod(0o755)
+            told = json.loads(m.headless("p", binary=str(tell), timeout=30))
+            self.assertEqual(Path(told["cwd"]).resolve(), ROOT.resolve(), "a probe runs in the checkout")
+            self.assertTrue(told["log"].endswith("/skill-use.jsonl"), "the probe's log reaches the session")
+            self.assertNotIn(str(ROOT.resolve()), str(Path(told["log"]).resolve()), "and it is not the real log")
             quick = Path(d) / "quick"
             quick.write_text("#!/bin/sh\necho '{\"type\": \"result\", \"subtype\": \"success\"}'\n")
             quick.chmod(0o755)
