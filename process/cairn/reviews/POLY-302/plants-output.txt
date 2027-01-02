@@ -1,0 +1,4 @@
+plant_fault.py on 3cb0e1b14aad (the commit after it adds only this file), 2027-01-02T03:34Z
+CAUGHT    the receiver never stops itself
+CAUGHT    a session registered inside the grace does not cancel the stop
+2 of 2 caught
