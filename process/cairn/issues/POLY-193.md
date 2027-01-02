@@ -59,3 +59,7 @@ Decisions taken:
 - The feed-start notice from POLY-220 goes to POLY-323.
 
 Estimate: 240 to 360 minutes, $60 to $90.
+
+### @team-lead — 2027-01-02
+
+**Drawing approved by the Principal, 2027-01-02** ("approved"), from shots of `entities-access.html#unread-badge`, `#notices-links` (1280 and 390) and `phone-shell.html#unread`, `#menu-avatar-unread` (390), commit 489de1002. Dark was not shot. Calls in the drawing: the departed linker is not named; the stale line asks for no action; the count is unread notices only (open invitations are not counted), "9+" above nine; a failed import is told once until a sync succeeds.
