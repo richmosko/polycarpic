@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-302 (Receiver self-stop test: wider margin) merged 2027-01-02 via PR [#327](https://github.com/richmosko/polycarpic/pull/327) — no doc version changed; no follow-ups._
-
-- **Next:** POLY-309, then POLY-320 closes POLY-S.
+- **Feature:** SQL test helper comment: the SET ROLE form
+- **Issue:** POLY-309 (cairn)
+- **Milestone:** POLY-S
+- **Branch:** `feature/poly-309-sql-helper-comment`
+- **Started:** 2027-01-02
+- **Goal:** the helper's comment prescribes the form that returns the read's rows.
+- **Status:** In Progress
 
 ## Releases
 
