@@ -28,7 +28,8 @@ import otel_receiver
 from test_loopkey import ROSTER, git, make_data_dir, write_issue
 
 
-REAL_METRICS_DIR = helpers.TESTS_DIR.parent.parent.parent / "process" / "cairn" / "metrics"
+# the main checkout's folder, also when this file runs from a linked worktree: that is where a stray receiver writes
+REAL_METRICS_DIR = helpers.real_metrics_dir()
 _REAL_STATE_SNAPSHOT = None
 
 
@@ -357,6 +358,20 @@ class LiveReceiver(unittest.TestCase):
                 return True
             time.sleep(0.02)
         return False
+
+
+class TheLiveReceiverKeepsItsOwnState(LiveReceiver):
+    def test_its_pid_file_and_sessions_folder_are_under_its_own_root(self):
+        # POLY-317: the module guard tolerates what a live receiver writes itself and, where no receiver runs,
+        # new marker files; this reads the test receiver's own folder, so it holds in CI too
+        import time
+        self.start()
+        own = self.root / "out"
+        deadline = time.time() + 5
+        while not (own / ".sessions" / ".transcripts-dir").is_file() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual((own / ".receiver.pid").read_text(encoding="utf-8").strip(), str(self.proc.pid), "its own pid file")
+        self.assertEqual((own / ".sessions" / ".transcripts-dir").read_text(encoding="utf-8"), str(self.root / "transcripts"), "its own sessions folder")
 
 
 class TheLiveReceiverAcrossAMerge(LiveReceiver):

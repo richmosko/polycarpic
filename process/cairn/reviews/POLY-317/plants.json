@@ -1,0 +1,10 @@
+[
+  {
+    "name": "own state: the pid file goes to another folder (a safe stand-in for the main checkout's: planting the real fault writes the live receiver's state)",
+    "file": "scripts/cairn/tests/test_poly281_single_session_cost.py",
+    "find": "\"--pidfile\", str(root / \"out\" / \".receiver.pid\")],",
+    "replace": "\"--pidfile\", str(root / \"elsewhere\" / \".receiver.pid\")],",
+    "must_match": "test_its_pid_file_and_sessions_folder_are_under_its_own_root",
+    "test": ["sh", "-c", "cd scripts/cairn && python3 run_tests.py -p 'test_poly281*.py' 2>&1"]
+  }
+]
