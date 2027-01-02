@@ -1,0 +1,18 @@
+plant_fault.py on 2db9f117d8b6, 2027-01-02T01:29Z
+CAUGHT    wiring: the event is not checked
+CAUGHT    wiring: the matcher is not checked
+CAUGHT    wiring: a named hook counts as run
+CAUGHT    wiring: the check returns nothing
+CAUGHT    skill budget: a skill file over the budget
+CAUGHT    state budget: the file over its budget
+CAUGHT    triggers file: a skill in neither list
+CAUGHT    triggers file: a relied-on skill has no phrase
+CAUGHT    triggers file: a phrase names its own skill
+CAUGHT    stream: any tool counts as a skill call
+CAUGHT    stream: a user line counts
+CAUGHT    verdict: an unfinished run reads as not loaded
+CAUGHT    verdict: any loaded skill counts
+CAUGHT    verdict: a skill that loaded on no phrase passes
+CAUGHT    verdict: nothing run is a pass
+CAUGHT    verdict: every phrase must load
+16 of 16 caught
