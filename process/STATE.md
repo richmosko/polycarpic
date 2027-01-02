@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Cost test writes the live receiver's state
-- **Issue:** POLY-317 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-317-cost-test-own-state`
-- **Started:** 2027-01-02
-- **Goal:** the cost test starts its receiver with its own state folder, and a guard in the file shows the real one is untouched.
-- **Status:** In Progress
+_None. POLY-317 (Cost test writes the live receiver's state) merged 2027-01-02 via PR [#326](https://github.com/richmosko/polycarpic/pull/326) — no doc version changed; follow-ups on POLY-320._
+
+- **Next:** POLY-S has three small issues left: POLY-302, POLY-309, POLY-320.
 
 ## Releases
 

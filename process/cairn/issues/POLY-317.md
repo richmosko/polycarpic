@@ -1,14 +1,14 @@
 ---
 id: POLY-317
 title: Cost test writes the live receiver's state
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/326
 created: 2026-12-31
 updated: 2027-01-01
 ---
@@ -21,9 +21,9 @@ Not checked: whether the live receiver reads `.transcripts-dir` again after its 
 
 ## Acceptance criteria
 
-- [ ] The test starts a copy of the receiver whose state folder is its own, as the other receiver tests do.
-- [ ] Running the file alone leaves the main checkout's `.receiver.pid` and `.sessions/` as they were, within what the shared guard tolerates (`helpers.diagnose_real_state`: a live receiver's heartbeat and last-flush files, a file added to `.sessions/`, a pid file rewritten to a live pid), shown by a test; and the test receiver's own pid file and sessions folder are shown to be under its temporary root.
-- [ ] The question above is answered on this issue.
+- [x] The test starts a copy of the receiver whose state folder is its own, as the other receiver tests do. — scripts/cairn/tests/test_poly281_single_session_cost.py: test_its_pid_file_and_sessions_folder_are_under_its_own_root
+- [x] Running the file alone leaves the main checkout's `.receiver.pid` and `.sessions/` as they were, within what the shared guard tolerates (`helpers.diagnose_real_state`: a live receiver's heartbeat and last-flush files, a file added to `.sessions/`, a pid file rewritten to a live pid), shown by a test; and the test receiver's own pid file and sessions folder are shown to be under its temporary root. — scripts/cairn/tests/test_poly281_single_session_cost.py: setUpModule/tearDownModule (the real-state guard; red in e399fa209), test_its_pid_file_and_sessions_folder_are_under_its_own_root
+- [x] The question above is answered on this issue. — the comment of 2027-01-02 on this issue
 
 ## Comments
 
@@ -52,3 +52,7 @@ No token record was attributed wrongly. `.transcripts-dir` is written in two pla
 What the overwrite did change, beyond the pid file: `.engine-fingerprint`. `--status` and `--ensure-running` compare the files on disk with that marker, so after a run of the test file the live receiver's staleness answer was the test receiver's: computed from the same source files at a later moment. On a branch that edits the engine this reads `engine: current` for a live receiver still running the old code. Seen on 2027-01-02: the guard named `.engine-fingerprint` and `.transcripts-dir` as changed.
 
 No planted fault was run for this change: the fault is "the test writes the live receiver's state", and planting it writes that state. The red commit (`the guard alone, on the old start line`) is the evidence that the guard trips.
+
+### @team-lead — 2027-01-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/326. Closes when it merges. Review: three reads, no blocking finding, nothing open at 01cc34b77e44.
