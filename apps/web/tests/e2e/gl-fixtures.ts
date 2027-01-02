@@ -16,7 +16,7 @@
 //   2026-01-02  K     opening Register Checking 2500.00 (a custodial account)
 //   2026-01-05  S     opening Sailboat 45000.00
 //   2026-02-01  D     Boat upkeep Dr 6000.00 / Accumulated depreciation Cr 6000.00    (the contra, under Sailboat)
-//   2026-02-15  H     Old hobby Dr 30.00 / Petty cash Cr 30.00; Old hobby then made inactive (an inactive category with a balance)
+//   2026-02-15  H     Old hobby Dr 30.00 / Petty cash Cr 30.00; Old hobby then made inactive (an inactive category; its 30.00 shows only in a 2026 run)
 //   Y 01-01     G26   Groceries Dr 120.00 / Petty cash Cr 120.00, corrected through correctManualEntry into
 //               its reversal (the same day) and G26' Groceries Dr 100.00 / Petty cash Cr 100.00   (a pair reversed within a year, and a 'corrected' row)
 //   2026-04-01  W26   Petty cash Dr 500.00 / Wages Cr 500.00, the G12 description and memo
