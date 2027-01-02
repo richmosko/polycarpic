@@ -39,25 +39,32 @@ def _lines(text):
 
 
 def loaded_skills(text):
-    """The skills the session's own Skill tool calls name, in order."""
-    out = []
+    """The skills the session's own Skill tool calls loaded, in order: a call counts once its result came back
+    and was not an error."""
+    calls, good = [], set()
     for d in _lines(text):
-        if d.get("type") != "assistant":
-            continue
         message = d.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         for c in content if isinstance(content, list) else []:
-            if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
+            if not isinstance(c, dict):
+                continue
+            if d.get("type") == "assistant" and c.get("type") == "tool_use" and c.get("name") == "Skill":
                 inp = c.get("input")
                 skill = inp.get("skill") if isinstance(inp, dict) else None
                 if isinstance(skill, str):
-                    out.append(skill)
-    return out
+                    calls.append((c.get("id"), skill))
+            elif d.get("type") == "user" and c.get("type") == "tool_result" and not c.get("is_error"):
+                good.add(c.get("tool_use_id"))
+    return [skill for call_id, skill in calls if call_id is not None and call_id in good]
+
+
+ENDS = ("success", "error_max_turns")
 
 
 def finished(text):
-    """True when the stream holds the session's result line: without it, no call is not a verdict."""
-    return any(d.get("type") == "result" for d in _lines(text))
+    """True when the session ended the way a probe ends: its result line says success or the turn cap.
+    No result line, or one for an API or sign-in error, is a harness fault and never a verdict."""
+    return any(d.get("type") == "result" and d.get("subtype") in ENDS for d in _lines(text))
 
 
 def check(phrases, run):
@@ -97,6 +104,16 @@ def headless(phrase, binary="claude", timeout=600):
         return r.stdout
 
 
+def report(rows):
+    out = []
+    for r in rows:
+        also = ", ".join(r["loaded"]) or "nothing"
+        out.append(f"{r['verdict']:<10} {r['skill']:<14} loaded: {also:<28} {r['phrase']}")
+    missed = sorted({r["skill"] for r in rows} - {r["skill"] for r in rows if r["verdict"] == "LOADED"})
+    out.append(f"{len(rows)} phrases, {len({r['skill'] for r in rows})} skills; loaded on no phrase: {', '.join(missed) or 'none'}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--skill", action="append", help="run only this skill's phrases (repeatable)")
@@ -109,11 +126,8 @@ def main():
             return 2
         phrases = {s: phrases[s] for s in args.skill}
     rows, code = check(phrases, headless)
-    for r in rows:
-        also = ", ".join(r["loaded"]) or "nothing"
-        print(f"{r['verdict']:<10} {r['skill']:<14} loaded: {also:<28} {r['phrase']}")
-    missed = sorted({r["skill"] for r in rows} - {r["skill"] for r in rows if r["verdict"] == "LOADED"})
-    print(f"{len(rows)} phrases, {len({r['skill'] for r in rows})} skills; loaded on no phrase: {', '.join(missed) or 'none'}")
+    for line in report(rows):
+        print(line)
     return code
 
 
