@@ -33,10 +33,10 @@ describe('ci.yml: shape and the untouched cairn check', () => {
     expect(needsOf(w.jobs.cairn!)).toEqual([]);
     for (const [id, j] of Object.entries(w.jobs)) if (id !== 'cairn') expect(needsOf(j), id).not.toContain('cairn');
   });
-  it('cairn filter literals are byte-identical to 31d62ab  [red if: PATTERN/EXCLUDE/PINNED_RULINGS edited]', () => {
+  it('cairn filter literals are pinned  [red if: PATTERN/EXCLUDE/PINNED_RULINGS edited]', () => {
     const body = cairnBody();
     for (const lit of [
-      String.raw`PATTERN='^(scripts/cairn/|\.claude/|process/WORKFLOW\.md$|process/TRACKER\.md$|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'`,
+      String.raw`PATTERN='^(scripts/cairn/|\.claude/|CLAUDE\.md$|process/WORKFLOW\.md$|process/TRACKER\.md$|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'`,
       `EXCLUDE='^process/cairn/(issues|milestones|majors|archive|reviews)/'`,
       String.raw`PINNED_RULINGS='^process/cairn/reviews/(POLY-6|POLY-10|POLY-26|POLY-48|POLY-51)/ruling\.md$'`,
     ]) expect(body).toContain(lit);

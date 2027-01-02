@@ -13,8 +13,10 @@ Each phrase starts a full session and costs tokens: run it by hand, never in CI.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,7 +25,7 @@ ROOT = HERE.parents[3]
 # The phrase is sent as it is, and the session may begin the work with read-only tools: a session told
 # not to start loads no skill at all (POLY-285: 18 of 18 read NOT LOADED that way). Two turns, so one
 # look at the tree before the skill call still counts.
-TOOLS = ["Skill", "Read", "Grep", "Glob"]
+TOOLS = ["Skill", "Read", "Grep", "Glob"]  # probe() gives a session these and no others
 
 
 def _lines(text):
@@ -76,12 +78,23 @@ def check(phrases, run):
     return rows, 2 if unproven else 1 if failed else 0
 
 
-def headless(phrase):
-    r = subprocess.run(
-        ["claude", "-p", phrase, "--output-format", "stream-json", "--verbose", "--allowedTools", *TOOLS, "--max-turns", "2",
-         "--no-session-persistence"],
-        capture_output=True, text=True, cwd=ROOT, timeout=600, check=False)
-    return r.stdout
+def probe(phrase, scratch):
+    """The command and environment of one probe. --tools is the whole tool set: --allowedTools alone would add
+    to the project's allow list, which holds shell commands. The skill-use hook writes to the scratch folder."""
+    argv = ["claude", "-p", phrase, "--output-format", "stream-json", "--verbose", "--tools", ",".join(TOOLS),
+            "--allowedTools", *TOOLS, "--max-turns", "2", "--no-session-persistence"]
+    return argv, dict(os.environ, SKILL_USE_LOG=str(Path(scratch) / "skill-use.jsonl"))
+
+
+def headless(phrase, binary="claude", timeout=600):
+    """The session's stream, or "" when it could not run or did not end in time: no result, never a verdict."""
+    with tempfile.TemporaryDirectory() as scratch:
+        argv, env = probe(phrase, scratch)
+        try:
+            r = subprocess.run([binary] + argv[1:], capture_output=True, text=True, cwd=ROOT, timeout=timeout, check=False, env=env)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return r.stdout
 
 
 def main():

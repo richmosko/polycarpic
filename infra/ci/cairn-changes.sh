@@ -32,7 +32,8 @@ CHANGED="$(git diff --no-renames -z --name-only "$BASE" HEAD | tr '\0' '\n')"
 
 # POLY-74: only the process/ paths a test actually reads stay in PATTERN
 # (WORKFLOW.md/TRACKER.md, process/cairn/ minus the tracker records in EXCLUDE).
-PATTERN='^(scripts/cairn/|\.claude/|process/WORKFLOW\.md$|process/TRACKER\.md$|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'
+# The root CLAUDE.md is here because a workflow test holds its size budget.
+PATTERN='^(scripts/cairn/|\.claude/|CLAUDE\.md$|process/WORKFLOW\.md$|process/TRACKER\.md$|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'
 EXCLUDE='^process/cairn/(issues|milestones|majors|archive|reviews)/'
 # PINNED_RULINGS is a carve-out from EXCLUDE: a ruling.md under the excluded
 # process/cairn/reviews/ never reaches the PATTERN check, so it is checked

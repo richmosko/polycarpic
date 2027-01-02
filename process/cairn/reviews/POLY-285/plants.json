@@ -14,8 +14,8 @@
   {
     "name": "wiring: the matcher is not checked",
     "file": "tests/workflow/test_skill_hooks.py",
-    "find": "tool in str(g.get(\"matcher\", \"\")).split(\"|\") and re.search",
-    "replace": "re.search",
+    "find": "tool in str(g.get(\"matcher\", \"\")).split(\"|\") and h.get(\"command\", \"\") ==",
+    "replace": "h.get(\"command\", \"\") ==",
     "must_match": "a matcher that leaves a tool out",
     "test": [
       "sh",
@@ -26,8 +26,8 @@
   {
     "name": "wiring: a named hook counts as run",
     "file": "tests/workflow/test_skill_hooks.py",
-    "find": "re.search(rf\"python3 [^;|&]*{re.escape(script)}\", h.get(\"command\", \"\"))\n                for g in settings",
-    "replace": "script in h.get(\"command\", \"\")\n                for g in settings",
+    "find": "h.get(\"command\", \"\") == f'python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/{script}\"'",
+    "replace": "script in h.get(\"command\", \"\")",
     "must_match": "a hook named but not run",
     "test": [
       "sh",
@@ -185,6 +185,90 @@
     "find": "hit = hit or ok",
     "replace": "hit = ok and (hit or not rows or rows[-1][\"skill\"] != skill)",
     "must_match": "one phrase in two is enough",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "wiring: the old pattern, a call after an exit counts",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "h.get(\"command\", \"\") == f'python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/{script}\"'",
+    "replace": "re.search(rf\"python3 [^;|&]*{re.escape(script)}\", h.get(\"command\", \"\"))",
+    "must_match": "an exit before the call",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "ci filter: CLAUDE.md alone does not run the cairn job",
+    "file": "infra/ci/cairn-changes.sh",
+    "find": "|CLAUDE\\.md$|",
+    "replace": "|",
+    "must_match": "CLAUDE.md must still trigger the cairn job",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_cairn_test_boundary*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: no tool limit",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "\"--tools\", \",\".join(TOOLS),\n            ",
+    "replace": "",
+    "must_match": "is not in list",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: a shell tool in the set",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "TOOLS = [\"Skill\", \"Read\", \"Grep\", \"Glob\"]",
+    "replace": "TOOLS = [\"Skill\", \"Read\", \"Grep\", \"Glob\", \"Bash\"]",
+    "must_match": "the tools a probe has",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: the real skill-use log",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "dict(os.environ, SKILL_USE_LOG=str(Path(scratch) / \"skill-use.jsonl\"))",
+    "replace": "dict(os.environ, SKILL_USE_LOG=str(ROOT / \"skill-use.jsonl\"))",
+    "must_match": "a probe never writes the real skill-use log",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: a timeout is not caught",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "except (OSError, subprocess.TimeoutExpired):",
+    "replace": "except OSError:",
+    "must_match": "TimeoutExpired",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: a missing binary is not caught",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "except (OSError, subprocess.TimeoutExpired):",
+    "replace": "except subprocess.TimeoutExpired:",
+    "must_match": "FileNotFoundError",
     "test": [
       "sh",
       "-c",
