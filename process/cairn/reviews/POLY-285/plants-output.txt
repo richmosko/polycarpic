@@ -1,4 +1,4 @@
-plant_fault.py on 05968d6eb3b5 (the commit after it adds only this file), 2027-01-02T01:44Z
+plant_fault.py on f9cf37f5ab78 (the commit after it adds only this file), 2027-01-02T01:59Z
 CAUGHT    wiring: the event is not checked
 CAUGHT    wiring: the matcher is not checked
 CAUGHT    wiring: a named hook counts as run
@@ -22,4 +22,16 @@ CAUGHT    probe: a shell tool in the set
 CAUGHT    probe: the real skill-use log
 CAUGHT    probe: a timeout is not caught
 CAUGHT    probe: a missing binary is not caught
-23 of 23 caught
+CAUGHT    stream: a refused skill call counts
+CAUGHT    stream: the result is not read at all
+CAUGHT    stream: any result line is an end
+CAUGHT    stream: nothing ever finished
+CAUGHT    report: the missed skills are not named
+CAUGHT    main: an unknown skill name runs everything or passes
+CAUGHT    own name: only a whitespace-split word counts
+CAUGHT    probe: one turn only
+CAUGHT    skill budget: the glob reads nothing
+CAUGHT    state budget: the file is not read
+CAUGHT    triggers file: a skill in both lists
+CAUGHT    triggers file: a name with no skill folder
+35 of 35 caught
