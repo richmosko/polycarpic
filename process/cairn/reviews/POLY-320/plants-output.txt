@@ -1,4 +1,4 @@
-plant_fault.py on 2a1eba042568 (the commit after it adds only this file), 2027-01-02T06:31Z
+plant_fault.py on c773d12418cf (the commit after it adds only this file), 2027-01-02T06:59Z
 CAUGHT    the helper does not ask git for the main checkout
 CAUGHT    a test file derives the real metrics folder itself
 CAUGHT    the pre-PR script names the record again
@@ -10,4 +10,9 @@ CAUGHT    ci_wait does not see the head move
 CAUGHT    ci_wait calls every ended run green
 CAUGHT    ci_wait takes a closed pull request
 CAUGHT    ci_wait treats a run that is still going as ended
-11 of 11 caught
+CAUGHT    pre-pr reads a failed image step as run
+CAUGHT    pre-pr never reads the image as run
+CAUGHT    pre-pr ends on a bare green when the image was not built
+SURVIVED  ci_wait lets a gh answer of the wrong shape through as a traceback
+CAUGHT    ci_wait does not catch a missing gh
+15 of 16 caught
