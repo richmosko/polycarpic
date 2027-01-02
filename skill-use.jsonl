@@ -7,3 +7,6 @@
 {"ts": "2027-01-02T04:50:04Z", "session": "a53c024d-6b18-4b10-8707-0ac37c288650", "skill": "risk-review"}
 {"ts": "2027-01-02T05:08:40Z", "session": "89489773-e0f1-4774-a1a4-8a19939a54ed", "skill": "frontend"}
 {"ts": "2027-01-02T05:22:10Z", "session": "e5f2d6e6-d492-41c1-bc37-a2acf1dd49c6", "skill": "risk-review"}
+{"ts": "2027-01-02T06:20:02Z", "session": "89489773-e0f1-4774-a1a4-8a19939a54ed", "skill": "infra"}
+{"ts": "2027-01-02T06:44:15Z", "session": "fb6f540c-27a1-43f3-8f64-86f82f93f185", "skill": "security-read"}
+{"ts": "2027-01-02T06:44:15Z", "session": "c00cd3bb-3bc1-43d2-b0d8-998cf074cb12", "skill": "risk-review"}
