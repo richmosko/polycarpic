@@ -18,7 +18,7 @@ Follow-ups grouped from POLY-319 (split from POLY-283). All are code or notes th
 ## Acceptance criteria
 
 - [ ] `scripts/cairn/pre_pr_record.py`, the record `infra/ci/pre-pr.mjs` writes for it, `tests/ci/pre-pr-record.test.ts` and the record's format note are removed together, or the record gets a caller in `work-issue`.
-- [ ] `.claude/hooks/worktree_identity.py` and its test are removed; the helpers three other tests import from that test file (`_sandboxed`, `_sleeper`) move or go with the sandbox-era skip rules they serve.
+- [ ] `.claude/hooks/worktree_identity.py` and its test stay with the backup agent files (the Principal, 2027-01-02), and are removed with them under the criterion below; SECURITY says the identity control is in force only when a roster runs with the hook wired in settings, which it is not.
 - [ ] When the backup agent files under `.claude/agents/` are removed (the Principal's word), the archive at `~/.claude/projects/-Users-mosko-Projects-polycarpic/memory-archive-2026-12-31/` is deleted on the Principal's word, and `retired-roles.txt` lists each removed role.
 - [ ] Whether a reviewer needs a shutdown request with team mode off is read from the agent list after the first review, and the `work-issue` gotcha is kept or reworded.
 - [ ] `process/STATE.md`'s Current Phase block no longer names a driver agent (a doc update: the merge gate refuses a STATE change outside the Active Feature block on an issue's pull request). From POLY-319.
@@ -45,3 +45,7 @@ Not in this pull request:
 
 Expected risk: high (`infra/ci`, `.claude/skills`, cairn tests). `pnpm pre-pr` cannot exit 0 on this Mac for a change under `infra/ci` (the documented two steps).
 Estimate: 90 minutes, about $20.
+
+### @team-lead — 2027-01-01
+
+The Principal's decision, 2027-01-02, on `.claude/hooks/worktree_identity.py`: "A". Option A as asked: keep the hook with the backup agent files, and correct SECURITY now, which describes it in the present tense as a working control while it has not been wired in settings since team mode went off. The hook and its test go when the agent files go. The criterion is amended in place.
