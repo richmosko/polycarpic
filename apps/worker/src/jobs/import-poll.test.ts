@@ -15,6 +15,7 @@ const H = vi.hoisted(() => ({
   ingestCalls: [] as { opener: any; target: any; range: any }[],
   ingestImpl: null as null | ((o: { opener: any; target: any; range: any }) => Promise<unknown>),
   credentialUse: vi.fn(),
+  flag: (): number => 0,
   attempts: null as null | { record: (...a: unknown[]) => void; latest: (...a: unknown[]) => Date | null },
 }));
 
@@ -24,7 +25,7 @@ vi.mock('./import-attempts.ts', async (orig) => ({
   ...((await orig()) as object),
   jobAttempts: { record: (...a: unknown[]) => H.attempts?.record(...a), latest: (...a: unknown[]) => H.attempts?.latest(...a) ?? null },
 }));
-vi.mock('../../../../packages/db/src/schedule.ts', () => ({ readSchedule: vi.fn(async () => H.rows) }));
+vi.mock('../../../../packages/db/src/schedule.ts', () => ({ readSchedule: vi.fn(async () => H.rows), flagLostLinks: vi.fn(async () => H.flag()) }));
 vi.mock('../../../../packages/db/src/index.ts', async (orig) => ({
   ...((await orig()) as object),
   withSystem: vi.fn(async (job: string, target: any, grant: Uint8Array, fn: (tx: unknown) => Promise<unknown>) => {
@@ -82,6 +83,7 @@ beforeEach(() => {
   H.rows = [row(E1, C1, 1), row(E2, C2, 2)];
   H.bindings.length = 0; H.grantBytes.clear(); H.withSystemCalls.length = 0; H.ingestCalls.length = 0; H.ingestImpl = null; H.inside.depth = 0;
   H.credentialUse.mockReset();
+  H.flag = () => 0;
   H.attempts = null;
 });
 beforeEach(async () => {
@@ -147,6 +149,23 @@ describe('K6, K9: two openers per target, the grant opener never leaves the poll
     expect(H.bindings).toEqual([]);
     expect(H.withSystemCalls).toEqual([]);
     expect(H.ingestCalls).toEqual([]);
+  });
+});
+
+describe('POLY-193: links whose linker lost the seat are flagged at the start of the tick', () => {
+  it('the count flagged is in the run\'s result, and absent at zero  [red if: the poll never calls flagLostLinks]', async () => {
+    H.rows = [];
+    H.flag = () => 2;
+    const { job } = await loadJob();
+    expect(await job.run()).toEqual({ targets: 0, polled: 0, failed: 0, flagged: 2 });
+    H.flag = () => 0;
+    expect(await job.run()).toEqual({ targets: 0, polled: 0, failed: 0 });
+  });
+  it('a flagging that throws is logged and the due targets are still polled  [red if: the throw ends the tick, or is swallowed with no log line]', async () => {
+    H.flag = () => { throw new Error('flag-boom'); };
+    const { job, log } = await loadJob();
+    expect(await job.run()).toMatchObject({ targets: 2, polled: 2, failed: 0 });
+    expect(log.error.mock.calls.map((c: unknown[]) => c[0])).toEqual(['import_poll.flag_lost_links']);
   });
 });
 

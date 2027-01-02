@@ -3,6 +3,8 @@
   import { page } from '$app/state';
   import { DropdownMenu } from 'bits-ui';
   import NotificationsPanel from '../notifications/NotificationsPanel.svelte';
+  import { unreadLabel } from '../notifications/notices';
+  import { useUnread } from '../notifications/unread.svelte';
   import Icon from './Icon.svelte';
   import type { ShellSession } from './session';
   import { withEntity } from './shell-data';
@@ -21,6 +23,11 @@
   const ic = 'size-4 shrink-0';
   const on = 'data-highlighted:bg-accent data-highlighted:text-accent-foreground cursor-pointer select-none';
   const off = 'text-muted-foreground aria-disabled:cursor-not-allowed select-none';
+
+  // POLY-193: the unread count, on the avatar and at the end of the Notifications row.
+  const unread = useUnread();
+  const badge = $derived(session ? unreadLabel(unread.count) : null);
+  const pill = 'bg-primary text-primary-foreground min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold';
 
   let notifications = $state(false);
   /** The panel takes the focus; the menu must not take it back to its trigger as it closes. */
@@ -63,7 +70,7 @@
           opening = true;
           notifications = true;
         }}
-        class="{on} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="bell" class={ic} />Notifications</DropdownMenu.Item>
+        class="{on} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="bell" class={ic} />Notifications{#if badge}<span data-testid="unread-row" aria-hidden="true" class="{pill} ml-auto">{badge}</span><span class="sr-only">, {badge} unread</span>{/if}</DropdownMenu.Item>
     {/if}
     <DropdownMenu.Item disabled aria-disabled="true" class="{off} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="sliders" class={ic} />Preferences</DropdownMenu.Item>
     {#if up}
@@ -115,10 +122,10 @@
   >
     <span
       aria-hidden="true"
-      class="bg-secondary text-secondary-foreground flex shrink-0 items-center justify-center rounded-full font-medium {up ? 'size-[34px] text-[13px]' : 'size-8 text-xs'}"
-      >{initial}</span
+      class="bg-secondary text-secondary-foreground relative flex shrink-0 items-center justify-center rounded-full font-medium {up ? 'size-[34px] text-[13px]' : 'size-8 text-xs'}"
+      >{initial}{#if badge}<span data-testid="unread-avatar" class="{pill} ring-sidebar absolute -top-1.5 -right-2 ring-2">{badge}</span>{/if}</span
     >
-    <span class="sr-only">{name}</span>
+    <span class="sr-only">{name}{#if badge}, {badge} unread notifications{/if}</span>
     <span aria-hidden="true" class="truncate {up ? 'flex-1 text-[15px] font-medium' : 'rail:hidden'}">{name}</span>
     {#if up}<Icon name="chevronDown" class="size-4 shrink-0 opacity-70 rotate-180 transition-transform group-data-[state=open]:rotate-0" />{/if}
   </DropdownMenu.Trigger>
@@ -130,5 +137,5 @@
 </DropdownMenu.Root>
 
 {#if notifications}
-  <NotificationsPanel onclose={() => (notifications = false)} />
+  <NotificationsPanel onclose={() => (notifications = false)} onread={unread.clear} />
 {/if}

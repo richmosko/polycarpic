@@ -9,6 +9,7 @@ vi.mock('@poly/auth/web', () => ({
   myEntityMembers: async () => [],
   myEntityInvitations: async () => [],
   listMyOffers: async () => [],
+  countMyUnreadNotices: async () => 0,
   mySecondStep: async () => ({ secondStep: { secondStepAt: null, step: 'password', hasPassword: true, resetCodeNeeded: false, totpAddedAt: null, passkeys: [] }, recentAuthOk: false }),
   CREATABLE_TYPES: ['person'],
   TAX_BY_TYPE: { person: ['individual'] },

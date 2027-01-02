@@ -3,7 +3,7 @@
 // is opened inside `use`, handed to withSystem as the bytes the opener gave, and zeroed by the opener when the callback settles (K9, RC8).
 import type { Fields } from '@poly/config/log';
 import { withSystem } from '@poly/db';
-import { readSchedule, type ScheduleRow } from '@poly/db/schedule';
+import { flagLostLinks, readSchedule, type ScheduleRow } from '@poly/db/schedule';
 import { ImportFailure, ingest, socketTransport, isImportSchedule, providerSyncAllowance, recordFailedBatch, SYNC_RESERVE_PER_DAY, type FailureRecord, type ParserTransport, type Range } from '@poly/import';
 import { jobAttempts, later, type AttemptLog } from './import-attempts.ts';
 import { isDue } from './import-due.ts';
@@ -79,6 +79,13 @@ const runTransport = (): ParserTransport => {
 };
 
 export async function importPoll(log: JobLog, now: Date = new Date(), attempts: AttemptLog = jobAttempts, transport: ParserTransport = runTransport()): Promise<Fields> {
+  // POLY-193: a link whose linker lost the seat is flagged here, so its owners and managers are told. A failure is logged and the poll goes on.
+  let flagged = 0;
+  try {
+    flagged = await flagLostLinks();
+  } catch (e) {
+    log.error('import_poll.flag_lost_links', { job: 'import_poll', err: e });
+  }
   const targets = (await readSchedule()).filter((row) => rowDue(row, now, attempts));
   const range = lastDays(now, WINDOW_DAYS);
   let polled = 0;
@@ -94,5 +101,5 @@ export async function importPoll(log: JobLog, now: Date = new Date(), attempts: 
       log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, ...failureFields(e), ...(e instanceof ImportFailure ? {} : { err: e }) });
     }
   }
-  return { targets: targets.length, polled, failed };
+  return { targets: targets.length, polled, failed, ...(flagged > 0 ? { flagged } : {}) };
 }

@@ -19,7 +19,7 @@ vi.mock('./import-attempts.ts', async (orig) => ({
   ...((await orig()) as object),
   jobAttempts: { record: (...a: unknown[]) => H.attempts?.record(...a), latest: (...a: unknown[]) => H.attempts?.latest(...a) ?? null },
 }));
-vi.mock('../../../../packages/db/src/schedule.ts', () => ({ readSchedule: vi.fn(async () => H.rows) }));
+vi.mock('../../../../packages/db/src/schedule.ts', () => ({ readSchedule: vi.fn(async () => H.rows), flagLostLinks: vi.fn(async () => 0) }));
 vi.mock('../../../../packages/db/src/index.ts', async (orig) => ({
   ...((await orig()) as object),
   withSystem: vi.fn(async (_job: string, _target: unknown, _grant: Uint8Array, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: 'stub' })),

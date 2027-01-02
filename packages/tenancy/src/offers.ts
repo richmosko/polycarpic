@@ -64,7 +64,12 @@ export type NoticeKind =
   | 'member_removed'
   | 'access_ended'
   // POLY-305: the member's own role change; no subject, and `fromRole` holds the old role.
-  | 'own_role_changed';
+  | 'own_role_changed'
+  // POLY-193: a link that stopped importing, or an import that failed, told to owners and managers. The subject is the provider; no role.
+  | 'link_principal_invalid'
+  | 'link_token_expired'
+  | 'link_stale'
+  | 'import_failed';
 
 export interface Notice {
   id: string;
@@ -73,9 +78,12 @@ export interface Notice {
   entityName: string;
   /** The member's name for `joined`; the invited address for the others. */
   subject: string | null;
-  role: Role;
+  /** Null on a link or import line. */
+  role: Role | null;
   /** The old role, on a role change; null on every other line. */
   fromRole?: Role | null;
+  /** A link or import line: when that connection's last import before the notice finished; null when none did. */
+  since?: string | null;
   createdAt: string;
   read: boolean;
 }
@@ -232,10 +240,11 @@ export async function myNotices(tx: Tx): Promise<Notice[]> {
     entity_id: string;
     entity_name: string;
     subject: string | null;
-    role: Role;
+    role: Role | null;
     created_at: Date | string;
     read_at: Date | string | null;
     from_role: Role | null;
+    since: Date | string | null;
   }>(sql`SELECT * FROM app.my_notices()`);
   return r.rows.map((x) => ({
     id: x.id,
@@ -245,9 +254,16 @@ export async function myNotices(tx: Tx): Promise<Notice[]> {
     subject: x.subject,
     role: x.role,
     fromRole: x.from_role ?? null,
+    since: x.since === null || x.since === undefined ? null : iso(x.since),
     createdAt: iso(x.created_at),
     read: x.read_at !== null,
   }));
+}
+
+/** How many of those twenty the caller has not read: the number on the avatar (POLY-193). */
+export async function unreadNoticeCount(tx: Tx): Promise<number> {
+  const r = await tx.execute<{ n: number }>(sql`SELECT pg_catalog.count(*)::int AS n FROM app.my_notices() WHERE read_at IS NULL`);
+  return Number(r.rows[0]?.n ?? 0);
 }
 
 /** Marks the caller's own notices read; the policy writes no other recipient's row. */

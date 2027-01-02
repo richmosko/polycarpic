@@ -12,7 +12,8 @@
 
   // `sidebar`: over the sidebar's foot, where the avatar is. `center`: the waiting page has no avatar, so at desktop it is a modal over a scrim
   // in the viewport's centre; a phone gets the same bottom sheet either way.
-  let { onclose, placement = 'sidebar' }: { onclose: () => void; placement?: 'sidebar' | 'center' } = $props();
+  // `onread`: the list was loaded and its unread lines sent to be marked, so the count on the avatar is spent (POLY-193).
+  let { onclose, placement = 'sidebar', onread }: { onclose: () => void; placement?: 'sidebar' | 'center'; onread?: () => void } = $props();
   const centered = $derived(placement === 'center');
 
   let list = $state<{ offers: MyOffer[]; notices: Notice[] } | null>(null);
@@ -21,7 +22,10 @@
   onMount(async () => {
     list = await loadNotifications();
     failed = list === null;
-    if (list) void markRead(list.notices);
+    if (list) {
+      void markRead(list.notices);
+      if (list.notices.some((n) => !n.read)) onread?.();
+    }
   });
 
   /** A press that leaves for the invitation page, carried there in memory. */
@@ -33,6 +37,11 @@
   function toEntities() {
     onclose();
     void goto('/entities');
+  }
+  /** POLY-193: a link or import line opens Connections on the entity it is about. */
+  function toConnections(entity: string) {
+    onclose();
+    void goto(`/custodial-accounts/connections?entity=${entity}`);
   }
 
   const btn = 'focus-visible:ring-ring rounded-md px-2.5 py-1 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
@@ -75,9 +84,9 @@
             {#if words}
               <li class={item}>
                 <Icon name={noticeIcon(n.kind)} class="text-muted-foreground mt-0.5 size-4" />
-                <div><p>{words.text}</p><span class="text-muted-foreground text-xs">{words.meta}</span></div>
+                <div><p>{#if words.lead}<strong class="font-semibold">{words.lead}</strong>{' '}{/if}{words.text}</p><span class="text-muted-foreground text-xs">{words.meta}</span></div>
                 {#if words.button}
-                  <div class="col-start-2"><button type="button" class={outline} onclick={toEntities}>{words.button}</button></div>
+                  <div class="col-start-2"><button type="button" class={outline} onclick={() => (words.button === 'Open Connections' ? toConnections(n.entityId) : toEntities())}>{words.button}</button></div>
                 {/if}
               </li>
             {/if}

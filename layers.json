@@ -41,6 +41,7 @@
     "enter_new_user": ["packages/db/src/new-user.ts"],
     "enter_job": ["packages/db/src/context.ts"],
     "job_schedule": ["packages/db/src/schedule.ts"],
+    "flag_lost_links": ["packages/db/src/schedule.ts"],
     "publish_credential_keys": ["packages/db/src/credential-keys.ts"],
     "mint_job_grant": ["packages/import/src/link.ts"],
     "unlink_connection": ["packages/import/src/unlink.ts"],

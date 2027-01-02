@@ -20,6 +20,11 @@ export interface ScheduleRow {
 
 const at = (v: unknown): Date | null => (v === null || v === undefined ? null : v instanceof Date ? v : new Date(v as string));
 
+/** POLY-193: flags each linked, healthy connection whose linker no longer holds manager or owner on its entity; returns how many. */
+export async function flagLostLinks(): Promise<number> {
+  return Number((await workerPool().query('SELECT app.flag_lost_links() AS n')).rows[0]?.n ?? 0);
+}
+
 /** One job's targets: one row per live grant whose connection resolves a principal for that job. The poll is the default. */
 export async function readSchedule(job: 'import_poll' | 'connection_revoke' = 'import_poll'): Promise<ScheduleRow[]> {
   const rows = (await workerPool().query('SELECT * FROM app.job_schedule($1)', [job])).rows;

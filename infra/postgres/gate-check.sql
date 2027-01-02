@@ -60,6 +60,7 @@ WITH logins AS (
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
          -- POLY-194: a user's unlink, and the worker's finish
          ('app.unlink_connection(uuid,uuid)', 'poly_authz', 'poly_app'), ('app.finish_unlink()', 'poly_authz', 'poly_worker'),
+         ('app.flag_lost_links()', 'poly_authz', 'poly_worker'), -- POLY-193: the worker flags a link whose linker lost the seat
          -- POLY-204: Sync now
          ('app.request_sync(uuid,uuid)', 'poly_authz', 'poly_app'),
          -- POLY-205: the worker's publish of its public keys

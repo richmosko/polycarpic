@@ -13,6 +13,7 @@ import {
   myOfferByToken,
   myOffers,
   OfferRefused,
+  unreadNoticeCount,
   withdrawInvitation,
   type AcceptResult,
   type MyOffer,
@@ -187,5 +188,7 @@ export const myEntityInvitations = (handle: string, entity?: string): Promise<Pe
   });
 /** The caller's notices about what they sent. */
 export const listMyNotices = (handle: string): Promise<Notice[]> => withSession(handle, (tx) => myNotices(tx));
+/** The number on the avatar: the caller's unread notices among the twenty the list shows (POLY-193). */
+export const countMyUnreadNotices = (handle: string): Promise<number> => withSession(handle, (tx) => unreadNoticeCount(tx));
 export const markMyNoticesRead = (handle: string, ids: readonly string[]): Promise<void> =>
   refusals(withSession(handle, (tx) => markNoticesRead(tx, ids)));

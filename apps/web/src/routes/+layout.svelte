@@ -18,6 +18,7 @@
   import { isApple, shortcutHit } from '../lib/search/view';
   import Sidebar from '../lib/shell/Sidebar.svelte';
   import TopBar from '../lib/shell/TopBar.svelte';
+  import { provideUnread } from '../lib/notifications/unread.svelte';
 
   let { children, data } = $props();
 
@@ -43,6 +44,7 @@
   // The look follows <html data-sidebar> (set by the server from the cookie); this state only drives labels.
   let collapsed = $state(false);
   let menuOpen = $state(false);
+  provideUnread(() => data.unread ?? 0);
 
   // Search (DESIGN § Search): one dialog from the sidebar row, the phone's button and ⌘K (Ctrl K off Apple platforms). Focus goes back to
   // whatever opened it.

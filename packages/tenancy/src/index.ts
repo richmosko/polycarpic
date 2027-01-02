@@ -68,5 +68,5 @@ export { InvitationRequired, claimInvitation, acceptInvitations, invitationLive,
 export { CREATABLE_TYPES, CHART_TEMPLATES, TAX_BY_TYPE, EntityRefused, listMyEntities, myEntityMembers, createEntity, lowerMember, removeMember } from './entities.ts';
 export type { CreatableType, ChartTemplateKey, ChartChoice, Role, LowerRole, EntitySummary, EntityMember, EntityRefusal } from './entities.ts';
 
-export { OfferRefused, issueInvitation, issueOffer, withdrawInvitation, acceptOffer, declineOffer, myOffers, myOfferByToken, entityInvitations, myNotices, markNoticesRead } from './offers.ts';
+export { OfferRefused, issueInvitation, issueOffer, withdrawInvitation, acceptOffer, declineOffer, myOffers, myOfferByToken, entityInvitations, myNotices, markNoticesRead, unreadNoticeCount } from './offers.ts';
 export type { OfferRefusal, OfferStatus, PendingInvitation, MyOffer, AcceptResult, OfferLookup, NoticeKind, Notice } from './offers.ts';

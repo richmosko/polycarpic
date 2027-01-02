@@ -512,6 +512,13 @@
       "when": 1798657759550,
       "tag": "0072_account_name_invisibles",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798911758956,
+      "tag": "0073_link_health_notices",
+      "breakpoints": true
     }
   ]
 }

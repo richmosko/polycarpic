@@ -444,7 +444,7 @@ describe('GET /api/v1/me/notices and POST /api/v1/me/notices/read (A1)', () => {
     expect(r.status, r.text).toBe(200);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(r.body).toHaveLength(1);
-    expect(Object.keys(r.body[0]).sort()).toEqual(['createdAt', 'entityId', 'entityName', 'fromRole', 'id', 'kind', 'read', 'role', 'subject']); // fromRole: POLY-305, null on these lines
+    expect(Object.keys(r.body[0]).sort()).toEqual(['createdAt', 'entityId', 'entityName', 'fromRole', 'id', 'kind', 'read', 'role', 'since', 'subject']); // fromRole: POLY-305, null on these lines; since: POLY-193, null on these lines
     expect(r.body[0]).toMatchObject({ kind: 'declined', entityId: t.entity, entityName: 'The Trio Trust', subject: emailFor(t.invitee), role: 'viewer', read: false });
     for (const who of [t.manager, t.invitee]) expect((await notices(who)).body).toEqual([]);
   });

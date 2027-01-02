@@ -12,10 +12,10 @@ import { FEED_DEFINERS, FEED_FN, FEED_GUARD, FEED_TABLE, FEED_TRIGGERS, FEED_VIE
 let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
-describe('definers.json (148 since POLY-303) against the catalog', () => {
-  it('148 entries (POLY-303 adds two; POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one, POLY-212 one, POLY-204 two, POLY-259 one); the six new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
+describe('definers.json (152 since POLY-193) against the catalog', () => {
+  it('152 entries (POLY-193 adds four; POLY-303 adds two; POLY-219 adds two, POLY-222 one, POLY-223 one, POLY-215 one, POLY-212 one, POLY-204 two, POLY-259 one); the six new ones have the ruled owner and EXECUTE set (map and move: poly_app; the other three: nobody)', () => {
     const allow = loadAllow();
-    expect(allow).toHaveLength(148); // POLY-303 0070: seated_user_ids (owner poly_authz, EXECUTE poly_govern), note_seat_change (poly_govern, nobody). Before it: POLY-259 0068: template_treatments (owner poly_journal, EXECUTE poly_app). POLY-204 0065: request_sync (owner poly_authz, EXECUTE poly_app), audit_import_schedule (poly_govern, nobody). POLY-212 0061: move_ledger_account (owner poly_journal, EXECUTE poly_app; ruling §2). POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
+    expect(allow).toHaveLength(152); // POLY-193 0073: manager_user_ids (owner poly_authz, EXECUTE poly_govern), flag_lost_links (poly_authz, EXECUTE poly_worker), note_link_health and note_import_failed (poly_govern, nobody). POLY-303 0070: seated_user_ids (owner poly_authz, EXECUTE poly_govern), note_seat_change (poly_govern, nobody). Before it: POLY-259 0068: template_treatments (owner poly_journal, EXECUTE poly_app). POLY-204 0065: request_sync (owner poly_authz, EXECUTE poly_app), audit_import_schedule (poly_govern, nobody). POLY-212 0061: move_ledger_account (owner poly_journal, EXECUTE poly_app; ruling §2). POLY-215 0059: ledger_account_contra. // POLY-219 0056: repoint_import_drafts, check_draft_entry_live; POLY-222 0057: route_import_drafts; POLY-223 0058: check_entry_original
     const by = (sig: string) => allow.find((a) => a.function === sig);
     expect(by('app.request_sync(p_entity uuid, p_connection uuid)'), 'Sync now (POLY-204 SC2)').toMatchObject({ owner: 'poly_authz', execute: ['poly_app'] });
     expect(by('app.audit_import_schedule()'), 'the schedule audit (POLY-204)').toMatchObject({ owner: 'poly_govern', execute: [] });
@@ -116,7 +116,7 @@ describe('the triggers (§3.9): nine new names, each ENABLE ALWAYS; the deferred
     const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
     const list = readFileSync(join(ROOT, 'infra', 'backup', 'always-triggers.txt'), 'utf8').split('\n').filter(Boolean);
     for (const t of FEED_TRIGGERS) expect(list, t).toContain(t.replace('public.', 'public.'));
-    expect(list).toHaveLength(160); // POLY-204 0065: entity_import_settings' seven @66. POLY-190 0063: five auth triggers @64. POLY-215 0059: ledger_account_46_contra@60. // POLY-219 0056 adds three; POLY-223 0058 nine, each tagged @59
+    expect(list).toHaveLength(162); // POLY-193 0073: the two notice writers @74. POLY-204 0065: entity_import_settings' seven @66. POLY-190 0063: five auth triggers @64. POLY-215 0059: ledger_account_46_contra@60. // POLY-219 0056 adds three; POLY-223 0058 nine, each tagged @59
     expect(sh, 'the drill checks the overlap and the second open range too').toMatch(/custodial_feed_(range|current)/);
   });
 });
@@ -182,9 +182,9 @@ describe('function bodies (the prosrc pin): the rules are in the text that runs'
 });
 
 describe('one source of truth for the db package files', () => {
-  it('the journal and the snapshot carry 0072 (POLY-313)', () => {
+  it('the journal and the snapshot carry 0073 (POLY-193)', () => {
     const journal = JSON.parse(readFileSync(join(DB_PKG, 'migrations', 'meta', '_journal.json'), 'utf8')).entries as { tag: string }[];
-    expect(journal.at(-1)!.tag).toMatch(/^0072_/); // POLY-313 (POLY-305: 0071; POLY-303: 0070; POLY-198: 0069; POLY-259: 0068; POLY-243: 0067; POLY-196: 0066; POLY-204: 0065; POLY-253: 0064; POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
+    expect(journal.at(-1)!.tag).toMatch(/^0073_/); // POLY-193 (POLY-313: 0072; POLY-305: 0071; POLY-303: 0070; POLY-198: 0069; POLY-259: 0068; POLY-243: 0067; POLY-196: 0066; POLY-204: 0065; POLY-253: 0064; POLY-190: 0063; POLY-225: 0062; POLY-212: 0061; POLY-209: 0060; POLY-215: 0059)
   });
 });
 

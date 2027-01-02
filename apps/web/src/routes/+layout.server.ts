@@ -1,4 +1,4 @@
-import { myShell, mySecondStep } from '@poly/auth/web';
+import { countMyUnreadNotices, myShell, mySecondStep } from '@poly/auth/web';
 import { entityLabel } from '../lib/shell/entity-switcher';
 import { clusterOf, ENTITY_HINT, readEntityHint, resolveEntity, type SwitcherEntry } from '../lib/shell/shell-data';
 import type { LayoutServerLoad } from './$types';
@@ -22,9 +22,10 @@ export const load: LayoutServerLoad = ({ locals, url, cookies }) => {
   // also need what the set-up dialog starts from, since its button is then on every page.
   const locked = locals.lockedCount ?? 0;
   const start = locked > 0 ? mySecondStep(locals.handle).then(({ secondStep: s }) => ({ resume: s.step, hasPassword: s.hasPassword })) : null;
-  return Promise.all([myShell(locals.handle), start]).then(([{ entities, members }, setUp]) => {
+  // POLY-193: the number on the avatar. A count and nothing else of the notices.
+  return Promise.all([myShell(locals.handle), start, countMyUnreadNotices(locals.handle)]).then(([{ entities, members }, setUp, unread]) => {
     const current = resolveEntity(entities, url.searchParams.get('entity'), readEntityHint(cookies.get(ENTITY_HINT), entities));
     const switcher: SwitcherEntry[] = entities.map((e) => ({ id: e.id, name: entityLabel(e), type: e.type, role: e.role }));
-    return { ...shell, switcher, current, cluster: clusterOf(members, current), locked, ...(setUp ? { setUp } : {}) };
+    return { ...shell, switcher, current, cluster: clusterOf(members, current), locked, unread, ...(setUp ? { setUp } : {}) };
   });
 };

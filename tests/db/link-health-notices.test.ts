@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { business, committed, newUser, open, seat } from './helpers/founder';
 import { seedConnection } from './helpers/import';
+import { asWorker } from './helpers/job';
 import { appSession, household, uncapInstanceMail } from './helpers/offers';
 import { must } from './helpers/sql';
 
@@ -38,14 +39,30 @@ const batch = (entity: string, connection: string, status: 'done' | 'failed'): s
     : `UPDATE public.import_batch SET status = 'done', finished_at = clock_timestamp() WHERE id = '${id}'`, db);
   return id;
 };
+/** The worker's call at the start of a poll tick, committed. Returns how many links it flagged. */
+const sweep = (): Promise<number> => asWorker(db, async (q) => Number((await q('SELECT app.flag_lost_links() AS n')).rows[0].n), true);
+/** Run `fn` while another session holds the entity's write-sequence row, as a running import does. */
+const held = async <T>(entity: string, fn: () => Promise<T>): Promise<T> => {
+  const c = await open(db, { role: 'super' });
+  try {
+    expect((await c.q('SELECT 1 FROM app.entity_write_seq WHERE entity_id = $1 FOR UPDATE', [entity])).rowCount).toBe(1);
+    return await fn();
+  } finally { await c.end(); }
+};
 const recipients = (rows: (string | null)[][], kind: string) => rows.filter((r) => r[0] === kind).map((r) => r[1]).sort();
 
+// The flip is the worker's, at its next tick, never the seat change's own statement: an UPDATE of provider_connection takes the entity's
+// write-sequence row, which a running import holds, so a removal would wait on the removed member's import (import-policies, wrong build 13).
+// Every test here shares one database, so a sweep may flag nothing of another test's: each asserts on its own connection.
 describe('the linking member loses the seat that imports', () => {
-  it('removed: the connection flips to principal_invalid, one audit row names the change, and the owner is told; the removed member and the viewer are not [red if: a removal leaves the link ok, or writes no audit row, or tells a viewer]', async () => {
+  it('removed: the seat change itself leaves the link as it was; the worker\'s next tick flips it to principal_invalid, one audit row names the change, and the owner is told; the removed member and the viewer are not [red if: a removal leaves the link ok, or writes no audit row, or tells a viewer]', async () => {
     const h = household(db);
     const c = seedConnection(db, h.entity, h.manager);
     expect(await asOwner(h.owner, REMOVE, [h.entity, h.manager])).toBe(1);
+    expect([health(c), audits(c), stored(c)]).toEqual(['ok', [], []]);
+    expect(await sweep()).toBe(1);
     expect(health(c)).toBe('principal_invalid');
+    expect(await sweep(), 'a second tick finds nothing').toBe(0);
     const a = audits(c);
     expect(a.map((r) => [r[0], r[1]])).toEqual([['connection.health_changed', h.entity]]);
     expect(JSON.parse(a[0]![3]!)).toEqual({ connection_id: c, provider: 'fake', from: 'ok', to: 'principal_invalid' });
@@ -58,6 +75,7 @@ describe('the linking member loses the seat that imports', () => {
     const h = household(db);
     const c = seedConnection(db, h.entity, h.manager);
     expect(await asOwner(h.owner, LOWER, [h.entity, h.manager, 'viewer'])).toBe(1);
+    expect(await sweep()).toBe(1);
     expect(health(c)).toBe('principal_invalid');
     expect(recipients(stored(c), 'connection.principal_invalid')).toEqual([h.owner]);
     expect(await read(h.manager)).toEqual([]);
@@ -74,6 +92,7 @@ describe('the linking member loses the seat that imports', () => {
     must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${gone}'`, db);
     must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${gone}'`, db);
     expect(await asOwner(h.owner, REMOVE, [h.entity, h.manager])).toBe(1);
+    expect(await sweep()).toBe(1);
     expect([health(mine), health(owners), health(elsewhere), health(gone)]).toEqual(['principal_invalid', 'ok', 'ok', 'ok']);
     expect(stored(owners).concat(stored(elsewhere), stored(gone))).toEqual([]);
   });
@@ -83,6 +102,7 @@ describe('the linking member loses the seat that imports', () => {
     const c = seedConnection(db, h.entity, h.manager);
     expect(await asOwner(h.owner, REMOVE, [h.entity, h.viewer])).toBe(1);
     must(`UPDATE public.membership SET role = role WHERE entity_id = '${h.entity}' AND user_id = '${h.manager}'`, db);
+    expect(await sweep()).toBe(0);
     expect(health(c)).toBe('ok');
     expect(audits(c)).toEqual([]);
   });
@@ -91,8 +111,38 @@ describe('the linking member loses the seat that imports', () => {
     const h = household(db);
     const c = seedConnection(db, h.entity, h.manager, { health: 'key_unavailable' });
     expect(await asOwner(h.owner, REMOVE, [h.entity, h.manager])).toBe(1);
+    expect(await sweep()).toBe(0);
     expect(health(c)).toBe('key_unavailable');
     expect(stored(c)).toEqual([]);
+  });
+});
+
+describe('the flagging call', () => {
+  it('a member lowered and raised again before the tick keeps the link  [red if: the flag is set from a past state of the seat]', async () => {
+    const h = household(db);
+    const c = seedConnection(db, h.entity, h.manager);
+    expect(await asOwner(h.owner, LOWER, [h.entity, h.manager, 'viewer'])).toBe(1);
+    must(`UPDATE public.membership SET role = 'manager' WHERE entity_id = '${h.entity}' AND user_id = '${h.manager}'`, db); // a raise goes through a role offer; the seat's state is what is under test
+    expect(await sweep()).toBe(0);
+    expect(health(c)).toBe('ok');
+  });
+  it('an entity whose write-sequence row is held is left for the next tick, and another entity\'s link is flagged in the same call  [red if: one busy entity fails the whole call, or the call waits out the holder]', async () => {
+    const busy = household(db);
+    const free = household(db);
+    const b = seedConnection(db, busy.entity, busy.manager);
+    const f = seedConnection(db, free.entity, free.manager);
+    expect(await asOwner(busy.owner, REMOVE, [busy.entity, busy.manager])).toBe(1);
+    expect(await asOwner(free.owner, REMOVE, [free.entity, free.manager])).toBe(1);
+    const n = await held(busy.entity, () => sweep());
+    expect(n).toBe(1);
+    expect([health(b), health(f)]).toEqual(['ok', 'principal_invalid']);
+    expect(await sweep()).toBe(1);
+    expect(health(b)).toBe('principal_invalid');
+  });
+  it('poly_app cannot call it  [red if: EXECUTE is left with PUBLIC or granted to the app role]', async () => {
+    const h = household(db);
+    const c = await open(db, appSession(db, h.owner, { fresh: true }));
+    try { await expect(c.q('SELECT app.flag_lost_links()')).rejects.toMatchObject({ code: '42501', message: expect.stringContaining('permission denied for function flag_lost_links') }); } finally { await c.end(); }
   });
 });
 
@@ -254,6 +304,22 @@ describe('who reads a link notice', () => {
     plant(h.entity, h.owner, c, 'connection.other');
     plant(h.entity, h.owner, c, 'import.other');
     expect(await direct(h.owner, h.entity)).toEqual([]);
+  });
+});
+
+describe('the twenty the list holds', () => {
+  it('an unread link notice keeps its place under twenty newer read ones; once read it is pushed out [red if: a broken link drops off the list unread, or a read one holds a place for ever]', async () => {
+    const h = household(db);
+    const c = seedConnection(db, h.entity, h.manager);
+    setHealth(c, 'token_expired');
+    const payload = JSON.stringify({ entity_id: h.entity, connection_id: c });
+    must(`INSERT INTO public.notification (recipient_user_id, entity_id, kind, payload, created_at, read_at)
+      SELECT '${h.owner}', '${h.entity}', 'import.failed', '${payload}'::jsonb, clock_timestamp() + (i || ' seconds')::interval, clock_timestamp() FROM generate_series(1, 20) i`, db);
+    const kinds = async () => (await read(h.owner)).map((r) => r.kind);
+    expect((await kinds()).filter((k) => k === 'link_token_expired')).toEqual(['link_token_expired']);
+    expect(await kinds()).toHaveLength(20);
+    must(`UPDATE public.notification SET read_at = clock_timestamp() WHERE recipient_user_id = '${h.owner}' AND kind = 'connection.token_expired' AND payload ->> 'connection_id' = '${c}'`, db);
+    expect(await kinds()).toEqual(Array.from({ length: 20 }, () => 'import_failed'));
   });
 });
 

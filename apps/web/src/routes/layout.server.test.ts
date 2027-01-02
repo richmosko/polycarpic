@@ -1,5 +1,5 @@
 // POLY-128 R4: the root layout's session projection carries no token (ARCH §3.1c).
-// POLY-133 R3 (S8, S12, S13, S14, S15): the layout's keys are exactly session, switcher, current, cluster, locked (POLY-166); a held user gets none of the last four.
+// POLY-133 R3 (S8, S12, S13, S14, S15): the layout's keys are exactly session, switcher, current, cluster, locked (POLY-166), unread (POLY-193: a count); a held user gets none of the last four.
 // `@poly/auth/web` is replaced here (the real read is shown in tests/db and the e2e); the load and shell-data are real.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +15,7 @@ let shell = { entities: [summary(A, 'Ada', true), summary(B, 'Trust B')], member
 vi.mock('@poly/auth/web', async (orig) => ({
   ...((await orig()) as object),
   myShell: async () => { calls.push('myShell'); return shell; },
+  countMyUnreadNotices: async () => { calls.push('countMyUnreadNotices'); return 3; },
   // Everything the real read returns that must not reach a page (POLY-166 Addendum 2).
   mySecondStep: async () => {
     calls.push('mySecondStep');
@@ -56,11 +57,11 @@ describe('root +layout.server load', () => {
   });
   it('a signed-in user gets exactly session, switcher, current, cluster, locked  [red if: a key is added or missing]', async () => {
     const out = await run({ locals: signedIn });
-    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'switcher']);
+    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'switcher', 'unread']);
   });
   it('POLY-166: locked is locals.lockedCount, beside a switcher the layout does not filter  [red if: the count is dropped or computed from the list]', async () => {
     const out = await run({ locals: { ...signedIn, lockedCount: 4 } });
-    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'setUp', 'switcher']);
+    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'setUp', 'switcher', 'unread']);
     expect(out.locked).toBe(4);
     expect((out.switcher as unknown[]).length).toBe(2);
   });
@@ -73,7 +74,8 @@ describe('root +layout.server load', () => {
   });
   it('reads once, through myShell  [red if: it reads the list and the members separately]', async () => {
     await run({ locals: signedIn });
-    expect(calls).toEqual(['myShell']);
+    // POLY-193: and the unread count, its own read (a number, no row).
+    expect(calls).toEqual(['myShell', 'countMyUnreadNotices']);
   });
   it('current defaults to the first entity, the own Person', async () => expect((await run({ locals: signedIn })).current).toBe(A));
   it('current follows ?entity= when it is one of the users  [red if: the address is ignored]', async () => {

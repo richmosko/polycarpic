@@ -242,12 +242,13 @@ export const accepted = z.strictObject({ result: z.enum(['joined', 'raised', 'no
 
 export const notice = z.strictObject({
   id: z.uuid(),
-  kind: z.enum(['joined', 'declined', 'cap_reached', 'cancelled', 'offer_accepted', 'offer_declined', 'offer_cancelled', 'member_joined', 'member_role_changed', 'member_removed', 'access_ended', 'own_role_changed']),
+  kind: z.enum(['joined', 'declined', 'cap_reached', 'cancelled', 'offer_accepted', 'offer_declined', 'offer_cancelled', 'member_joined', 'member_role_changed', 'member_removed', 'access_ended', 'own_role_changed', 'link_principal_invalid', 'link_token_expired', 'link_stale', 'import_failed']),
   entityId: z.uuid(),
   entityName: z.string(),
   subject: z.string().nullable(),
-  role,
+  role: role.nullable(),
   fromRole: role.nullable().optional(),
+  since: time.nullable().optional(),
   createdAt: time,
   read: z.boolean(),
 }) satisfies z.ZodType<Notice>;

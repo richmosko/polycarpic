@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import EntitySelector from './EntitySelector.svelte';
   import Icon from './Icon.svelte';
+  import { useUnread } from '../notifications/unread.svelte';
   import { entityLabel } from './entity-switcher';
   import { pageTitle } from './nav';
   import type { SwitcherEntry } from './shell-data';
@@ -15,6 +16,7 @@
     more,
     onsearch,
   }: { onmenu: () => void; menuOpen?: boolean; more?: Snippet; onsearch?: (opener: HTMLElement) => void } = $props();
+  const unread = useUnread();
 
   const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
   const entities = $derived<SwitcherEntry[]>(page.data.switcher ?? []);
@@ -36,9 +38,11 @@
     aria-haspopup="dialog"
     aria-expanded={menuOpen}
     aria-controls="app-menu"
-    class="focus-visible:ring-ring -ml-1 hidden size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none max-md:order-1 max-md:flex"
+    class="focus-visible:ring-ring relative -ml-1 hidden size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none max-md:order-1 max-md:flex"
   >
     <Icon name="menu" class="size-5" />
+    <!-- POLY-193: on a phone the avatar is inside the menu, so the closed button carries a dot, with no number. -->
+    {#if unread.count > 0}<span data-testid="unread-dot" aria-hidden="true" class="bg-primary ring-background absolute top-2 right-2 size-2 rounded-full ring-2"></span><span class="sr-only">Unread notifications</span>{/if}
   </button>
   <nav aria-label="Breadcrumb" class="flex-auto shrink-0 max-md:order-3 max-md:px-1 {onsearch ? 'max-md:basis-[calc(100%-54px)]' : 'max-md:basis-full'} {crumbTitled ? 'max-md:sr-only' : ''}">
     <ol class="flex items-center gap-2 text-sm">

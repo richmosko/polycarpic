@@ -128,6 +128,10 @@ export const FEED_GRANTS = [
 ];
 // POLY-303 (0070): the seat-change trigger function, and the member lister it calls.
 // POLY-305 (0071): the writer names the entity in the column and the reader compares it; the reader asks the audit trail whether a removal happened.
+/** POLY-193 (0073): the writers of link and import notices, who they tell, what they read of a batch, and the worker's flagging call. */
+export const LINK_NOTICE_GRANTS = [...['connection_id', 'entity_id', 'finished_at', 'id', 'started_at', 'status'].map((c) => `poly_govern column public.import_batch.${c} [SELECT]`),
+  'poly_govern routine app.manager_user_ids(uuid) [EXECUTE]', 'poly_govern routine app.note_import_failed() [EXECUTE]', 'poly_govern routine app.note_link_health() [EXECUTE]',
+  'poly_worker routine app.flag_lost_links() [EXECUTE]'];
 export const SEAT_NOTICE_GRANTS = ['poly_govern routine app.note_seat_change() [EXECUTE]', 'poly_govern routine app.seated_user_ids(uuid) [EXECUTE]',
   'poly_govern column public.audit_event.entity_id [SELECT]', 'poly_govern column public.notification.entity_id [INSERT SELECT]'];
 export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];

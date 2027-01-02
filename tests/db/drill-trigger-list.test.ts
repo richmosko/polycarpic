@@ -69,7 +69,9 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
       'app.sign_in_record:sign_in_record_no_truncate', 'app.tx_identity:tx_identity_no_truncate', 'public.session:session_80_sign_in_record']));
     // POLY-204 (ruling § schema): 153 -> 160, entity_import_settings' seven, each ENABLE ALWAYS in 0065.
     expect(listed()).toEqual(expect.arrayContaining(SCHEDULE_TRIGGERS.map((t) => `public.entity_import_settings:entity_import_settings_${t}`)));
-    expect(listed()).toHaveLength(160);
+    // POLY-193: 160 -> 162, the two writers of link and import notices, each ENABLE ALWAYS in 0073.
+    expect(listed()).toEqual(expect.arrayContaining(['public.provider_connection:provider_connection_52_note_health', 'public.import_batch:import_batch_60_note_failed']));
+    expect(listed()).toHaveLength(162);
   });
   it('A2.2: the 9 entries 0058 adds carry @59, the one 0059 adds carries @60 (POLY-215 §2.8), and no other entry carries a tag  [red if: a new trigger is untagged (a pre-0058 restore FAILs DR9), or an old one is tagged (a restore skips it)]', () => {
     const tagged = entries().filter((e) => e.includes('@'));
@@ -82,6 +84,8 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
       'app.tx_identity:tx_identity_no_truncate@64', 'public.session:session_80_sign_in_record@64',
       // POLY-204: the seven 0065 adds carry @66 (a pre-0065 restore has no entity_import_settings to hold them)
       ...SCHEDULE_TRIGGERS.map((t) => `public.entity_import_settings:entity_import_settings_${t}@66`),
+      // POLY-193: the two 0073 adds carry @74
+      'public.provider_connection:provider_connection_52_note_health@74', 'public.import_batch:import_batch_60_note_failed@74',
     ].sort());
     expect(entries().filter((e) => /@/.test(e) && !/^[a-z_.]+:[a-z_0-9]+@\d+$/.test(e)), 'the tag form is <entry>@<n>').toEqual([]);
   });

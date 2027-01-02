@@ -146,5 +146,9 @@
   { "function": "app.audit_feed_range()", "owner": "poly_govern", "execute": [] },
   { "function": "app.ledger_account_contra()", "owner": "poly_journal", "execute": [] },
   { "function": "app.move_ledger_account(p_entity uuid, p_account uuid, p_parent uuid, p_expect text[])", "owner": "poly_journal", "execute": ["poly_app"] },
-  { "function": "app.template_treatments(p_type uuid, p_template text)", "owner": "poly_journal", "execute": ["poly_app"] }
+  { "function": "app.template_treatments(p_type uuid, p_template text)", "owner": "poly_journal", "execute": ["poly_app"] },
+  { "function": "app.manager_user_ids(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
+  { "function": "app.flag_lost_links()", "owner": "poly_authz", "execute": ["poly_worker"] },
+  { "function": "app.note_link_health()", "owner": "poly_govern", "execute": [] },
+  { "function": "app.note_import_failed()", "owner": "poly_govern", "execute": [] }
 ]
