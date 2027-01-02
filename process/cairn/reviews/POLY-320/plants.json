@@ -124,7 +124,7 @@
     "file": ".claude/skills/work-issue/scripts/ci_wait.py",
     "find": "        if view.get(\"status\") == \"completed\":\n",
     "replace": "        if True:\n",
-    "must_match": "polls until the run has ended",
+    "must_match": "late run: ",
     "test": [
       "sh",
       "-c",
