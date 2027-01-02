@@ -15,9 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-302 (Receiver self-stop test: wider margin) merged 2027-01-02 via PR [#327](https://github.com/richmosko/polycarpic/pull/327) — no doc version changed; no follow-ups._
-
-- **Next:** POLY-309, then POLY-320 closes POLY-S.
+- **Feature:** E2E GL fixture: year rollover
+- **Issue:** POLY-321 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-321-gl-fixture-year-rollover`
+- **Started:** 2027-01-02
+- **Goal:** the General Ledger browser fixture dates its current-year entries from the run's year, so two tests stop failing after 1 January.
+- **Status:** In Progress. PR [#328](https://github.com/richmosko/polycarpic/pull/328) (POLY-309) waits on this: its review is clean and its only red is these two tests.
 
 ## Releases
 
