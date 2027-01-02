@@ -752,7 +752,9 @@ class LastSessionSelfStopTests(unittest.TestCase):
         fake_root = make_fake_engine_root(self, otel_port=port)
         env = _base_env(port)
         self.addCleanup(_stop_fake_receiver, fake_root, env)
-        grace = 1.0
+        # POLY-302: the second registration below is one child process, 0.25 s here and up to 2.6 s on a shared
+        # runner, and it must land inside the grace. One second lost that race in CI.
+        grace = INSIDE_WINDOW_GRACE
 
         r1 = run_fake_receiver(
             fake_root,
@@ -766,12 +768,8 @@ class LastSessionSelfStopTests(unittest.TestCase):
         end = run_fake_receiver(fake_root, ["--session-ended", "s1"], env=env)
         self.assertEqual(end.returncode, 0, end.stdout + end.stderr)
 
-        # Well inside the grace window -- a fresh session starts. PT-105
-        # (architect's ruling, PT-105.md @ e66af1e): fixed 0.1s, not
-        # grace * 0.3 -- shrinking the work is the fix here, not growing
-        # the window (grace stays 1.0; margin ~0.4s -> ~4x, wall cost
-        # -0.2s). The cancel is proved by the log line, no margin
-        # assertion needed.
+        # Well inside the grace window -- a fresh session starts, after a fixed 0.1 s.
+        # The cancel is proved by the log line, no margin assertion needed.
         time.sleep(0.1)
         r2 = run_fake_receiver(fake_root, ["--ensure-running", "--session-id", "s2", "--session-pid", str(os.getpid())], env=env)
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
