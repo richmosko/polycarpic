@@ -236,7 +236,7 @@ class CiExcludePatternTests(unittest.TestCase):
     the carve-out's own coverage."""
 
     PATTERN_LITERAL = (
-        r'^(scripts/cairn/|\.claude/|process/WORKFLOW\.md$|process/TRACKER\.md$'
+        r'^(scripts/cairn/|\.claude/|CLAUDE\.md$|process/WORKFLOW\.md$|process/TRACKER\.md$'
         r'|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'
     )
 
@@ -295,7 +295,7 @@ class CiExcludePatternTests(unittest.TestCase):
             f"process/cairn/reviews/{issue_id}/ruling.md"
             for issue_id in sorted(test_ruling_archive_records.RULING_BLOBS)
         ]
-        for p in ["process/WORKFLOW.md", "process/TRACKER.md", "process/cairn/config.yml", "scripts/cairn/cairn.py"] + pinned_paths:
+        for p in ["CLAUDE.md", "process/WORKFLOW.md", "process/TRACKER.md", "process/cairn/config.yml", "scripts/cairn/cairn.py"] + pinned_paths:
             with self.subTest(path=p):
                 self.assertTrue(self._run([p]), f"{p} must still trigger the cairn job")
 

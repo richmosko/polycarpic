@@ -325,10 +325,6 @@ class MetricsSyncTests(unittest.TestCase):
         self.assertIn("token-usage.jsonl", pushed, "token records pushed without the skill-use log")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 # ---- POLY-285: the hooks are wired, a skill stays within its size, and a script shows a skill that does not load
 
 SETTINGS = ROOT / ".claude" / "settings.json"
@@ -339,12 +335,13 @@ WIRED = (("PostToolUse", ("Skill",), "skill_use_log.py"), ("PreToolUse", ("Edit"
 
 
 def unwired(settings: dict) -> list:
-    # a hook counts for a tool only under its own event, with a matcher that names the tool, in a command that runs it
+    # a hook counts for a tool only under its own event, with a matcher that names the tool, and a command that is
+    # exactly the call: anything before or after it (`exit 0;`, `|| true`) can switch the hook off
     out = []
     for event, tools, script in WIRED:
         for tool in tools:
             ok = any(
-                tool in str(g.get("matcher", "")).split("|") and re.search(rf"python3 [^;|&]*{re.escape(script)}", h.get("command", ""))
+                tool in str(g.get("matcher", "")).split("|") and h.get("command", "") == f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'
                 for g in settings.get("hooks", {}).get(event, []) for h in g.get("hooks", []))
             if not ok:
                 out.append(f"{event}:{tool}:{script}")
@@ -384,6 +381,10 @@ class SkillSettingsTests(unittest.TestCase):
                            "PreToolUse": good["hooks"]["PreToolUse"]}}
         self.assertEqual(unwired(named), ["PostToolUse:Skill:skill_use_log.py"], "a hook named but not run")
         self.assertEqual(len(unwired({"hooks": {}})), 4, "no hooks at all")
+        for label, wrap in (("an exit before the call", "exit 0; {}"), ("a refusal swallowed", "{} || true"), ("a guard before the call", "[ -f x ] && {}")):
+            cmd = wrap.format('python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/skill_use_log.py"')
+            bent = {"hooks": {"PostToolUse": [{"matcher": "Skill", "hooks": [{"command": cmd}]}], "PreToolUse": good["hooks"]["PreToolUse"]}}
+            self.assertEqual(unwired(bent), ["PostToolUse:Skill:skill_use_log.py"], label)
 
 
 class SkillBudgetTests(unittest.TestCase):
@@ -448,3 +449,23 @@ class SkillTriggerTests(unittest.TestCase):
         self.assertEqual((rows[0]["verdict"], code), ("NO RESULT", 2))
         rows, code = m.check({}, lambda phrase: "")
         self.assertEqual(code, 2, "nothing run proves nothing")
+
+    def test_a_probe_has_read_only_tools_and_its_own_skill_log(self):
+        m = triggers_mod()
+        with tempfile.TemporaryDirectory() as d:
+            argv, env = m.probe("a phrase", Path(d))
+            tools = argv[argv.index("--tools") + 1]
+            self.assertEqual(tools, "Skill,Read,Grep,Glob", "the tools a probe has")
+            self.assertEqual(argv[argv.index("-p") + 1], "a phrase", "the phrase goes bare")
+            self.assertEqual(Path(env["SKILL_USE_LOG"]).parent, Path(d), "a probe never writes the real skill-use log")
+
+    def test_a_probe_that_cannot_run_or_times_out_gives_no_result(self):
+        m = triggers_mod()
+        self.assertEqual(m.headless("p", binary="/nonexistent/claude"), "", "a missing binary")
+        self.assertEqual(m.headless("p", binary="sleep", timeout=0.2), "", "a timeout")
+        rows, code = m.check({"testing": ["p"]}, lambda phrase: m.headless(phrase, binary="/nonexistent/claude"))
+        self.assertEqual((rows[0]["verdict"], code), ("NO RESULT", 2))
+
+
+if __name__ == "__main__":
+    unittest.main()
