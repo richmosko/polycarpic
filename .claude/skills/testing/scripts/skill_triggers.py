@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Show which skills load on a description match (POLY-285).
 
-For each phrase in assets/skill-triggers.json, start one headless session that may
-call only the Skill tool, and read its stream for the skills it loaded. A phrase is
+For each phrase in assets/skill-triggers.json, start one headless session with the Skill
+tool and read-only file tools, and read its stream for the skills it loaded. A phrase is
 LOADED when its own skill is among them. Exit 0: every skill loaded on at least one
 of its phrases. Exit 1: a skill loaded on none. Exit 2: nothing proven (a session
 that did not finish, or nothing to run).
@@ -20,8 +20,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PHRASES = HERE.parent / "assets" / "skill-triggers.json"
 ROOT = HERE.parents[3]
-# no hint to load a skill: the session's own rules (CLAUDE.md) have to bring the skill in
-ASK = " Say in one line how you would start. Do not start the work."
+# The phrase is sent as it is, and the session may begin the work with read-only tools: a session told
+# not to start loads no skill at all (POLY-285: 18 of 18 read NOT LOADED that way). Two turns, so one
+# look at the tree before the skill call still counts.
+TOOLS = ["Skill", "Read", "Grep", "Glob"]
 
 
 def _lines(text):
@@ -76,7 +78,7 @@ def check(phrases, run):
 
 def headless(phrase):
     r = subprocess.run(
-        ["claude", "-p", phrase + ASK, "--output-format", "stream-json", "--verbose", "--allowedTools", "Skill", "--max-turns", "1",
+        ["claude", "-p", phrase, "--output-format", "stream-json", "--verbose", "--allowedTools", *TOOLS, "--max-turns", "2",
          "--no-session-persistence"],
         capture_output=True, text=True, cwd=ROOT, timeout=600, check=False)
     return r.stdout
