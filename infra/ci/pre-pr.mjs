@@ -451,6 +451,7 @@ async function main() {
 
     // One group per job, run at once; each group's steps run in order, and a failed step does not stop the rest: every failure is reported at the end.
     const failures = [];
+    const results = new Map(); // `${job}\u0000${name}` -> 'ran-ok' | 'failed'
     const notRunImage = plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').map((x) => x.name);
     if (imageKey && imageReason) console.log(`pre-pr: image NOT built or checked: ${imageReason}; not run: ${notRunImage.join('; ')}`);
     let builtImageId = '';
@@ -476,6 +477,7 @@ async function main() {
           if (job === 'image' && r.name === IMAGE_BUILD_STEP && res.ok) builtImageId = imageIdOf('polycarpic:ci');
         }
         if (job === 'image' && r.id) for (const m of readFileSync(outFile, 'utf8').matchAll(/^([\w-]+)=(.*)$/gm)) outputs[`${r.id}.${m[1]}`] = m[2];
+        results.set(`${job}\u0000${r.name}`, res.ok ? 'ran-ok' : 'failed');
         console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} ${job}: ${r.name} (${res.secs.toFixed(0)}s)`);
         if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
@@ -502,6 +504,7 @@ async function main() {
       }
     }
     if (failures.length) console.log(`\npre-pr: ${failures.length} step(s) failed: ${failures.map((f) => `${f.job}: ${f.name}`).join('; ')}`);
+    const imageRan = imageKey && !imageReason && plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').every((x) => results.get(`image\u0000${x.name}`) === 'ran-ok');
     const later = [];
     if (keys.has('node')) later.push('unit');
     if (imageKey) later.push(imageRan ? 'image (Trivy scans, derivative builds, container tests)' : 'image');

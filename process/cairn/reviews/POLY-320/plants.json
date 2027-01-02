@@ -130,5 +130,41 @@
       "-c",
       "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
     ]
+  },
+  {
+    "name": "pre-pr reads a failed image step as run",
+    "file": "infra/ci/pre-pr.mjs",
+    "find": ".every((x) => results.get(`image\\u0000${x.name}`) === 'ran-ok');",
+    "replace": ".every(() => true);",
+    "must_match": "image step failed, left to CI",
+    "test": [
+      "sh",
+      "-c",
+      "pnpm exec vitest run --config tests/ci/vitest.config.ts tests/ci/pre-pr-image.test.ts --exclude '.claude/**' 2>&1"
+    ]
+  },
+  {
+    "name": "pre-pr never reads the image as run",
+    "file": "infra/ci/pre-pr.mjs",
+    "find": "    const imageRan = imageKey && !imageReason && plan.rows",
+    "replace": "    const imageRan = false && plan.rows",
+    "must_match": "image ran, left to CI",
+    "test": [
+      "sh",
+      "-c",
+      "pnpm exec vitest run --config tests/ci/vitest.config.ts tests/ci/pre-pr-image.test.ts --exclude '.claude/**' 2>&1"
+    ]
+  },
+  {
+    "name": "pre-pr ends on a bare green when the image was not built",
+    "file": "infra/ci/pre-pr.mjs",
+    "find": "console.log(imageKey && imageReason ? `pre-pr: green (image NOT built or checked: ${imageReason})` : 'pre-pr: green');",
+    "replace": "console.log('pre-pr: green');",
+    "must_match": "expected 'pre-pr: green' not to be 'pre-pr: green'",
+    "test": [
+      "sh",
+      "-c",
+      "pnpm exec vitest run --config tests/ci/vitest.config.ts tests/ci/pre-pr-image.test.ts --exclude '.claude/**' 2>&1"
+    ]
   }
 ]

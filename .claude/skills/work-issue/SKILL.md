@@ -151,3 +151,4 @@ What each push, commit and tracker guard does with one writer, and the one check
 - A fix to a bug in an inline expression: grep for that expression's shape elsewhere before calling it done. A collapse into a helper is checked by the old shape having no hits, not by the helper existing. (WORKFLOW, moved by POLY-318)
 - A change that tightens what a check accepts (a new lint, a narrower list of values): grep the texts that write those values (`.claude/skills/`, `process/WORKFLOW.md`) for values the new check refuses. (WORKFLOW, moved by POLY-318)
 - Doc text about a measurement is written after the measurement lands. (WORKFLOW, moved by POLY-318)
+- Before deleting a test file, list its cases: those not about the thing removed move to a file that stays. And read the last lines of `pnpm pre-pr`, not only its failed-steps line. (POLY-320: 20 image-step cases went with the record's, and a `ReferenceError` after the steps went unseen through two runs.)
