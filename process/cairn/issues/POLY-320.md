@@ -1,14 +1,14 @@
 ---
 id: POLY-320
 title: Roster leftovers 2
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/330
 created: 2026-12-31
 updated: 2027-01-01
 ---
@@ -49,3 +49,7 @@ Estimate: 90 minutes, about $20.
 ### @team-lead — 2027-01-01
 
 The Principal's decision, 2027-01-02, on `.claude/hooks/worktree_identity.py`: "A". Option A as asked: keep the hook with the backup agent files, and correct SECURITY now, which describes it in the present tense as a working control while it has not been wired in settings since team mode went off. The hook and its test go when the agent files go. The criterion is amended in place.
+
+### @team-lead — 2027-01-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/330. Closes when it merges. Two criteria are deferred to POLY-322. POLY-320 is the last open issue of POLY-S, so the milestone is set done in the same commit.

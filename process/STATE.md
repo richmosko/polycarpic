@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Roster leftovers 2
-- **Issue:** POLY-320 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-320-roster-leftovers-2`
-- **Started:** 2027-01-02
-- **Goal:** the last code and notes only the roster used are removed or placed; the follow-ups from POLY-317, 309 and 321 land.
-- **Status:** In Progress
+_None. POLY-320 (Roster leftovers 2) merged 2027-01-02 via PR [#330](https://github.com/richmosko/polycarpic/pull/330) — INFRA 1.3.76, SECURITY 1.87.0; follow-ups on POLY-322. It closed milestone `POLY-S`._
+
+- **Next:** a doc update removes the driver-agent line above; then the Principal picks from `scripts/cairn/cairn ls --status todo`.
 
 ## Releases
 
