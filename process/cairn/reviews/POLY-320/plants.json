@@ -166,5 +166,29 @@
       "-c",
       "pnpm exec vitest run --config tests/ci/vitest.config.ts tests/ci/pre-pr-image.test.ts --exclude '.claude/**' 2>&1"
     ]
+  },
+  {
+    "name": "ci_wait lets a gh answer of the wrong shape through as a traceback",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "    except (KeyError, TypeError, AttributeError) as e:\n",
+    "replace": "    except ZeroDivisionError as e:\n",
+    "must_match": "no head: ",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
+  },
+  {
+    "name": "ci_wait does not catch a missing gh",
+    "file": ".claude/skills/work-issue/scripts/ci_wait.py",
+    "find": "    except (OSError, subprocess.TimeoutExpired) as e:\n",
+    "replace": "    except subprocess.TimeoutExpired as e:\n",
+    "must_match": "gh absent: ",
+    "test": [
+      "sh",
+      "-c",
+      "cd tests/workflow && python3 -B -m unittest test_poly320_ci_wait 2>&1"
+    ]
   }
 ]

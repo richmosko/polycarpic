@@ -344,7 +344,6 @@ async function main() {
     ? `pre-pr: the working tree has uncommitted or untracked changes; this checks the committed HEAD ${head.slice(0, 8)} and they are NOT checked`
     : `pre-pr: checking the committed HEAD ${head.slice(0, 8)} in a clean checkout`);
 
-
   const scratch = mkdtempSync(join(tmpdir(), `polycarpic-pre-pr-${head.slice(0, 8)}-`));
   const checkout = join(scratch, 'checkout');
   let made = false;

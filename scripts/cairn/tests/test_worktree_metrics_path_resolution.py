@@ -714,7 +714,7 @@ class MetricsPathResolutionFromALinkedWorktreeTests(unittest.TestCase):
 
 class NoTestFileDerivesTheRealFolderItselfTests(unittest.TestCase):
     # POLY-320: eight receiver test files built the folder from TESTS_DIR, which is the worktree's own from a linked worktree.
-    OWN_DERIVATION = re.compile(r'TESTS_DIR\.parent\.parent\.parent\s*/\s*"process"\s*/\s*"cairn"\s*/\s*"metrics"')
+    OWN_DERIVATION = re.compile(r'(?:TESTS_DIR\.parent\.parent\.parent|CAIRN_DIR\.parent\.parent|REPO_ROOT)\s*/\s*"process"\s*/\s*"cairn"\s*/\s*"metrics"')
 
     def test_every_test_file_takes_the_real_metrics_folder_from_the_helper(self):
         files = sorted(f for f in helpers.TESTS_DIR.glob("test_*.py") if f.name != Path(__file__).name)  # this file describes the form in its docstring

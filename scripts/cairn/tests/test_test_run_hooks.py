@@ -39,7 +39,7 @@ import helpers  # noqa: F401
 REPO_ROOT = helpers.CAIRN_DIR.parent.parent  # scripts/cairn -> scripts -> repo root
 HOOKS_DIR = REPO_ROOT / ".claude" / "hooks"
 SETTINGS_PATH = REPO_ROOT / ".claude" / "settings.json"
-REAL_METRICS_DIR = REPO_ROOT / "process" / "cairn" / "metrics"
+REAL_METRICS_DIR = helpers.real_metrics_dir()
 REAL_TEST_RUNS_PATH = REAL_METRICS_DIR / "test-runs.jsonl"
 REAL_RECEIVER_PIDFILE = REAL_METRICS_DIR / ".receiver.pid"
 REAL_SESSIONS_DIR = REAL_METRICS_DIR / ".sessions"

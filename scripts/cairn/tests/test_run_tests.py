@@ -53,7 +53,7 @@ import helpers  # noqa: F401
 import run_tests
 
 REPO_ROOT = helpers.CAIRN_DIR.parent.parent  # scripts/cairn -> scripts -> repo root
-REAL_METRICS_DIR = REPO_ROOT / "process" / "cairn" / "metrics"
+REAL_METRICS_DIR = helpers.real_metrics_dir()
 REAL_TEST_RUNS_PATH = REAL_METRICS_DIR / "test-runs.jsonl"
 REAL_RECEIVER_PIDFILE = REAL_METRICS_DIR / ".receiver.pid"
 REAL_SESSIONS_DIR = REAL_METRICS_DIR / ".sessions"

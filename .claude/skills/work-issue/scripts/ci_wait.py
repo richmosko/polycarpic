@@ -86,6 +86,9 @@ def main(argv: list[str]) -> int:
     except Refused as e:
         print(f"refused\n{e}")
         return 2
+    except (KeyError, TypeError, AttributeError) as e:
+        print(f"refused\ngh answered an unexpected shape: {type(e).__name__} {e}")
+        return 2
     print("\n".join([word, *lines]))
     return 0 if word == "green" else 1
 

@@ -102,12 +102,21 @@ class CiWait(unittest.TestCase):
             ("closed", {"pr view": [dict(PR, state="MERGED")], "run list": [RUN], "run view": [DONE]}, ("12",), "is MERGED, not OPEN"),
             ("gh fails", {"pr view": ["FAIL"]}, ("12",), "gh pr view exited 1"),
             ("no JSON", {"pr view": ["not json"]}, ("12",), "answered no JSON"),
+            ("no head", {"pr view": [{"state": "OPEN"}]}, ("12",), "unexpected shape"),
+            ("no run id", {"pr view": [PR], "run list": [[{"headSha": PR["headRefOid"]}]]}, ("12",), "unexpected shape"),
             ("not a number", {"pr view": [PR]}, ("twelve",), "usage:"),
         ):
             with self.subTest(label):
                 r = self.run_with(scenario, *argv)
                 self.assertEqual((r.returncode, r.stdout.splitlines()[0]), (2, "refused"), f"{label}: {r.stdout!r}")
                 self.assertIn(want, r.stdout, f"{label}: the reason")
+
+    def test_with_no_gh_on_the_path_the_answer_is_refused(self) -> None:
+        empty = Path(tempfile.mkdtemp(prefix="ci-wait-nogh-"))
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(empty)]))
+        r = subprocess.run([sys.executable, "-I", str(SCRIPT), "12"], capture_output=True, text=True, env=dict(os.environ, PATH=str(empty)), timeout=60)
+        self.assertEqual((r.returncode, r.stdout.splitlines()[:1]), (2, ["refused"]), f"gh absent: {r.stdout!r} {r.stderr[-300:]!r}")
+        self.assertIn("did not run", r.stdout, "gh absent: the reason")
 
 
 if __name__ == "__main__":
