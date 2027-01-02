@@ -14,9 +14,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-320 (Roster leftovers 2) merged 2027-01-02 via PR [#330](https://github.com/richmosko/polycarpic/pull/330) — INFRA 1.3.76, SECURITY 1.87.0; follow-ups on POLY-322. It closed milestone `POLY-S`._
+- **Feature:** Link health and notifications
+- **Issue:** POLY-193 (cairn)
+- **Milestone:** POLY-M2b
+- **Branch:** `feature/poly-193-link-health-notices`
+- **Started:** 2027-01-02
+- **Goal:** a broken provider link or a failed import is told to the entity's owners and managers, with an unread count on the avatar.
+- **Status:** In Progress
 
-- **Next:** the Principal picks from `scripts/cairn/cairn ls --status todo`.
 
 ## Releases
 
