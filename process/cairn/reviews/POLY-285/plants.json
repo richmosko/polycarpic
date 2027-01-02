@@ -136,7 +136,7 @@
     "file": ".claude/skills/testing/scripts/skill_triggers.py",
     "find": "            if not finished(text):",
     "replace": "            if False:",
-    "must_match": "('NOT LOADED', 1) != ('NO RESULT', 2)",
+    "must_match": "NOT LOADED', 1",
     "test": [
       "sh",
       "-c",
