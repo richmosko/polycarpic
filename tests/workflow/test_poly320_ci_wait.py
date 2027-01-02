@@ -108,7 +108,7 @@ class CiWait(unittest.TestCase):
         ):
             with self.subTest(label):
                 r = self.run_with(scenario, *argv)
-                self.assertEqual((r.returncode, r.stdout.splitlines()[0]), (2, "refused"), f"{label}: {r.stdout!r}")
+                self.assertEqual((r.returncode, r.stdout.splitlines()[:1]), (2, ["refused"]), f"{label}: {r.stdout!r} {r.stderr[-200:]!r}")
                 self.assertIn(want, r.stdout, f"{label}: the reason")
 
     def test_with_no_gh_on_the_path_the_answer_is_refused(self) -> None:
