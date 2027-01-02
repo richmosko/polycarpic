@@ -5,8 +5,10 @@ skill mapped to it has a line for this session. Both pass on anything unexpected
 broken hook must never stop all edits."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -325,3 +327,124 @@ class MetricsSyncTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- POLY-285: the hooks are wired, a skill stays within its size, and a script shows a skill that does not load
+
+SETTINGS = ROOT / ".claude" / "settings.json"
+TRIGGERS = SKILLS / "testing" / "assets" / "skill-triggers.json"
+TRIGGER_SCRIPT = SKILLS / "testing" / "scripts" / "skill_triggers.py"
+SKILL_BUDGET = 16_000
+WIRED = (("PostToolUse", ("Skill",), "skill_use_log.py"), ("PreToolUse", ("Edit", "Write", "NotebookEdit"), "skill_guard.py"))
+
+
+def unwired(settings: dict) -> list:
+    # a hook counts for a tool only under its own event, with a matcher that names the tool, in a command that runs it
+    out = []
+    for event, tools, script in WIRED:
+        for tool in tools:
+            ok = any(
+                tool in str(g.get("matcher", "")).split("|") and re.search(rf"python3 [^;|&]*{re.escape(script)}", h.get("command", ""))
+                for g in settings.get("hooks", {}).get(event, []) for h in g.get("hooks", []))
+            if not ok:
+                out.append(f"{event}:{tool}:{script}")
+    return out
+
+
+def triggers_mod():
+    spec = importlib.util.spec_from_file_location("skill_triggers", TRIGGER_SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def stream(*skills: str, tail: str = "") -> str:
+    lines = [json.dumps({"type": "system", "subtype": "init"})]
+    for s in skills:
+        lines.append(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": s}}]}}))
+    lines.append(json.dumps({"type": "result", "subtype": "success"}))
+    return "\n".join(lines) + tail
+
+
+class SkillSettingsTests(unittest.TestCase):
+    def test_both_skill_hooks_are_wired_to_their_tools(self):
+        self.assertEqual(unwired(json.loads(SETTINGS.read_text())), [], "skill hooks wired")
+
+    def test_the_wiring_check_bites_on_planted_settings(self):
+        # settings.json is the Principal's file and is never planted in: the faults are planted in objects here
+        def group(matcher, script):
+            return {"matcher": matcher, "hooks": [{"type": "command", "command": f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}
+        good = {"hooks": {"PostToolUse": [group("Skill", "skill_use_log.py")], "PreToolUse": [group("Edit|Write|NotebookEdit", "skill_guard.py")]}}
+        self.assertEqual(unwired(good), [], "a wired object passes")
+        swapped = {"hooks": {"PreToolUse": good["hooks"]["PostToolUse"], "PostToolUse": good["hooks"]["PreToolUse"]}}
+        self.assertEqual(len(unwired(swapped)), 4, "a hook under the wrong event")
+        narrow = {"hooks": {"PostToolUse": good["hooks"]["PostToolUse"], "PreToolUse": [group("Edit|Write", "skill_guard.py")]}}
+        self.assertEqual(unwired(narrow), ["PreToolUse:NotebookEdit:skill_guard.py"], "a matcher that leaves a tool out")
+        named = {"hooks": {"PostToolUse": [{"matcher": "Skill", "hooks": [{"command": "[ -f skill_use_log.py ] || exit 0"}]}],
+                           "PreToolUse": good["hooks"]["PreToolUse"]}}
+        self.assertEqual(unwired(named), ["PostToolUse:Skill:skill_use_log.py"], "a hook named but not run")
+        self.assertEqual(len(unwired({"hooks": {}})), 4, "no hooks at all")
+
+
+class SkillBudgetTests(unittest.TestCase):
+    def test_every_skill_file_is_within_the_budget(self):
+        sizes = {p.parent.name: len(p.read_bytes()) for p in SKILLS.glob("*/SKILL.md")}
+        self.assertGreater(len(sizes), 20, "skill files found")
+        self.assertEqual({n: s for n, s in sizes.items() if s > SKILL_BUDGET}, {}, f"a SKILL.md over {SKILL_BUDGET} bytes: move detail to references/")
+
+
+class SkillTriggerTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(TRIGGERS.read_text())
+        self.dirs = {p.parent.name for p in SKILLS.glob("*/SKILL.md")}
+
+    def test_every_skill_has_a_phrase_or_a_reason_it_is_typed(self):
+        phrases, typed = self.data["phrases"], self.data["typed_only"]
+        self.assertEqual(self.dirs - set(phrases) - set(typed), set(), "a skill with neither a phrase nor a typed-only reason")
+        self.assertEqual((set(phrases) | set(typed)) - self.dirs, set(), "the file names a skill with no SKILL.md")
+        self.assertEqual(set(phrases) & set(typed), set(), "a skill in both lists")
+        for name, items in phrases.items():
+            self.assertTrue(items and all(isinstance(p, str) and len(p) > 20 for p in items), f"{name}: phrases")
+            for p in items:
+                self.assertNotIn(name, p.lower().split(), f"{name}: a phrase that names its own skill tests nothing")
+        for name, reason in typed.items():
+            self.assertGreater(len(reason.strip()), 10, f"{name}: reason")
+
+    def test_the_skills_the_loop_rests_on_are_run(self):
+        relied = set(json.loads(MAP.read_text())["skills"]) | {"work-issue", "risk-review", "security-read", "verify"}
+        self.assertEqual(relied - set(self.data["phrases"]), set(), "a skill the loop rests on has no phrase")
+
+    def test_the_stream_is_read_for_skill_calls_only(self):
+        m = triggers_mod()
+        self.assertEqual(m.loaded_skills(stream("testing", "backend")), ["testing", "backend"])
+        self.assertEqual(m.loaded_skills(stream()), [], "no call")
+        other = json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"skill": "testing"}}]}})
+        said = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": '{"name": "Skill", "input": {"skill": "testing"}}'}]}})
+        user = json.dumps({"type": "user", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "testing"}}]}})
+        self.assertEqual(m.loaded_skills("\n".join([other, said, user, "not json", "[1]"])), [], "another tool, text, a user line, bad lines")
+
+    def test_a_run_that_did_not_finish_is_not_a_verdict(self):
+        m = triggers_mod()
+        self.assertTrue(m.finished(stream("testing")))
+        self.assertTrue(m.finished(stream().replace('"success"', '"error_max_turns"')), "a turn cap is still an end")
+        self.assertFalse(m.finished(json.dumps({"type": "system", "subtype": "init"})), "no result line")
+        self.assertFalse(m.finished(""), "empty output")
+
+    def test_a_skill_fails_only_when_none_of_its_phrases_loads_it(self):
+        m = triggers_mod()
+        answers = {"p-one": stream("backend"), "p-two": stream("testing"), "p-three": stream(), "p-four": stream("frontend")}
+        rows, code = m.check({"testing": ["p-one", "p-two"], "design": ["p-three", "p-four"]}, lambda phrase: answers[phrase])
+        self.assertEqual([(r["skill"], r["phrase"], r["verdict"]) for r in rows],
+                         [("testing", "p-one", "NOT LOADED"), ("testing", "p-two", "LOADED"),
+                          ("design", "p-three", "NOT LOADED"), ("design", "p-four", "NOT LOADED")])
+        self.assertEqual(rows[0]["loaded"], ["backend"], "what loaded in its place is reported")
+        self.assertEqual(code, 1, "design loaded on no phrase")
+        rows, code = m.check({"testing": ["p-one", "p-two"]}, lambda phrase: answers[phrase])
+        self.assertEqual(code, 0, "one phrase in two is enough")
+
+    def test_a_run_with_no_end_is_exit_two_not_a_pass_or_a_fail(self):
+        m = triggers_mod()
+        rows, code = m.check({"testing": ["p"]}, lambda phrase: "")
+        self.assertEqual((rows[0]["verdict"], code), ("NO RESULT", 2))
+        rows, code = m.check({}, lambda phrase: "")
+        self.assertEqual(code, 2, "nothing run proves nothing")
