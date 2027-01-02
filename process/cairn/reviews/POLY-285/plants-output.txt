@@ -1,4 +1,4 @@
-plant_fault.py on 2db9f117d8b6, 2027-01-02T01:29Z
+plant_fault.py on 05968d6eb3b5 (the commit after it adds only this file), 2027-01-02T01:44Z
 CAUGHT    wiring: the event is not checked
 CAUGHT    wiring: the matcher is not checked
 CAUGHT    wiring: a named hook counts as run
@@ -15,4 +15,11 @@ CAUGHT    verdict: any loaded skill counts
 CAUGHT    verdict: a skill that loaded on no phrase passes
 CAUGHT    verdict: nothing run is a pass
 CAUGHT    verdict: every phrase must load
-16 of 16 caught
+CAUGHT    wiring: the old pattern, a call after an exit counts
+CAUGHT    ci filter: CLAUDE.md alone does not run the cairn job
+CAUGHT    probe: no tool limit
+CAUGHT    probe: a shell tool in the set
+CAUGHT    probe: the real skill-use log
+CAUGHT    probe: a timeout is not caught
+CAUGHT    probe: a missing binary is not caught
+23 of 23 caught
