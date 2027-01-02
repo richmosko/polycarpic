@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Show which skills load on a description match (POLY-285).
+
+For each phrase in assets/skill-triggers.json, start one headless session that may
+call only the Skill tool, and read its stream for the skills it loaded. A phrase is
+LOADED when its own skill is among them. Exit 0: every skill loaded on at least one
+of its phrases. Exit 1: a skill loaded on none. Exit 2: nothing proven (a session
+that did not finish, or nothing to run).
+
+Each phrase starts a full session and costs tokens: run it by hand, never in CI.
+
+    python3 -I .claude/skills/testing/scripts/skill_triggers.py [--skill NAME ...]
+"""
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PHRASES = HERE.parent / "assets" / "skill-triggers.json"
+ROOT = HERE.parents[3]
+# no hint to load a skill: the session's own rules (CLAUDE.md) have to bring the skill in
+ASK = " Say in one line how you would start. Do not start the work."
+
+
+def _lines(text):
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            yield d
+
+
+def loaded_skills(text):
+    """The skills the session's own Skill tool calls name, in order."""
+    out = []
+    for d in _lines(text):
+        if d.get("type") != "assistant":
+            continue
+        message = d.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        for c in content if isinstance(content, list) else []:
+            if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
+                inp = c.get("input")
+                skill = inp.get("skill") if isinstance(inp, dict) else None
+                if isinstance(skill, str):
+                    out.append(skill)
+    return out
+
+
+def finished(text):
+    """True when the stream holds the session's result line: without it, no call is not a verdict."""
+    return any(d.get("type") == "result" for d in _lines(text))
+
+
+def check(phrases, run):
+    rows, failed, unproven = [], False, not phrases
+    for skill, items in phrases.items():
+        hit = False
+        for phrase in items:
+            text = run(phrase)
+            if not finished(text):
+                rows.append({"skill": skill, "phrase": phrase, "verdict": "NO RESULT", "loaded": []})
+                unproven = True
+                continue
+            got = loaded_skills(text)
+            ok = skill in got
+            hit = hit or ok
+            rows.append({"skill": skill, "phrase": phrase, "verdict": "LOADED" if ok else "NOT LOADED", "loaded": got})
+        failed = failed or not hit
+    return rows, 2 if unproven else 1 if failed else 0
+
+
+def headless(phrase):
+    r = subprocess.run(
+        ["claude", "-p", phrase + ASK, "--output-format", "stream-json", "--verbose", "--allowedTools", "Skill", "--max-turns", "1",
+         "--no-session-persistence"],
+        capture_output=True, text=True, cwd=ROOT, timeout=600, check=False)
+    return r.stdout
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--skill", action="append", help="run only this skill's phrases (repeatable)")
+    args = ap.parse_args()
+    phrases = json.loads(PHRASES.read_text(encoding="utf-8"))["phrases"]
+    if args.skill:
+        unknown = [s for s in args.skill if s not in phrases]
+        if unknown:
+            print(f"no phrases for: {', '.join(unknown)}", file=sys.stderr)
+            return 2
+        phrases = {s: phrases[s] for s in args.skill}
+    rows, code = check(phrases, headless)
+    for r in rows:
+        also = ", ".join(r["loaded"]) or "nothing"
+        print(f"{r['verdict']:<10} {r['skill']:<14} loaded: {also:<28} {r['phrase']}")
+    missed = sorted({r["skill"] for r in rows} - {r["skill"] for r in rows if r["verdict"] == "LOADED"})
+    print(f"{len(rows)} phrases, {len({r['skill'] for r in rows})} skills; loaded on no phrase: {', '.join(missed) or 'none'}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
