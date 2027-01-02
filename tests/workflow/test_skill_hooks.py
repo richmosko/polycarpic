@@ -5,8 +5,10 @@ skill mapped to it has a line for this session. Both pass on anything unexpected
 broken hook must never stop all edits."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -321,6 +323,218 @@ class MetricsSyncTests(unittest.TestCase):
         r, pushed = self.sync(["test-runs.jsonl", "token-usage.jsonl"])
         self.assertTrue(r.stdout.startswith("synced "), f"sync with no skill-use log: {r.stdout}{r.stderr}")
         self.assertIn("token-usage.jsonl", pushed, "token records pushed without the skill-use log")
+
+
+# ---- POLY-285: the hooks are wired, a skill stays within its size, and a script shows a skill that does not load
+
+SETTINGS = ROOT / ".claude" / "settings.json"
+TRIGGERS = SKILLS / "testing" / "assets" / "skill-triggers.json"
+TRIGGER_SCRIPT = SKILLS / "testing" / "scripts" / "skill_triggers.py"
+SKILL_BUDGET = 16_000
+WIRED = (("PostToolUse", ("Skill",), "skill_use_log.py"), ("PreToolUse", ("Edit", "Write", "NotebookEdit"), "skill_guard.py"))
+
+
+def OWN_NAME(name: str) -> re.Pattern:
+    # the name as a word of its own, whatever punctuation stands beside it
+    return re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])", re.I)
+
+
+def unwired(settings: dict) -> list:
+    # a hook counts for a tool only under its own event, with a matcher that names the tool, and a command that is
+    # exactly the call: anything before or after it (`exit 0;`, `|| true`) can switch the hook off
+    out = []
+    for event, tools, script in WIRED:
+        for tool in tools:
+            ok = any(
+                tool in str(g.get("matcher", "")).split("|") and h.get("command", "") == f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'
+                for g in settings.get("hooks", {}).get(event, []) for h in g.get("hooks", []))
+            if not ok:
+                out.append(f"{event}:{tool}:{script}")
+    return out
+
+
+def triggers_mod():
+    spec = importlib.util.spec_from_file_location("skill_triggers", TRIGGER_SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def call(skill: str, n: int = 1, tool: str = "Skill") -> str:
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": f"toolu_{n}", "name": tool, "input": {"skill": skill}, "caller": {"type": "direct"}}]}})
+
+
+def result(n: int = 1, error: bool = False) -> str:
+    block = {"type": "tool_result", "tool_use_id": f"toolu_{n}", "content": "Launching skill"}
+    if error:
+        block["is_error"] = True
+    return json.dumps({"type": "user", "message": {"content": [block, {"type": "text", "text": "Base directory for this skill"}]}})
+
+
+def stream(*skills: str, end: str = "success", error: bool | None = None) -> str:
+    # the line shapes are those of a recorded headless run (2027-01-01): tool_use with an id, its tool_result in a user line
+    lines = [json.dumps({"type": "system", "subtype": "init"})]
+    for n, s in enumerate(skills):
+        lines += [call(s, n), result(n)]
+    # a recorded turn-cap end carries is_error true (2027-01-02)
+    lines.append(json.dumps({"type": "result", "subtype": end, "is_error": end != "success" if error is None else error, "num_turns": 2}))
+    return "\n".join(lines)
+
+
+class SkillSettingsTests(unittest.TestCase):
+    def test_both_skill_hooks_are_wired_to_their_tools(self):
+        self.assertEqual(unwired(json.loads(SETTINGS.read_text())), [], "skill hooks wired")
+
+    def test_the_wiring_check_bites_on_planted_settings(self):
+        # settings.json is the Principal's file and is never planted in: the faults are planted in objects here
+        def group(matcher, script):
+            return {"matcher": matcher, "hooks": [{"type": "command", "command": f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}
+        good = {"hooks": {"PostToolUse": [group("Skill", "skill_use_log.py")], "PreToolUse": [group("Edit|Write|NotebookEdit", "skill_guard.py")]}}
+        self.assertEqual(unwired(good), [], "a wired object passes")
+        swapped = {"hooks": {"PreToolUse": good["hooks"]["PostToolUse"], "PostToolUse": good["hooks"]["PreToolUse"]}}
+        self.assertEqual(len(unwired(swapped)), 4, "a hook under the wrong event")
+        narrow = {"hooks": {"PostToolUse": good["hooks"]["PostToolUse"], "PreToolUse": [group("Edit|Write", "skill_guard.py")]}}
+        self.assertEqual(unwired(narrow), ["PreToolUse:NotebookEdit:skill_guard.py"], "a matcher that leaves a tool out")
+        named = {"hooks": {"PostToolUse": [{"matcher": "Skill", "hooks": [{"command": "[ -f skill_use_log.py ] || exit 0"}]}],
+                           "PreToolUse": good["hooks"]["PreToolUse"]}}
+        self.assertEqual(unwired(named), ["PostToolUse:Skill:skill_use_log.py"], "a hook named but not run")
+        self.assertEqual(len(unwired({"hooks": {}})), 4, "no hooks at all")
+        for label, wrap in (("an exit before the call", "exit 0; {}"), ("a refusal swallowed", "{} || true"), ("a guard before the call", "[ -f x ] && {}")):
+            cmd = wrap.format('python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/skill_use_log.py"')
+            bent = {"hooks": {"PostToolUse": [{"matcher": "Skill", "hooks": [{"command": cmd}]}], "PreToolUse": good["hooks"]["PreToolUse"]}}
+            self.assertEqual(unwired(bent), ["PostToolUse:Skill:skill_use_log.py"], label)
+
+
+class SkillBudgetTests(unittest.TestCase):
+    def test_every_skill_file_is_within_the_budget(self):
+        sizes = {p.parent.name: len(p.read_bytes()) for p in SKILLS.glob("*/SKILL.md")}
+        self.assertGreater(len(sizes), 20, "skill files found")
+        self.assertEqual({n: s for n, s in sizes.items() if s > SKILL_BUDGET}, {}, f"a SKILL.md over {SKILL_BUDGET} bytes: move detail to references/")
+
+
+class SkillTriggerTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(TRIGGERS.read_text())
+        self.dirs = {p.parent.name for p in SKILLS.glob("*/SKILL.md")}
+
+    def test_every_skill_has_a_phrase_or_a_reason_it_is_typed(self):
+        phrases, typed = self.data["phrases"], self.data["typed_only"]
+        self.assertEqual(self.dirs - set(phrases) - set(typed), set(), "a skill with neither a phrase nor a typed-only reason")
+        self.assertEqual((set(phrases) | set(typed)) - self.dirs, set(), "the file names a skill with no SKILL.md")
+        self.assertEqual(set(phrases) & set(typed), set(), "a skill in both lists")
+        for name, items in phrases.items():
+            self.assertTrue(items and all(isinstance(p, str) and len(p) > 20 for p in items), f"{name}: phrases")
+            for p in items:
+                self.assertIsNone(OWN_NAME(name).search(p), f"{name}: a phrase that names its own skill tests nothing")
+        for name, reason in typed.items():
+            self.assertGreater(len(reason.strip()), 10, f"{name}: reason")
+
+    def test_the_own_name_check_sees_a_name_beside_punctuation(self):
+        for phrase in ("Use testing, then write the checks", "/work-issue POLY-200", "Run Work-Issue."):
+            name = "testing" if "testing" in phrase else "work-issue"
+            self.assertIsNotNone(OWN_NAME(name).search(phrase), phrase)
+        for name, phrase in (("design", "redesign the page"), ("verify", "verify-later is a file"), ("infra", "the infrastructure")):
+            self.assertIsNone(OWN_NAME(name).search(phrase), phrase)
+
+    def test_the_skills_the_loop_rests_on_are_run(self):
+        relied = set(json.loads(MAP.read_text())["skills"]) | {"work-issue", "risk-review", "security-read", "verify"}
+        self.assertEqual(relied - set(self.data["phrases"]), set(), "a skill the loop rests on has no phrase")
+
+    def test_the_stream_is_read_for_skill_calls_only(self):
+        m = triggers_mod()
+        self.assertEqual(m.loaded_skills(stream("testing", "backend")), ["testing", "backend"])
+        self.assertEqual(m.loaded_skills(stream()), [], "no call")
+        said = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": '{"name": "Skill", "input": {"skill": "testing"}}'}]}})
+        user = json.dumps({"type": "user", "message": {"content": [{"type": "tool_use", "id": "toolu_1", "name": "Skill", "input": {"skill": "testing"}}]}})
+        for label, lines in (("another tool", [call("testing", tool="Bash"), result()]), ("text", [said, result()]),
+                             ("a user line", [user, result()]), ("bad lines", ["not json", "[1]", result()])):
+            self.assertEqual(m.loaded_skills("\n".join(lines)), [], label)
+
+    def test_a_skill_call_counts_only_when_its_result_came_back_good(self):
+        m = triggers_mod()
+        self.assertEqual(m.loaded_skills("\n".join([call("testing"), result()])), ["testing"], "a good result")
+        self.assertEqual(m.loaded_skills("\n".join([call("testing"), result(error=True)])), [], "a refused call")
+        self.assertEqual(m.loaded_skills(call("testing")), [], "a call with no result")
+        self.assertEqual(m.loaded_skills("\n".join([call("testing", 1), result(2)])), [], "another call's result")
+        no_id = json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "testing"}}]}})
+        no_ref = json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "content": "x"}]}})
+        self.assertEqual(m.loaded_skills("\n".join([no_id, no_ref])), [], "a call and a result with no id do not pair")
+
+    def test_a_run_that_did_not_finish_is_not_a_verdict(self):
+        m = triggers_mod()
+        self.assertTrue(m.finished(stream("testing")), "a run that ended")
+        self.assertTrue(m.finished(stream(end="error_max_turns")), "a turn cap is still an end")
+        self.assertFalse(m.finished(stream(end="error_during_execution")), "an error end is a harness fault")
+        self.assertFalse(m.finished(stream(end="success", error=True)), "a success marked as an error is a harness fault")
+        self.assertFalse(m.finished(json.dumps({"type": "system", "subtype": "init"})), "no result line")
+        self.assertFalse(m.finished(""), "empty output")
+
+    def test_the_report_names_what_loaded_on_no_phrase(self):
+        m = triggers_mod()
+        rows = [{"skill": "design", "phrase": "p", "verdict": "NOT LOADED", "loaded": ["frontend"]},
+                {"skill": "testing", "phrase": "q", "verdict": "LOADED", "loaded": ["testing"]}]
+        lines = m.report(rows)
+        self.assertIn("loaded: frontend", lines[0])
+        self.assertEqual(lines[-1], "2 phrases, 2 skills; loaded on no phrase: design")
+
+    def test_an_unknown_skill_name_is_exit_two_and_runs_nothing(self):
+        r = subprocess.run(["python3", "-I", str(TRIGGER_SCRIPT), "--skill", "no-such-skill"], capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertIn("no phrases for: no-such-skill", r.stderr)
+
+    def test_a_skill_fails_only_when_none_of_its_phrases_loads_it(self):
+        m = triggers_mod()
+        answers = {"p-one": stream("backend"), "p-two": stream("testing"), "p-three": stream(), "p-four": stream("frontend")}
+        rows, code = m.check({"testing": ["p-one", "p-two"], "design": ["p-three", "p-four"]}, lambda phrase: answers[phrase])
+        self.assertEqual([(r["skill"], r["phrase"], r["verdict"]) for r in rows],
+                         [("testing", "p-one", "NOT LOADED"), ("testing", "p-two", "LOADED"),
+                          ("design", "p-three", "NOT LOADED"), ("design", "p-four", "NOT LOADED")])
+        self.assertEqual(rows[0]["loaded"], ["backend"], "what loaded in its place is reported")
+        self.assertEqual(code, 1, "design loaded on no phrase")
+        rows, code = m.check({"testing": ["p-one", "p-two"]}, lambda phrase: answers[phrase])
+        self.assertEqual(code, 0, "one phrase in two is enough")
+
+    def test_a_run_with_no_end_is_exit_two_not_a_pass_or_a_fail(self):
+        m = triggers_mod()
+        rows, code = m.check({"testing": ["p"]}, lambda phrase: "")
+        self.assertEqual((rows[0]["verdict"], code), ("NO RESULT", 2))
+        rows, code = m.check({}, lambda phrase: "")
+        self.assertEqual(code, 2, "nothing run proves nothing")
+
+    def test_a_probe_has_read_only_tools_and_its_own_skill_log(self):
+        m = triggers_mod()
+        with tempfile.TemporaryDirectory() as d:
+            argv, env = m.probe("a phrase", Path(d))
+            tools = argv[argv.index("--tools") + 1]
+            self.assertEqual(tools, "Skill,Read,Grep,Glob", "the tools a probe has")
+            self.assertEqual(argv[argv.index("-p") + 1], "a phrase", "the phrase goes bare")
+            self.assertEqual(argv[argv.index("--max-turns") + 1], "2", "two turns")
+            self.assertEqual(Path(env["SKILL_USE_LOG"]).parent, Path(d), "a probe never writes the real skill-use log")
+
+    def test_a_probe_that_cannot_run_or_times_out_gives_no_result(self):
+        m = triggers_mod()
+        self.assertEqual(m.headless("p", binary="/nonexistent/claude"), "", "a missing binary")
+        with tempfile.TemporaryDirectory() as d:
+            # a stand-in that prints a whole stream and then hangs: only the timeout can end it
+            slow = Path(d) / "slow"
+            slow.write_text("#!/bin/sh\necho '{\"type\": \"result\", \"subtype\": \"success\"}'\nexec sleep 30\n")
+            slow.chmod(0o755)
+            self.assertEqual(m.headless("p", binary=str(slow), timeout=1), "", "a timeout")
+            # a stand-in that reports where it ran and which log its hooks would write
+            tell = Path(d) / "tell"
+            tell.write_text('#!/bin/sh\nprintf \'{"type": "result", "subtype": "success", "cwd": "%s", "log": "%s"}\\n\' "$PWD" "$SKILL_USE_LOG"\n')
+            tell.chmod(0o755)
+            told = json.loads(m.headless("p", binary=str(tell), timeout=30))
+            self.assertEqual(Path(told["cwd"]).resolve(), ROOT.resolve(), "a probe runs in the checkout")
+            self.assertTrue(told["log"].endswith("/skill-use.jsonl"), "the probe's log reaches the session")
+            self.assertNotIn(str(ROOT.resolve()), str(Path(told["log"]).resolve()), "and it is not the real log")
+            quick = Path(d) / "quick"
+            quick.write_text("#!/bin/sh\necho '{\"type\": \"result\", \"subtype\": \"success\"}'\n")
+            quick.chmod(0o755)
+            self.assertTrue(m.finished(m.headless("p", binary=str(quick), timeout=30)), "a run that ends is read")
+        rows, code = m.check({"testing": ["p"]}, lambda phrase: m.headless(phrase, binary="/nonexistent/claude"))
+        self.assertEqual((rows[0]["verdict"], code), ("NO RESULT", 2))
 
 
 if __name__ == "__main__":

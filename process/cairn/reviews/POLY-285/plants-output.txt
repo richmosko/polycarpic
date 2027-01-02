@@ -1,0 +1,42 @@
+plant_fault.py on 57fcbf8a9f93 (the commit after it adds only this file), 2027-01-02T02:21Z
+CAUGHT    wiring: the event is not checked
+CAUGHT    wiring: the matcher is not checked
+CAUGHT    wiring: a named hook counts as run
+CAUGHT    wiring: the check returns nothing
+CAUGHT    skill budget: a skill file over the budget
+CAUGHT    state budget: the file over its budget
+CAUGHT    triggers file: a skill in neither list
+CAUGHT    triggers file: a relied-on skill has no phrase
+CAUGHT    triggers file: a phrase names its own skill
+CAUGHT    stream: any tool counts as a skill call
+CAUGHT    stream: a user line counts
+CAUGHT    verdict: an unfinished run reads as not loaded
+CAUGHT    verdict: any loaded skill counts
+CAUGHT    verdict: a skill that loaded on no phrase passes
+CAUGHT    verdict: nothing run is a pass
+CAUGHT    verdict: every phrase must load
+CAUGHT    wiring: the old pattern, a call after an exit counts
+CAUGHT    ci filter: CLAUDE.md alone does not run the cairn job
+CAUGHT    probe: no tool limit
+CAUGHT    probe: a shell tool in the set
+CAUGHT    probe: the real skill-use log
+CAUGHT    probe: a timeout is not caught
+CAUGHT    probe: a missing binary is not caught
+CAUGHT    stream: a refused skill call counts
+CAUGHT    stream: the result is not read at all
+CAUGHT    stream: any result line is an end
+CAUGHT    stream: nothing ever finished
+CAUGHT    report: the missed skills are not named
+CAUGHT    main: an unknown skill name runs everything or passes
+CAUGHT    own name: only a whitespace-split word counts
+CAUGHT    probe: one turn only
+CAUGHT    skill budget: the glob reads nothing
+CAUGHT    state budget: the file is not read
+CAUGHT    triggers file: a skill in both lists
+CAUGHT    triggers file: a name with no skill folder
+CAUGHT    probe: the scratch log is not passed to the session
+CAUGHT    probe: the session runs somewhere else
+CAUGHT    stream: a success marked as an error is an end
+CAUGHT    stream: the turn cap is not an end
+CAUGHT    stream: a call and a result with no id pair
+40 of 40 caught

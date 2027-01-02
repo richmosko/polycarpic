@@ -1,0 +1,482 @@
+[
+  {
+    "name": "wiring: the event is not checked",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "settings.get(\"hooks\", {}).get(event, [])",
+    "replace": "[g for gs in settings.get(\"hooks\", {}).values() for g in gs]",
+    "must_match": "a hook under the wrong event",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "wiring: the matcher is not checked",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "tool in str(g.get(\"matcher\", \"\")).split(\"|\") and h.get(\"command\", \"\") ==",
+    "replace": "h.get(\"command\", \"\") ==",
+    "must_match": "a matcher that leaves a tool out",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "wiring: a named hook counts as run",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "h.get(\"command\", \"\") == f'python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/{script}\"'",
+    "replace": "script in h.get(\"command\", \"\")",
+    "must_match": "a hook named but not run",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "wiring: the check returns nothing",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "            if not ok:\n                out.append(f\"{event}:{tool}:{script}\")",
+    "replace": "            pass",
+    "must_match": "a hook under the wrong event",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "skill budget: a skill file over the budget",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "SKILL_BUDGET = 16_000",
+    "replace": "SKILL_BUDGET = 15_000",
+    "must_match": "a SKILL.md over 15000 bytes",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "state budget: the file over its budget",
+    "file": "tests/workflow/test_state_releases_bound.py",
+    "find": "STATE_BUDGET = 4_000",
+    "replace": "STATE_BUDGET = 3_000",
+    "must_match": "process/STATE.md over 3000 bytes",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_state_releases*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "triggers file: a skill in neither list",
+    "file": ".claude/skills/testing/assets/skill-triggers.json",
+    "find": "    \"cairn\": \"started by name to open the board\",\n",
+    "replace": "",
+    "must_match": "a skill with neither a phrase nor a typed-only reason",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "triggers file: a relied-on skill has no phrase",
+    "file": ".claude/skills/testing/assets/skill-triggers.json",
+    "find": "    \"verify\": [\n      \"The change just merged to main. Read staging back and tell me whether the box needs the installer run.\"\n    ]\n  },\n  \"typed_only\": {",
+    "replace": "    \"zz\": []\n  },\n  \"typed_only\": {\n    \"verify\": \"planted: typed by name\",",
+    "must_match": "a skill the loop rests on has no phrase",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "triggers file: a phrase names its own skill",
+    "file": ".claude/skills/testing/assets/skill-triggers.json",
+    "find": "\"Write the failing acceptance checks for the export button before any code.\"",
+    "replace": "\"Use testing, then write the failing checks for the export button.\"",
+    "must_match": "a phrase that names its own skill tests nothing",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: any tool counts as a skill call",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": " and c.get(\"type\") == \"tool_use\" and c.get(\"name\") == \"Skill\":",
+    "replace": " and c.get(\"type\") == \"tool_use\":",
+    "must_match": "another tool",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: a user line counts",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "if d.get(\"type\") == \"assistant\" and c.get(\"type\") == \"tool_use\"",
+    "replace": "if c.get(\"type\") == \"tool_use\"",
+    "must_match": "a user line",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "verdict: an unfinished run reads as not loaded",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "            if not finished(text):",
+    "replace": "            if False:",
+    "must_match": "NOT LOADED', 1",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "verdict: any loaded skill counts",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "ok = skill in got",
+    "replace": "ok = bool(got)",
+    "must_match": "p-one",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "verdict: a skill that loaded on no phrase passes",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "failed = failed or not hit",
+    "replace": "failed = failed and not hit",
+    "must_match": "design loaded on no phrase",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "verdict: nothing run is a pass",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "rows, failed, unproven = [], False, not phrases",
+    "replace": "rows, failed, unproven = [], False, False",
+    "must_match": "nothing run proves nothing",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "verdict: every phrase must load",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "hit = hit or ok",
+    "replace": "hit = ok and (hit or not rows or rows[-1][\"skill\"] != skill)",
+    "must_match": "one phrase in two is enough",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "wiring: the old pattern, a call after an exit counts",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "h.get(\"command\", \"\") == f'python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/{script}\"'",
+    "replace": "re.search(rf\"python3 [^;|&]*{re.escape(script)}\", h.get(\"command\", \"\"))",
+    "must_match": "an exit before the call",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "ci filter: CLAUDE.md alone does not run the cairn job",
+    "file": "infra/ci/cairn-changes.sh",
+    "find": "|CLAUDE\\.md$|",
+    "replace": "|",
+    "must_match": "CLAUDE.md must still trigger the cairn job",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_cairn_test_boundary*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: no tool limit",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "\"--tools\", \",\".join(TOOLS),\n            ",
+    "replace": "",
+    "must_match": "ValueError",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: a shell tool in the set",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "TOOLS = [\"Skill\", \"Read\", \"Grep\", \"Glob\"]",
+    "replace": "TOOLS = [\"Skill\", \"Read\", \"Grep\", \"Glob\", \"Bash\"]",
+    "must_match": "the tools a probe has",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: the real skill-use log",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "dict(os.environ, SKILL_USE_LOG=str(Path(scratch) / \"skill-use.jsonl\"))",
+    "replace": "dict(os.environ, SKILL_USE_LOG=str(ROOT / \"skill-use.jsonl\"))",
+    "must_match": "a probe never writes the real skill-use log",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: a timeout is not caught",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "except (OSError, subprocess.TimeoutExpired):",
+    "replace": "except OSError:",
+    "must_match": "TimeoutExpired",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: a missing binary is not caught",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "except (OSError, subprocess.TimeoutExpired):",
+    "replace": "except subprocess.TimeoutExpired:",
+    "must_match": "FileNotFoundError",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: a refused skill call counts",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": " and not c.get(\"is_error\") and c.get(\"tool_use_id\"):",
+    "replace": " and c.get(\"tool_use_id\"):",
+    "must_match": "a refused call",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: the result is not read at all",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "if call_id in good]",
+    "replace": "if call_id is not None]",
+    "must_match": "a refused call",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: any result line is an end",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "            if d.get(\"subtype\") == \"error_max_turns\" or (d.get(\"subtype\") == \"success\" and not d.get(\"is_error\")):\n                return True",
+    "replace": "            return True",
+    "must_match": "an error end is a harness fault",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: nothing ever finished",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "                return True\n    return False\n\n\ndef check(",
+    "replace": "                return False\n    return False\n\n\ndef check(",
+    "must_match": "a run that ended",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "report: the missed skills are not named",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "loaded on no phrase: {', '.join(missed) or 'none'}",
+    "replace": "loaded on no phrase: none",
+    "must_match": "loaded on no phrase: design",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "main: an unknown skill name runs everything or passes",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "            return 2\n        phrases = {s: phrases[s] for s in args.skill}",
+    "replace": "            return 0\n        phrases = {s: phrases[s] for s in args.skill}",
+    "must_match": "Tuples differ",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "own name: only a whitespace-split word counts",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "return re.compile(rf\"(?<![\\w-]){re.escape(name)}(?![\\w-])\", re.I)",
+    "replace": "return re.compile(rf\"(?:^|\\s){re.escape(name)}(?:\\s|$)\", re.I)",
+    "must_match": "Use testing, then write the checks",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: one turn only",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "\"--max-turns\", \"2\"",
+    "replace": "\"--max-turns\", \"1\"",
+    "must_match": "two turns",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "skill budget: the glob reads nothing",
+    "file": "tests/workflow/test_skill_hooks.py",
+    "find": "sizes = {p.parent.name: len(p.read_bytes()) for p in SKILLS.glob(\"*/SKILL.md\")}",
+    "replace": "sizes = {p.parent.name: len(p.read_bytes()) for p in SKILLS.glob(\"*/SKILL.mdx\")}",
+    "must_match": "skill files found",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "state budget: the file is not read",
+    "file": "tests/workflow/test_state_releases_bound.py",
+    "find": "size = len(STATE_MD.read_bytes())",
+    "replace": "size = 0",
+    "must_match": "the state file was read",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_state_releases*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "triggers file: a skill in both lists",
+    "file": ".claude/skills/testing/assets/skill-triggers.json",
+    "find": "    \"cairn\": \"started by name to open the board\",",
+    "replace": "    \"cairn\": \"started by name to open the board\",\n    \"verify\": \"planted: in both lists\",",
+    "must_match": "a skill in both lists",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "triggers file: a name with no skill folder",
+    "file": ".claude/skills/testing/assets/skill-triggers.json",
+    "find": "    \"cairn\": \"started by name to open the board\",",
+    "replace": "    \"cairn\": \"started by name to open the board\",\n    \"no-such-skill\": \"planted: no folder\",",
+    "must_match": "the file names a skill with no SKILL.md",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: the scratch log is not passed to the session",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": ", check=False, env=env)",
+    "replace": ", check=False)",
+    "must_match": "the probe's log reaches the session",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "probe: the session runs somewhere else",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "cwd=ROOT, timeout=timeout",
+    "replace": "cwd=scratch, timeout=timeout",
+    "must_match": "a probe runs in the checkout",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: a success marked as an error is an end",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": " and not d.get(\"is_error\")):\n                return True",
+    "replace": "):\n                return True",
+    "must_match": "a success marked as an error is a harness fault",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: the turn cap is not an end",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": "d.get(\"subtype\") == \"error_max_turns\" or ",
+    "replace": "",
+    "must_match": "a turn cap is still an end",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  },
+  {
+    "name": "stream: a call and a result with no id pair",
+    "file": ".claude/skills/testing/scripts/skill_triggers.py",
+    "find": " and c.get(\"tool_use_id\"):\n                good.add(c[\"tool_use_id\"])",
+    "replace": ":\n                good.add(c.get(\"tool_use_id\"))",
+    "must_match": "a call and a result with no id do not pair",
+    "test": [
+      "sh",
+      "-c",
+      "cd scripts/cairn && python3 run_tests.py -p 'test_skill_hooks*.py' 2>&1"
+    ]
+  }
+]

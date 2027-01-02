@@ -37,6 +37,10 @@ python3 -I .claude/skills/testing/scripts/plant_fault.py --plants process/cairn/
 - When two guards hold one case, name both and also plant both removals together: the case must go red then (POLY-226: the page seat cases stayed green with the shell's entity or row-level security removed alone).
 - Plant a dropped entity filter on the read where a foreign id first enters. A read keyed on ids from rows already loaded under the filter cannot leak, so its plant survives (POLY-222: the cut-group read's term could not go red). Such a survivor is still named with the guard that covers it, as the survivor rule above says.
 
+## A skill that does not load
+
+A rule in a skill is skipped without a word when the skill does not load. `scripts/skill_triggers.py` starts one headless session per phrase in `assets/skill-triggers.json` and prints `LOADED` or `NOT LOADED`; exit 1 names a skill that loaded on none of its phrases. Each phrase costs a full session (about $0.75): run it by hand after a skill's description changes or a skill is added, with `--skill <name>`, never in CI. A new skill gets a phrase in that file, or a reason it is typed by name.
+
 ## Which suite
 
 Read `references/suites.md` for the command per path and for what cannot run on this Mac. Read `references/fixtures.md` before writing a database or browser test.

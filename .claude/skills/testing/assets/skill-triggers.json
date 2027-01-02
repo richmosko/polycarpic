@@ -1,0 +1,62 @@
+{
+  "_doc": "POLY-285. phrases: what a person would say, per skill; scripts/skill_triggers.py starts a headless session per phrase and reports a skill that loads on none of its own. A phrase never names its skill. typed_only: skills started by name (a slash command), whose load does not rest on a description match, each with the reason. tests/workflow/test_skill_hooks.py fails when a skill folder is in neither list.",
+  "phrases": {
+    "work-issue": [
+      "Pick up POLY-200 and take it through to a merged pull request.",
+      "Start the next cairn issue in the queue."
+    ],
+    "testing": [
+      "The db suite went red on my branch; find out why and show the new check can actually fail.",
+      "Write the failing acceptance checks for the export button before any code."
+    ],
+    "backend": [
+      "Change the refusal the posting route returns when a journal line names a closed account.",
+      "Add an error code to the API route that lists an entity's members."
+    ],
+    "frontend": [
+      "The rename dialog on the accounts page closes before the save returns; fix the Svelte component.",
+      "Add a loading state to the transactions page's data load."
+    ],
+    "design": [
+      "Draw the empty state for the budgets screen before we build it.",
+      "The invite dialog's spacing and wording look off on a phone; rework how it looks."
+    ],
+    "architecture": [
+      "Write a migration that adds a nullable column to the accounts table, with its grant.",
+      "Add a security definer function and a trigger for archiving an entity."
+    ],
+    "infra": [
+      "Change the deploy's compose file so the web container gets a memory limit.",
+      "The nightly workflow under .github needs a new step that prunes old images on the box."
+    ],
+    "risk-review": [
+      "Review this pull request's diff: it changes session handling and a row-level security policy.",
+      "The risk script says this change is high. Set up the second look it needs."
+    ],
+    "security-read": [
+      "Read this change against the security document: which controls sit at the changed paths, and what does an attacker gain?"
+    ],
+    "verify": [
+      "The change just merged to main. Read staging back and tell me whether the box needs the installer run."
+    ]
+  },
+  "typed_only": {
+    "cairn": "started by name to open the board",
+    "serve": "started by name to run both local servers",
+    "serve-docs": "started by name to run the docs server",
+    "open-doc": "started by name with a path",
+    "export-doc": "started by name when the Principal asks for a PDF",
+    "refine-doc": "started by name after a review of a doc's comments",
+    "generate-prd": "started by name in the Research phase",
+    "generate-archdoc": "started by name in the Plan phase",
+    "generate-secdoc": "started by name in the Plan phase",
+    "generate-designdoc": "started by name for the design document",
+    "start-doc-update": "started by name for a doc edit with no issue",
+    "finish-doc-update": "started by name to close a doc edit",
+    "sweep-temp": "started by name at session close",
+    "sweep-memory": "started by name at session close",
+    "setup-tracker": "a one-time bootstrap, started by name",
+    "setup-claude-deploy-key": "a one-time setup, started by name",
+    "spin-off-component": "started by name, on the Principal's decision"
+  }
+}

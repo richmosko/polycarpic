@@ -424,5 +424,16 @@ class StateReleasesBoundTests(unittest.TestCase):
         )
 
 
+STATE_BUDGET = 4_000
+
+
+class StateSizeTests(unittest.TestCase):
+    # POLY-285: the file is printed into every session, so it holds current state only
+    def test_the_file_is_within_its_budget(self):
+        size = len(STATE_MD.read_bytes())
+        self.assertGreater(size, 500, "the state file was read")
+        self.assertLessEqual(size, STATE_BUDGET, f"process/STATE.md over {STATE_BUDGET} bytes: history goes on the issue")
+
+
 if __name__ == "__main__":
     unittest.main()
