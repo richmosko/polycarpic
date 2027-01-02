@@ -753,7 +753,7 @@ class LastSessionSelfStopTests(unittest.TestCase):
         env = _base_env(port)
         self.addCleanup(_stop_fake_receiver, fake_root, env)
         # POLY-302: the second registration below is one child process, 0.25 s here and up to 2.6 s on a shared
-        # runner, and it must land inside the grace. One second lost that race in CI. This reverses PT-105's
+        # runner, and it must land inside the grace. One second can lose that race there. This reverses PT-105's
         # ruling for this test ("grace stays 1.0": shrink the work, do not grow the window): the work is
         # already one sleep and one child, and the child's time is the runner's.
         grace = INSIDE_WINDOW_GRACE
