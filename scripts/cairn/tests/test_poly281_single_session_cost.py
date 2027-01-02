@@ -28,6 +28,23 @@ import otel_receiver
 from test_loopkey import ROSTER, git, make_data_dir, write_issue
 
 
+REAL_METRICS_DIR = helpers.TESTS_DIR.parent.parent.parent / "process" / "cairn" / "metrics"
+_REAL_STATE_SNAPSHOT = None
+
+
+def setUpModule():
+    # POLY-317: LiveReceiver starts the real script. Its pid file and sessions folder follow the main checkout unless
+    # --pidfile says otherwise, so this file carries the same whole-module guard as the other receiver test files.
+    global _REAL_STATE_SNAPSHOT
+    _REAL_STATE_SNAPSHOT = helpers.snapshot_real_state(
+        REAL_METRICS_DIR / "token-usage.jsonl", REAL_METRICS_DIR / ".receiver.pid", REAL_METRICS_DIR / ".sessions", REAL_METRICS_DIR.parent,
+    )
+
+
+def tearDownModule():
+    helpers.assert_real_state_untouched(_REAL_STATE_SNAPSHOT)
+
+
 def loopkey():
     return importlib.import_module("cairnlib.loopkey")
 
