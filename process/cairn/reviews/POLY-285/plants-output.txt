@@ -1,4 +1,4 @@
-plant_fault.py on f9cf37f5ab78 (the commit after it adds only this file), 2027-01-02T01:59Z
+plant_fault.py on 653b60990b2b (the commit after it adds only this file), 2027-01-02T02:10Z
 CAUGHT    wiring: the event is not checked
 CAUGHT    wiring: the matcher is not checked
 CAUGHT    wiring: a named hook counts as run
@@ -34,4 +34,6 @@ CAUGHT    skill budget: the glob reads nothing
 CAUGHT    state budget: the file is not read
 CAUGHT    triggers file: a skill in both lists
 CAUGHT    triggers file: a name with no skill folder
-35 of 35 caught
+CAUGHT    probe: the scratch log is not passed to the session
+CAUGHT    probe: the session runs somewhere else
+37 of 37 caught
