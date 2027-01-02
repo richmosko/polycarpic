@@ -99,3 +99,36 @@ describe('a notice\u2019s icon', () => {
     for (const kind of ['declined', 'cap_reached', 'cancelled', 'offer_declined', 'offer_cancelled'] as const) expect(noticeIcon(kind), kind).toBe('info');
   });
 });
+
+// POLY-193 (drawing: docs/DESIGN/styled-screens/entities-access.html#notices-links, approved 2027-01-02): a link that stopped
+// importing and an import that failed, told to owners and managers. The subject is the provider's name; no member is named.
+describe('a link or import notice', () => {
+  const link = (kind: Notice['kind'], over: Partial<Notice> = {}) => noticeCopy(notice({ kind, subject: 'Chase', role: null, ...over }));
+  it('reads each kind with a bold first sentence, the next step, and Open Connections [red if: a line names the member, or has no way to the page]', () => {
+    expect(link('link_principal_invalid')).toEqual({ lead: 'Chase stopped importing into Family Trust.', text: 'The member who linked it is no longer a manager or owner of Family Trust. Unlink it and connect again; what is already imported stays.', meta: 'Connection \u00b7 Dec\u00a01', button: 'Open Connections' });
+    expect(link('link_token_expired')).toEqual({ lead: 'Chase sign-in expired.', text: 'Nothing new is imported into Family Trust until it is connected again. Unlink it and connect again; what is already imported stays.', meta: 'Connection \u00b7 Dec\u00a01', button: 'Open Connections' });
+    expect(link('import_failed')).toEqual({ lead: 'An import from Chase into Family Trust failed.', text: 'Nothing was imported from that sync.', meta: 'Import failed \u00b7 Dec\u00a01', button: 'Open Connections' });
+  });
+  it('the stale line carries the last import when there is one, and asks for nothing [red if: the line reads "since undefined", or tells the user to unlink]', () => {
+    expect(link('link_stale', { since: '2026-11-20T08:00:00.000Z' })).toEqual({ lead: 'No new data from Chase for Family Trust since Nov\u00a020.', text: 'It may be a delay at the provider; imports keep trying on their own.', meta: 'Connection \u00b7 Dec\u00a01', button: 'Open Connections' });
+    expect(link('link_stale', { since: null })?.lead).toBe('No new data from Chase for Family Trust.');
+    expect(link('link_stale')?.text).not.toMatch(/nlink/);
+  });
+  it('with no provider there is no line [red if: a line reads "null stopped importing"]', () => {
+    for (const kind of ['link_principal_invalid', 'link_token_expired', 'link_stale', 'import_failed'] as const) expect(link(kind, { subject: null }), kind).toBeNull();
+  });
+  it('carries the warning mark [red if: a broken link shows a tick]', () => {
+    for (const kind of ['link_principal_invalid', 'link_token_expired', 'link_stale', 'import_failed'] as const) expect(noticeIcon(kind), kind).toBe('alert');
+  });
+  it('the schema takes the four kinds with no role, and the date [red if: the API drops the line]', () => {
+    for (const kind of ['link_principal_invalid', 'link_token_expired', 'link_stale', 'import_failed'])
+      expect(noticeSchema.safeParse({ id: '00000000-0000-4000-8000-000000000001', kind, entityId: '00000000-0000-4000-8000-000000000002', entityName: 'Family Trust', subject: 'Chase', role: null, since: '2026-11-20T08:00:00.000Z', createdAt: '2026-12-01T12:00:00.000Z', read: false }).success, kind).toBe(true);
+  });
+});
+
+describe('the unread count', () => {
+  it('shows nothing at zero, the number up to nine, and 9+ above [red if: a zero shows a badge, or a long number widens the avatar]', async () => {
+    const { unreadLabel } = await import('./notices');
+    expect([0, 1, 9, 10, 20].map(unreadLabel)).toEqual([null, '1', '9', '9+', '9+']);
+  });
+});
