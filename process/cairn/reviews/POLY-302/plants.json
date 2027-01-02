@@ -16,7 +16,7 @@
     "file": "scripts/cairn/otel_receiver.py",
     "find": "                    print(f\"grace-window cancelled: registry non-empty at {_now_iso()}, session registered, staying up\", file=sys.stderr)\n                st[\"shutdown_deadline\"] = None\n",
     "replace": "                    print(f\"grace-window cancelled: registry non-empty at {_now_iso()}, session registered, staying up\", file=sys.stderr)\n",
-    "must_match": "test_a_start_during_the_grace_window_cancels_the_exit",
+    "must_match": "expected exactly one grace-window-cancelled log line",
     "test": [
       "sh",
       "-c",

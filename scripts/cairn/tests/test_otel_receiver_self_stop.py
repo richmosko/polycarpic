@@ -112,7 +112,7 @@ ENGINE_FILES = ("otel_receiver.py", "backfill_tokens.py", "cairn.py", "worktree_
 # The grace period an IN-WINDOW operation must complete inside (PT-105: the
 # margin assertion needs a full second of headroom). 10 s: measured idle
 # elapsed is 0.15 s and shared CI runners have run it 10-17x slower (1.4-2.6 s),
-# so 2.0 s lost the race on slow runs. Each of the two tests that use it waits
+# so 2.0 s lost the race on slow runs. Each of the three tests that use it waits
 # out the whole grace, so this costs about 8 s of wall each over a 2.0 s grace.
 # The 1.0 s remaining assertion is unchanged. The wait-PAST-the-window deadlines stay at 0.4 s.
 INSIDE_WINDOW_GRACE = 10.0
@@ -628,8 +628,8 @@ class LastSessionSelfStopTests(unittest.TestCase):
 
     def test_one_session_start_end_exits_after_grace_period_with_a_flush(self):
         # PT-105 (architect's ruling, PT-105.md @ e66af1e): local
-        # INSIDE_WINDOW_GRACE, NOT self.GRACE -- this is one of the two
-        # deadlines the ruling raises; the class's GRACE=0.4 stays as-is
+        # INSIDE_WINDOW_GRACE, NOT self.GRACE -- this is one of the
+        # deadlines the ruling raises (POLY-302 added a third); the class's GRACE=0.4 stays as-is
         # for the sibling wait-PAST-the-window tests, where a bigger
         # window buys no safety, only wall cost.
         grace = INSIDE_WINDOW_GRACE
@@ -753,7 +753,9 @@ class LastSessionSelfStopTests(unittest.TestCase):
         env = _base_env(port)
         self.addCleanup(_stop_fake_receiver, fake_root, env)
         # POLY-302: the second registration below is one child process, 0.25 s here and up to 2.6 s on a shared
-        # runner, and it must land inside the grace. One second lost that race in CI.
+        # runner, and it must land inside the grace. One second lost that race in CI. This reverses PT-105's
+        # ruling for this test ("grace stays 1.0": shrink the work, do not grow the window): the work is
+        # already one sleep and one child, and the child's time is the runner's.
         grace = INSIDE_WINDOW_GRACE
 
         r1 = run_fake_receiver(
