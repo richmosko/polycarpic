@@ -1,14 +1,14 @@
 ---
 id: POLY-309
 title: sql.ts helper comment: role read form
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/328
 created: 2026-12-29
 updated: 2027-01-01
 ---
@@ -17,7 +17,7 @@ tests/db/helpers/sql.ts line 7 prescribes `SET ROLE r; SELECT ...; RESET ROLE` i
 
 ## Acceptance criteria
 
-- [ ] The comment in tests/db/helpers/sql.ts states the form the testing skill states.
+- [x] The comment in tests/db/helpers/sql.ts states the form the testing skill states. — tests/db/helpers/sql.ts: lines 6 to 10, read beside `.claude/skills/testing/SKILL.md` (no test can prove a comment)
 
 ## Comments
 
@@ -31,3 +31,7 @@ Criterion and proof: the comment states the testing skill's form (the read last 
 
 Files: `tests/db/helpers/sql.ts` (comment lines only). Expected risk: reviewed (tests). No planted fault: no guard is added or moved.
 Estimate: 15 minutes, about $3.
+
+### @team-lead — 2027-01-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/328. Closes when it merges. Review: one read, no blocking finding, two notes (one filed on POLY-320), nothing open at 7a362afef4a1.

@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** SQL test helper comment: the SET ROLE form
-- **Issue:** POLY-309 (cairn)
-- **Milestone:** POLY-S
-- **Branch:** `feature/poly-309-sql-helper-comment`
-- **Started:** 2027-01-02
-- **Goal:** the helper's comment prescribes the form that returns the read's rows.
-- **Status:** In Progress
+_None. POLY-309 (SQL test helper comment: the SET ROLE form) merged 2027-01-02 via PR [#328](https://github.com/richmosko/polycarpic/pull/328) — no doc version changed; follow-ups on POLY-320._
+
+- **Next:** POLY-320 closes POLY-S.
 
 ## Releases
 
