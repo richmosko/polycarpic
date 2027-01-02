@@ -1,0 +1,26 @@
+[
+  {
+    "name": "the fixture's year is last year: the Expenses total is zero",
+    "file": "apps/web/tests/e2e/gl-fixtures.ts",
+    "find": "  const Y = new Date().getUTCFullYear();\n",
+    "replace": "  const Y = new Date().getUTCFullYear() - 1;\n",
+    "must_match": "Expected: not 0",
+    "test": [
+      "sh",
+      "-c",
+      "cd apps/web && pnpm run e2e --project=chromium tests/e2e/five-top-levels.spec.ts 2>&1"
+    ]
+  },
+  {
+    "name": "the fixture's year is last year: the Groceries header is 0.00",
+    "file": "apps/web/tests/e2e/gl-fixtures.ts",
+    "find": "  const Y = new Date().getUTCFullYear();\n",
+    "replace": "  const Y = new Date().getUTCFullYear() - 1;\n",
+    "must_match": "Expected substring: .20\\.00",
+    "test": [
+      "sh",
+      "-c",
+      "cd apps/web && pnpm run e2e --project=chromium tests/e2e/gl.spec.ts 2>&1"
+    ]
+  }
+]
