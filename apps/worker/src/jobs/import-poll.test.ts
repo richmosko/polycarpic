@@ -165,7 +165,7 @@ describe('POLY-193: links whose linker lost the seat are flagged at the start of
     H.flag = () => { throw new Error('flag-boom'); };
     const { job, log } = await loadJob();
     expect(await job.run()).toMatchObject({ targets: 2, polled: 2, failed: 0 });
-    expect(log.error.mock.calls.map((c: unknown[]) => c[0])).toEqual(['import_poll.flag_lost_links']);
+    expect(log.error.mock.calls.map((c: unknown[]) => c[0])).toEqual(['import_poll.lost_links']);
   });
 });
 

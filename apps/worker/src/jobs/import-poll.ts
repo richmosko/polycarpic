@@ -84,7 +84,7 @@ export async function importPoll(log: JobLog, now: Date = new Date(), attempts: 
   try {
     flagged = await flagLostLinks();
   } catch (e) {
-    log.error('import_poll.flag_lost_links', { job: 'import_poll', err: e });
+    log.error('import_poll.lost_links', { job: 'import_poll', err: e });
   }
   const targets = (await readSchedule()).filter((row) => rowDue(row, now, attempts));
   const range = lastDays(now, WINDOW_DAYS);
