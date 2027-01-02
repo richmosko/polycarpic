@@ -2,7 +2,7 @@
 id: POLY-312
 title: Scope sections and the scope-check skill
 status: backlog
-milestone: null
+milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: null
@@ -10,7 +10,7 @@ labels: [workflow]
 priority: P3
 pr: null
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2027-01-02
 ---
 
 Moved out of POLY-S by the Principal's choice of 2026-12-30 (option A): the scope-check skill is not written under POLY-282, because the release sections it would read do not exist yet. It is done at the opening of the next milestone, together with the sections.

@@ -2,7 +2,7 @@
 id: POLY-245
 title: Ledger tidy-ups
 status: backlog
-milestone: null
+milestone: POLY-M3
 parent: null
 blocked_by: []
 assignee: null
@@ -10,10 +10,10 @@ labels: [ledger]
 priority: P3
 pr: null
 created: 2026-12-16
-updated: 2026-12-28
+updated: 2027-01-02
 ---
 
-From POLY-189, the items the Principal's cut list of 2026-12-17 leaves for when convenient. None changes what a user can do. No milestone yet.
+From POLY-189, the items the Principal's cut list of 2026-12-17 leaves for when convenient. None changes what a user can do.
 
 - The order rule, then bank category, then none is decided in two places (`packages/posting/src/rules.ts`, `list.ts`): one should own it. Filter on the postable accounts inside the find (seceng, optional hardening).
 - Two amount parsers: `units()` in `import-ungroup.ts` and `unitsOf()` in `pair.ts`.

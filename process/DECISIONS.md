@@ -1667,3 +1667,10 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** Render and commit at milestone close and on request (the lead's recommendation; keeps inline reading on GitHub, with a PDF that lags the HTML); keep a PDF on every pull request; keep editing docs for any substantive change. History is not rewritten: the repository stops growing from PDFs and does not shrink.
 **Approved by:** richmosko
 **Supersedes:** the PDF-commit steps of `/finish-feature` and `/finish-doc-update`, and the "each merged doc-update PR that changes substance bumps the minor" trigger in WORKFLOW's Doc header rule. The 2026-12-24 POLY-224 entry (PDFs render in CI) stands.
+
+
+### 2027-01-02 — R-48 accepted: in the single-session loop no commit is checked against an issue's assignee and paths
+**Decision:** The Principal accepts that `cairn guard-push` judges no commit of the single-session loop and that the worktree identity hook stays unwired. SECURITY records it as R-48, to be looked at again when a roster of teammates runs again or when the backup agent files are removed (POLY-322).
+**Why:** One session makes every commit under one git name, which is no issue's assignee, so the guard has no second author to tell apart. The point was raised by the security reviewer of POLY-320.
+**Alternatives considered:** Wire the hook and make the session an assignee (a check of the session against itself); remove the hook and the guard's author rule now (waits for POLY-322 and the Principal's word).
+**Approved by:** richmosko ("accept risk", 2027-01-02)
