@@ -1,12 +1,15 @@
 # POLY-309 review
 
-Risk: `reviewed` (tests). One reviewer (Plan agent), one read. It ran no tests. No blocking finding.
+Risk: `reviewed` (tests). One reviewer (Plan agent), two reads. It ran no tests. No blocking finding in either.
 
 ## General reviewer
 
 | Read | Range | Result |
 |---|---|---|
 | 1 | `6baf8fa2d756..7a362afef4a1` | nothing blocking, 2 notes |
+| 2 | `7a362afef4a1..3041760ad96d` | nothing blocking, no note |
+
+Read 2 covers the closing commit and a merge of `main` at `5952874ee`, which brought in POLY-321's fixture change (reviewed on its own pull request at `1bed0afcdc91`, not reread here). The reviewer found the merge holds only main's blobs, no hand edit, and this branch's own files unchanged.
 
 | Finding | What became of it |
 |---|---|
@@ -17,5 +20,5 @@ Not checked by the reviewer: any test run; the 25P02 behaviour (read from the co
 
 ## Reviewed shas
 
-- general: `7a362afef4a1`
+- general: `3041760ad96d`
 - blocking open: none
