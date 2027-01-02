@@ -1,14 +1,14 @@
 ---
 id: POLY-302
 title: Receiver self-stop test: wider margin
-status: in-progress
+status: done
 milestone: POLY-S
 parent: null
 blocked_by: []
 assignee: team-lead
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/327
 created: 2026-12-28
 updated: 2027-01-01
 ---
@@ -18,8 +18,8 @@ updated: 2027-01-01
 
 ## Acceptance criteria
 
-- [ ] The test's timing margin is at least ten times what the run needs on this Mac, or the test proves the stop by a count and not by a clock.
-- [ ] A planted fault that removes the self-stop still turns the test red.
+- [x] The test's timing margin is at least ten times what the run needs on this Mac, or the test proves the stop by a count and not by a clock. — scripts/cairn/tests/test_otel_receiver_self_stop.py: test_a_start_during_the_grace_window_cancels_the_exit (a 10 s grace for about 0.25 s of work); `process/cairn/reviews/POLY-302/race.md`
+- [x] A planted fault that removes the self-stop still turns the test red. — scripts/cairn/tests/test_otel_receiver_self_stop.py: test_one_session_start_end_exits_after_grace_period_with_a_flush; `process/cairn/reviews/POLY-302/plants-output.txt`
 
 ## Comments
 
@@ -37,3 +37,7 @@ Files: the one test file; the review folder. `otel_receiver.py` is not changed.
 Expected risk: high (box: a cairn test).
 Cost in wall time: the test waits out the grace, so the file takes about 10 s longer (35 s measured today, alone).
 Estimate: 30 minutes, about $6.
+
+### @team-lead — 2027-01-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/327. Closes when it merges. Review: three reads, no blocking finding, nothing open at 739792388581.
